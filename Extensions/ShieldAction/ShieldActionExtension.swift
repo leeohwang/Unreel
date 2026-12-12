@@ -24,9 +24,11 @@ final class ShieldActionExtension: ShieldActionDelegate {
 
     private func respond(to action: ShieldAction, _ done: @escaping (ShieldActionResponse) -> Void) {
         guard action == .primaryButtonPressed else { return done(.close) }
-        if #available(iOS 26.5, *) {
+        // `.openParentalControlsApp` (iOS 26.5+) is raw value 3. Built from the raw value so
+        // the app still compiles with Xcode versions whose SDK doesn't name it yet.
+        if #available(iOS 26.5, *), let openUnreel = ShieldActionResponse(rawValue: 3) {
             LockStore.shieldOpenedAt = Date()
-            return done(.openParentalControlsApp)
+            return done(openUnreel)
         }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Open Unreel")
