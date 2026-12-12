@@ -72,8 +72,6 @@
 "Screen Time" = "Bildschirmzeit";
 "Lock the Instagram app" = "Instagram-App sperren";
 "Change locked apps" = "Gesperrte Apps ändern";
-"Choose apps to lock" = "Apps zum Sperren wählen";
-"Opening the locked app shows a screen that points you back here. Its notifications still arrive, so you won't miss messages." = "Öffnest du die gesperrte App, siehst du einen Bildschirm, der dich hierher zurückführt. Ihre Mitteilungen kommen weiter an, du verpasst also keine Nachrichten.";
 "Couldn't turn on the lock" = "Sperre konnte nicht aktiviert werden";
 "Screen Time access wasn't allowed. You can try again, or turn it on in the Settings app under Screen Time." = "Der Zugriff auf Bildschirmzeit wurde nicht erlaubt. Versuch es noch einmal oder aktiviere ihn in den Einstellungen unter Bildschirmzeit.";
 "Make Unreel the only way in" = "Mach Unreel zum einzigen Weg hinein";
@@ -107,10 +105,8 @@
 "Tap here to open Unreel." = "Tippe hier, um Unreel zu öffnen.";
 
 /* Setup guides */
-"How to set it up" = "So richtest du es ein";
 "Set it up" = "Einrichten";
 "Open Unreel from Instagram" = "Unreel aus Instagram öffnen";
-"With a Shortcuts automation, opening Instagram or tapping one of its notifications takes you straight to Unreel. Takes about a minute." = "Mit einer Kurzbefehle-Automation landest du beim Öffnen von Instagram oder beim Tippen auf eine seiner Mitteilungen direkt in Unreel. Dauert etwa eine Minute.";
 "Open Shortcuts" = "Kurzbefehle öffnen";
 "Close" = "Schließen";
 "Step %lld" = "Schritt %lld";
@@ -119,11 +115,19 @@
 "Allow Screen Time" = "Bildschirmzeit erlauben";
 "Pick Instagram" = "Instagram auswählen";
 "That's it" = "Das war's";
-"Tap Continue, confirm with Face ID or your passcode, then allow notifications." = "Tippe auf Fortfahren, bestätige mit Face ID oder deinem Code und erlaube Mitteilungen.";
 "Tap Choose Activities, open Social, tick Instagram, then tap Done." = "Tippe auf Aktivitäten wählen, öffne Soziale Netze, hake Instagram an und tippe auf Fertig.";
-"The lock is on. Opening Instagram now shows a screen with an Open Unreel button." = "Die Sperre ist an. Beim Öffnen von Instagram erscheint jetzt ein Bildschirm mit der Taste Unreel öffnen.";
 "Start an automation" = "Automation erstellen";
 "In Shortcuts, tap +. Tap Automation, scroll down and tap App." = "Tippe in Kurzbefehle auf +. Tippe auf Automation, scrolle nach unten und tippe auf App.";
 "In When App is Opened, tap App and choose Instagram." = "Tippe bei Wenn App geöffnet wird auf App und wähle Instagram.";
 "Add the Open App action, tap App and choose Unreel." = "Füge die Aktion App öffnen hinzu, tippe auf App und wähle Unreel.";
 "Go back to save it. Opening Instagram now takes you to Unreel." = "Geh zurück, um sie zu sichern. Instagram öffnen bringt dich jetzt zu Unreel.";
+
+/* In-app blocking setup */
+"Instagram is locked" = "Instagram ist gesperrt";
+"Choose Instagram" = "Instagram auswählen";
+"Show me how" = "Zeig mir, wie";
+"In Apple's list, open Social and tick Instagram (Apple doesn't let apps pick it for you). Opening Instagram then shows a screen with an Open Unreel button. Its notifications still arrive, so you won't miss messages." = "Öffne in Apples Liste „Soziale Netze“ und hake Instagram ab (Apple lässt Apps das nicht für dich auswählen). Beim Öffnen von Instagram erscheint dann ein Bildschirm mit der Taste „Unreel öffnen“. Mitteilungen kommen weiterhin an, du verpasst also keine Nachrichten.";
+"Optional: skip the lock screen" = "Optional: Sperrbildschirm überspringen";
+"A Shortcuts automation can take you from Instagram straight to Unreel, without the lock screen. Apple only lets you create it yourself in the Shortcuts app. Takes about a minute." = "Mit einer Kurzbefehle-Automation kommst du von Instagram direkt zu Unreel, ohne den Sperrbildschirm. Apple lässt dich diese nur selbst in der Kurzbefehle-App erstellen. Dauert etwa eine Minute.";
+"Tap Continue, then confirm with Face ID or your passcode." = "Tippe auf „Fortfahren“ und bestätige mit Face ID oder deinem Code.";
+"The lock is on. Opening Instagram now shows a screen whose Open Unreel button brings you here." = "Die Sperre ist an. Beim Öffnen von Instagram erscheint jetzt ein Bildschirm, dessen Taste „Unreel öffnen“ dich hierher bringt.";

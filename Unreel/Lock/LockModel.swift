@@ -15,10 +15,15 @@ final class LockModel: ObservableObject {
     @Published var showPicker = false
     @Published var errorText: String?
 
+    /// On, with at least one app picked: opening Instagram now shows the shield.
+    var isLocking: Bool { enabled && hasApps }
+
     var hasApps: Bool { !selection.applicationTokens.isEmpty || !selection.categoryTokens.isEmpty }
 
-    /// Asks for Screen Time access (Face ID / passcode), then for notification
-    /// permission, then shows Apple's app picker so the user can choose Instagram.
+    /// Asks for Screen Time access (Face ID / passcode), then shows Apple's app picker
+    /// so the user can choose Instagram. All of it happens inside Unreel.
+    /// Before iOS 26.5 the shield can only reach Unreel through a notification, so
+    /// there it also asks for notification permission.
     func turnOn() async {
         do {
             try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
@@ -26,7 +31,9 @@ final class LockModel: ObservableObject {
             errorText = String(localized: "Screen Time access wasn't allowed. You can try again, or turn it on in the Settings app under Screen Time.")
             return
         }
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        if #unavailable(iOS 26.5) {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        }
         LockStore.isEnabled = true
         enabled = true
         if hasApps { LockStore.applyShield() } else { showPicker = true }

@@ -3,13 +3,15 @@ import SwiftUI
 import UIKit
 
 /// "Screen Time" in Settings: lock the real Instagram app so the only way in is Unreel.
+/// Everything here happens inside Unreel: Apple's Screen Time prompt and app list
+/// both appear over this screen. Only the optional jump from Instagram needs the
+/// Shortcuts app, because Apple doesn't let apps create automations.
 struct LockSection: View {
     @StateObject private var lock = LockModel()
     @State private var guide: SetupGuideView.Guide?
 
     var body: some View {
         Section {
-            Button("How to set it up") { guide = .lock }
             Toggle("Lock the Instagram app", isOn: Binding(
                 get: { lock.enabled },
                 set: { on in
@@ -34,22 +36,29 @@ struct LockSection: View {
                 }
             }
             if lock.enabled {
-                Button(lock.hasApps ? "Change locked apps" : "Choose apps to lock") { lock.showPicker = true }
+                if lock.hasApps {
+                    Label("Instagram is locked", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    Button("Change locked apps") { lock.showPicker = true }
+                } else {
+                    Button("Choose Instagram") { lock.showPicker = true }
+                }
             }
+            Button("Show me how") { guide = .lock }
         } header: {
             Text("Screen Time")
         } footer: {
-            Text("Opening the locked app shows a screen that points you back here. Its notifications still arrive, so you won't miss messages.")
+            Text("In Apple's list, open Social and tick Instagram (Apple doesn't let apps pick it for you). Opening Instagram then shows a screen with an Open Unreel button. Its notifications still arrive, so you won't miss messages.")
         }
 
         // Jumping straight from Instagram to Unreel takes a Shortcuts automation, which only
-        // the user can create (Apple doesn't let apps make one or open apps from the lock screen).
+        // the user can create: Apple gives apps no way to make or install one.
         Section {
             Button("Set it up") { guide = .redirect }
         } header: {
-            Text("Open Unreel from Instagram")
+            Text("Optional: skip the lock screen")
         } footer: {
-            Text("With a Shortcuts automation, opening Instagram or tapping one of its notifications takes you straight to Unreel. Takes about a minute.")
+            Text("A Shortcuts automation can take you from Instagram straight to Unreel, without the lock screen. Apple only lets you create it yourself in the Shortcuts app. Takes about a minute.")
         }
     }
 }

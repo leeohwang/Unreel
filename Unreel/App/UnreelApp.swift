@@ -25,6 +25,7 @@ struct UnreelApp: App {
             guard phase == .active else { return }
             MessageAlerts.appBecameActive()
             LockModel.restoreOnLaunch()
+            if LockStore.takeShieldOpen() { DeepLink.shared.pendingPath = LockStore.shieldLandingPath }
             Task { await rules.refresh() }
             Analytics.sendDailySummaryIfNeeded(stats: stats, settings: settings, rules: rules.rules)
         }
