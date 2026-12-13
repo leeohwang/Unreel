@@ -17,6 +17,8 @@ struct RootView: View {
     @State private var launchSnapshot = UIImage(contentsOfFile: WebNavigator.snapshotURL.path)
     @State private var extendedUntil: Date?
     @State private var now = Date()
+    /// The keyboard (or, with a hardware keyboard, its accessory row) is up.
+    @State private var keyboardUp = false
 
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -73,7 +75,7 @@ struct RootView: View {
             }
             // One bar on every tab, like the Instagram app's (Instagram's own web
             // bar is hidden everywhere). It steps aside inside chats and stories.
-            if !navigator.hidesTabBar {
+            if showsTabBar {
                 TabBar(navigator: navigator, showHome: !settings.blockFeed)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -81,8 +83,12 @@ struct RootView: View {
         // The bar reaches down into the home indicator area, so its glass pill
         // sits where the system's own tab bars (and Instagram's) do, not a
         // safe-area higher. Without the bar (in a chat) the page keeps clear of it.
-        .ignoresSafeArea(.container, edges: navigator.hidesTabBar ? [] : .bottom)
-        .animation(.spring(duration: 0.35), value: navigator.hidesTabBar)
+        .ignoresSafeArea(.container, edges: showsTabBar ? .bottom : [])
+        .animation(.spring(duration: 0.35), value: showsTabBar)
+        // As in the Instagram app, the keyboard covers the bar rather than
+        // pushing it up on top of itself (e.g. typing in Search).
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
         // Status bar, home indicator and overscroll areas take the page's colour.
         .background(navigator.pageBackground.ignoresSafeArea())
         .overlay {
@@ -191,6 +197,8 @@ struct RootView: View {
         lockOffered = true
         showLockOffer = true
     }
+
+    private var showsTabBar: Bool { !navigator.hidesTabBar && !keyboardUp }
 
     private var isOnActivity: Bool {
         navigator.currentPath.hasPrefix("/notifications") || navigator.currentPath.hasPrefix("/accounts/activity")
