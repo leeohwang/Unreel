@@ -15,7 +15,7 @@ const page_html = `<!doctype html><html><head></head><body>
   <article id="p-reel"><a href="/reel/qqq/">r</a></article>
   <article id="p-sugg"><span>x</span><span>y</span><span>z</span><span>Suggested for you</span></article>
   <main><div id="sugg-block"><div><h4>Suggested for you</h4></div><div><button>Follow</button></div></div></main>
-  <div id="igbar" class="x1 x2-bar" style="position:fixed;bottom:0;left:0;right:0;height:50px"><div><a href="/explore/">S</a></div></div>
+  <div id="igbar" class="x1 x2-bar" style="position:fixed;bottom:0;left:0;right:0;height:50px"><div><a href="/explore/">S</a><a href="/me.user/"><img src="https://www.instagram.com/me.jpg"></a></div></div>
   <div id="dialog" style="position:fixed;top:0;bottom:0;left:0;right:0;pointer-events:none"><a href="/direct/inbox/">x</a></div></body></html>`;
 
 async function makePage(browser, blockFeed, slowPath, allowDmReels = true) {
@@ -70,23 +70,24 @@ const hidden = (p, id) => p.$eval('#' + id, el => getComputedStyle(el).display =
   }
   for (const id of ['reels', 'tab', 'clip', 'home']) assert.ok(await hidden(page, id), id + ' hidden');
   for (const id of ['dm', 'explore']) assert.ok(!(await hidden(page, id)), id + ' visible');
-  // Instagram's own bottom bar is the navigation now: shown, with Reels removed.
-  assert.ok(!(await hidden(page, 'igbar')), "Instagram's bottom bar visible");
-  assert.ok(page.msgs.some(m => m.type === 'igBar' && m.visible === true), 'app told the bar is on screen');
-  assert.ok(!page.msgs.some(m => m.type === 'igBar' && m.visible === false), 'no false "gone" report');
-  // A selector learned by an older build must not keep hiding it.
+  // Instagram's own bottom bar is hidden everywhere (the app draws one bar on every tab),
+  // and its profile picture goes to the app for the Profile tab.
+  assert.ok(await hidden(page, 'igbar'), "Instagram's bottom bar hidden");
+  assert.ok(page.msgs.some(m => m.type === 'me' && m.username === 'me.user' && /me\.jpg$/.test(m.avatar)), 'app told the profile picture');
+  // A selector learned by an older build is cleared.
   await page.evaluate(() => localStorage.setItem('unreel.barSelectors', '["div.x1.x2-bar"]'));
   await page.reload();
   await settle(page);
   assert.strictEqual(await page.evaluate(() => localStorage.getItem('unreel.barSelectors')), null, 'old learned selector cleared');
-  assert.ok(!(await hidden(page, 'igbar')), 'bar still visible after reload');
-  // Pages without the bar (DMs) get the app's bar after a short grace period.
-  page.msgs = [];
-  await page.evaluate(() => document.getElementById('igbar').remove());
-  await page.waitForTimeout(300);
-  assert.ok(!page.msgs.some(m => m.type === 'igBar'), 'brief absence not reported');
-  await page.waitForTimeout(700);
-  assert.ok(page.msgs.some(m => m.type === 'igBar' && m.visible === false), 'app told the bar is gone');
+  assert.ok(await hidden(page, 'igbar'), 'bar still hidden after reload');
+  // Instagram re-drawing its bar gets it hidden again.
+  await page.evaluate(() => {
+    const old = document.getElementById('igbar');
+    const bar = old.cloneNode(true); bar.removeAttribute('data-unreel-igbar'); bar.id = 'igbar2';
+    old.remove(); document.body.appendChild(bar);
+  });
+  await page.waitForTimeout(100);
+  assert.ok(await hidden(page, 'igbar2'), 're-drawn bar hidden');
   assert.ok(!(await hidden(page, 'dialog')), 'full-screen fixed layer not hidden');
 
   assert.strictEqual(await page.evaluate(() => window.__unreel.navigate('/direct/inbox/')), 'spa', 'uses an existing link');

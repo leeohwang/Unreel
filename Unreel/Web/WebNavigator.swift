@@ -7,9 +7,11 @@ final class WebNavigator: ObservableObject {
     @Published private(set) var currentPath = "/"
     @Published private(set) var isLoading = false
     @Published private(set) var progress: Double = 0
-    /// Whether Instagram's own bottom tab bar is on screen (reported by cage.js).
-    /// The app shows its own tab bar only when it isn't, e.g. in DMs.
-    @Published var igBarVisible = false
+    /// The signed-in user's name and profile picture (reported by cage.js from
+    /// Instagram's hidden bottom bar), for the Profile tab, like Instagram's.
+    @Published private(set) var username: String? = UserDefaults.standard.string(forKey: "profileUsername")
+    @Published private(set) var profileImage: UIImage? = UIImage(contentsOfFile: WebNavigator.avatarURL.path)
+    private var avatarSource: String?
     /// The tab the user last tapped, for pages whose path no tab recognizes (e.g. their profile).
     @Published var lastTappedTab: String?
     /// The page's own background colour, so the header, bars and safe areas
@@ -125,6 +127,33 @@ final class WebNavigator: ObservableObject {
         webView.takeSnapshot(with: nil) { image, _ in
             guard let data = image?.jpegData(compressionQuality: 0.7) else { return }
             try? data.write(to: Self.snapshotURL, options: [.atomic, .completeFileProtection])
+        }
+    }
+
+    /// Like the Instagram app, the tab bar steps aside inside a chat (its
+    /// message box sits at the bottom) and in full-screen stories.
+    var hidesTabBar: Bool {
+        currentPath.hasPrefix("/direct/t/") || currentPath.hasPrefix("/stories/")
+    }
+
+    static var avatarURL: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("profile-picture.jpg")
+    }
+
+    /// Instagram's CDN links are public, so the picture loads without cookies.
+    /// Kept in caches so the tab shows it straight away at the next launch.
+    func setProfile(username: String, avatar: String) {
+        if self.username != username {
+            self.username = username
+            UserDefaults.standard.set(username, forKey: "profileUsername")
+        }
+        guard avatar != avatarSource, let url = URL(string: avatar), url.scheme == "https" else { return }
+        avatarSource = avatar
+        Task { [weak self] in
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let image = UIImage(data: data) else { return }
+            try? data.write(to: Self.avatarURL, options: .atomic)
+            self?.profileImage = image
         }
     }
 
