@@ -78,6 +78,10 @@ struct RootView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        // The bar reaches down into the home indicator area, so its glass pill
+        // sits where the system's own tab bars (and Instagram's) do, not a
+        // safe-area higher. Without the bar (in a chat) the page keeps clear of it.
+        .ignoresSafeArea(.container, edges: navigator.hidesTabBar ? [] : .bottom)
         .animation(.spring(duration: 0.35), value: navigator.hidesTabBar)
         // Status bar, home indicator and overscroll areas take the page's colour.
         .background(navigator.pageBackground.ignoresSafeArea())
