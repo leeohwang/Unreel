@@ -63,55 +63,56 @@
     (cfg.reelLinkSelectors || []).forEach(function (sel) {
       sels.push(cfg.allowDmReels ? 'html:not([data-unreel-path^="/direct/"]) ' + sel : sel);
     });
-    return sels.join(',\n') + ' { display: none !important; }\n' + sharedReelCSS + (cfg.extraCSS || '');
+    return sels.join(',\n') + ' { display: none !important; }\n' +
+      '[data-unreel-igbar] { display: none !important; }\n' + sharedReelCSS + (cfg.extraCSS || '');
   }
 
   // Earlier builds learned a CSS rule that hid Instagram's bottom bar. The bar
-  // is used again now (minus Reels, which hideSelectors removes), so drop it.
+  // is now hidden by marking it (below), so drop the old rule.
   try { localStorage.removeItem('unreel.barSelectors'); } catch (e) {}
 
-  // Is Instagram's own bottom tab bar on screen? It has no role or stable class,
-  // so look for a link it contains whose nearest position:fixed ancestor is a
-  // short strip along the bottom. Instagram leaves the bar out on some pages
-  // (the DM inbox and chats); the app shows its own tab bar there instead, so
-  // nobody gets stuck.
-  function igBarOnScreen() {
+  // Instagram's own bottom tab bar is hidden on every page: the app draws one
+  // bar, like the Instagram app's, on all tabs (the site leaves its bar out in
+  // DMs, so mixing the two made the bar change between tabs). The bar has no
+  // role or stable class, so look for a link it contains whose nearest
+  // position:fixed ancestor is a short strip along the bottom, and mark that
+  // strip. Its links stay in the page, so navigate() can still click them.
+  // Its profile picture is sent to the app for the Profile tab.
+  var avatarSent = '';
+  function findIgBar(link) {
+    for (var el = link.parentElement; el && el !== document.body; el = el.parentElement) {
+      if (getComputedStyle(el).position !== 'fixed') continue;
+      var r = el.getBoundingClientRect();
+      return (r.height > 0 && r.height <= 120 && r.bottom >= innerHeight - 4) ? el : null;
+    }
+    return null;
+  }
+  function hideIgBar() {
     var sels = cfg.igBarLinks || [];
-    if (!sels.length || !document.body) return false;
+    if (!sels.length || !document.body) return;
     var links = document.querySelectorAll(sels.join(','));
     for (var i = 0; i < links.length; i++) {
-      if (!links[i].getClientRects().length) continue; // not drawn
-      for (var el = links[i].parentElement; el && el !== document.body; el = el.parentElement) {
-        if (getComputedStyle(el).position !== 'fixed') continue;
-        var r = el.getBoundingClientRect();
-        if (r.height > 0 && r.height <= 120 && r.bottom >= innerHeight - 4) return true;
-        break;
+      var bar = links[i].closest('[data-unreel-igbar]');
+      if (!bar) {
+        if (!links[i].getClientRects().length) continue; // not drawn
+        bar = findIgBar(links[i]);
+        if (!bar) continue;
+        bar.setAttribute('data-unreel-igbar', '');
+      }
+      var img = bar.querySelector('a[href] img');
+      var src = img && (img.currentSrc || img.src);
+      var href = img ? img.closest('a').getAttribute('href') || '' : '';
+      if (src && src !== avatarSent && /^\/[A-Za-z0-9._]+\/$/.test(href)) {
+        avatarSent = src;
+        post({ type: 'me', avatar: src, username: href.slice(1, -1) });
       }
     }
-    return false;
   }
-
-  // Tell the app when the bar comes and goes. "Shown" is reported at once so the
-  // app's bar steps aside immediately; "gone" only after it stays gone a moment,
-  // so Instagram re-rendering the bar between pages doesn't make the app's bar
-  // blink in and out.
-  var igBarReported = null, igBarGoneTimer = null, igBarQueued = false;
-  function reportIgBar() {
-    igBarQueued = false;
-    if (igBarOnScreen()) {
-      clearTimeout(igBarGoneTimer); igBarGoneTimer = null;
-      if (igBarReported !== true) { igBarReported = true; post({ type: 'igBar', visible: true }); }
-    } else if (igBarReported !== false && !igBarGoneTimer) {
-      igBarGoneTimer = setTimeout(function () {
-        igBarGoneTimer = null;
-        if (!igBarOnScreen()) { igBarReported = false; post({ type: 'igBar', visible: false }); }
-      }, 600);
-    }
-  }
+  var igBarQueued = false;
   function queueIgBar() {
     if (igBarQueued) return;
     igBarQueued = true;
-    requestAnimationFrame(reportIgBar);
+    requestAnimationFrame(function () { igBarQueued = false; hideIgBar(); });
   }
 
   // Instagram's Search button points at /explore/, which is blocked (it would
@@ -304,13 +305,6 @@
   });
   window.addEventListener('popstate', check);
   document.addEventListener('DOMContentLoaded', applyStyle);
-  // Signed in, on a page that should have Instagram's bottom bar, and it never
-  // showed up: Instagram probably changed it, so the app's bar is all people get.
-  setTimeout(function () {
-    var signedIn = /(?:^|;\s*)ds_user_id=/.test(document.cookie);
-    var noBarPage = /^\/(direct|accounts|stories|create|challenge|p)\//.test(location.pathname);
-    if (signedIn && !noBarPage && igBarReported !== true) breakage('igbar-missing');
-  }, 20000);
   var observer = new MutationObserver(function () {
     if (!styleEl || !styleEl.isConnected) applyStyle();
     queueIgBar();
@@ -353,8 +347,8 @@
   }
 
   // Moves to `path` the fast way when possible. Instagram is a single-page app:
-  // clicking one of its own links (its hidden bottom bar keeps them in the page)
-  // lets its router swap the view in place, without reloading the whole site.
+  // clicking one of its own links (its hidden bottom bar keeps them in the page;
+  // hidden links still click) lets its router swap the view in place, without reloading the whole site.
   // Falls back to a normal page load.
   function navigate(path) {
     if (location.pathname === path) return 'same';

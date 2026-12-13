@@ -125,8 +125,10 @@ struct InstagramWebView: UIViewRepresentable {
                 if !ok { Analytics.breakage("create-" + (body["why"] as? String ?? "unknown"), rulesVersion: parent.rules.version) }
             case "breakage":
                 Analytics.breakage(body["what"] as? String ?? "unknown", rulesVersion: parent.rules.version)
-            case "igBar":
-                parent.navigator.igBarVisible = body["visible"] as? Bool ?? false
+            case "me":
+                if let name = body["username"] as? String, let avatar = body["avatar"] as? String {
+                    parent.navigator.setProfile(username: name, avatar: avatar)
+                }
             default:
                 break
             }

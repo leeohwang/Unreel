@@ -71,16 +71,14 @@ struct RootView: View {
                     }
                 }
             }
-            // Instagram's own bottom bar (with Reels removed) is the main navigation.
-            // On pages where Instagram leaves it out (the DM inbox and chats),
-            // show ours so there is always a way out.
-            if !navigator.igBarVisible {
-                Rectangle()
-                    .fill(Color(uiColor: .pageSeparator))
-                    .frame(height: 1)
+            // One bar on every tab, like the Instagram app's (Instagram's own web
+            // bar is hidden everywhere). It steps aside inside chats and stories.
+            if !navigator.hidesTabBar {
                 TabBar(navigator: navigator, showHome: !settings.blockFeed)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .animation(.spring(duration: 0.35), value: navigator.hidesTabBar)
         // Status bar, home indicator and overscroll areas take the page's colour.
         .background(navigator.pageBackground.ignoresSafeArea())
         .overlay {
