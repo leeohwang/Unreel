@@ -72,8 +72,6 @@
 "Screen Time" = "Tiempo de uso";
 "Lock the Instagram app" = "Bloquear la app de Instagram";
 "Change locked apps" = "Cambiar apps bloqueadas";
-"Choose apps to lock" = "Elegir apps para bloquear";
-"Opening the locked app shows a screen that points you back here. Its notifications still arrive, so you won't miss messages." = "Al abrir la app bloqueada verás una pantalla que te trae de vuelta aquí. Sus notificaciones siguen llegando, así que no te perderás mensajes.";
 "Couldn't turn on the lock" = "No se pudo activar el bloqueo";
 "Screen Time access wasn't allowed. You can try again, or turn it on in the Settings app under Screen Time." = "No se permitió el acceso a Tiempo de uso. Puedes intentarlo de nuevo o activarlo en Ajustes, en Tiempo de uso.";
 "Make Unreel the only way in" = "Haz que Unreel sea la única entrada";
@@ -107,10 +105,8 @@
 "Tap here to open Unreel." = "Toca aquí para abrir Unreel.";
 
 /* Setup guides */
-"How to set it up" = "Cómo configurarlo";
 "Set it up" = "Configurar";
 "Open Unreel from Instagram" = "Abrir Unreel desde Instagram";
-"With a Shortcuts automation, opening Instagram or tapping one of its notifications takes you straight to Unreel. Takes about a minute." = "Con una automatización de Atajos, abrir Instagram o tocar una de sus notificaciones te lleva directo a Unreel. Tarda un minuto.";
 "Open Shortcuts" = "Abrir Atajos";
 "Close" = "Cerrar";
 "Step %lld" = "Paso %lld";
@@ -119,11 +115,19 @@
 "Allow Screen Time" = "Permite Tiempo de uso";
 "Pick Instagram" = "Elige Instagram";
 "That's it" = "Listo";
-"Tap Continue, confirm with Face ID or your passcode, then allow notifications." = "Toca Continuar, confirma con Face ID o tu código y permite las notificaciones.";
 "Tap Choose Activities, open Social, tick Instagram, then tap Done." = "Toca Elegir actividades, abre Redes sociales, marca Instagram y toca OK.";
-"The lock is on. Opening Instagram now shows a screen with an Open Unreel button." = "El bloqueo está activado. Al abrir Instagram verás una pantalla con el botón Abrir Unreel.";
 "Start an automation" = "Crea una automatización";
 "In Shortcuts, tap +. Tap Automation, scroll down and tap App." = "En Atajos, toca +. Toca Automatización, desplázate hacia abajo y toca App.";
 "In When App is Opened, tap App and choose Instagram." = "En Cuando se abre una app, toca App y elige Instagram.";
 "Add the Open App action, tap App and choose Unreel." = "Añade la acción Abrir app, toca App y elige Unreel.";
 "Go back to save it. Opening Instagram now takes you to Unreel." = "Vuelve atrás para guardarla. Ahora, al abrir Instagram irás a Unreel.";
+
+/* In-app blocking setup */
+"Instagram is locked" = "Instagram está bloqueada";
+"Choose Instagram" = "Elegir Instagram";
+"Show me how" = "Muéstrame cómo";
+"In Apple's list, open Social and tick Instagram (Apple doesn't let apps pick it for you). Opening Instagram then shows a screen with an Open Unreel button. Its notifications still arrive, so you won't miss messages." = "En la lista de Apple, abre Redes sociales y marca Instagram (Apple no deja que las apps la elijan por ti). Al abrir Instagram verás una pantalla con el botón Abrir Unreel. Sus notificaciones siguen llegando, así que no te perderás mensajes.";
+"Optional: skip the lock screen" = "Opcional: saltar la pantalla de bloqueo";
+"A Shortcuts automation can take you from Instagram straight to Unreel, without the lock screen. Apple only lets you create it yourself in the Shortcuts app. Takes about a minute." = "Una automatización de Atajos puede llevarte de Instagram directamente a Unreel, sin la pantalla de bloqueo. Apple solo permite que la crees tú en la app Atajos. Tarda un minuto.";
+"Tap Continue, then confirm with Face ID or your passcode." = "Toca Continuar y confirma con Face ID o tu código.";
+"The lock is on. Opening Instagram now shows a screen whose Open Unreel button brings you here." = "El bloqueo está activado. Al abrir Instagram verás una pantalla cuyo botón Abrir Unreel te trae aquí.";

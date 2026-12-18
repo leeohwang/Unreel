@@ -72,8 +72,6 @@
 "Screen Time" = "Screen Time";
 "Lock the Instagram app" = "Lock the Instagram app";
 "Change locked apps" = "Change locked apps";
-"Choose apps to lock" = "Choose apps to lock";
-"Opening the locked app shows a screen that points you back here. Its notifications still arrive, so you won't miss messages." = "Opening the locked app shows a screen that points you back here. Its notifications still arrive, so you won't miss messages.";
 "Couldn't turn on the lock" = "Couldn't turn on the lock";
 "Screen Time access wasn't allowed. You can try again, or turn it on in the Settings app under Screen Time." = "Screen Time access wasn't allowed. You can try again, or turn it on in the Settings app under Screen Time.";
 "Make Unreel the only way in" = "Make Unreel the only way in";
@@ -107,10 +105,8 @@
 "Tap here to open Unreel." = "Tap here to open Unreel.";
 
 /* Setup guides */
-"How to set it up" = "How to set it up";
 "Set it up" = "Set it up";
 "Open Unreel from Instagram" = "Open Unreel from Instagram";
-"With a Shortcuts automation, opening Instagram or tapping one of its notifications takes you straight to Unreel. Takes about a minute." = "With a Shortcuts automation, opening Instagram or tapping one of its notifications takes you straight to Unreel. Takes about a minute.";
 "Open Shortcuts" = "Open Shortcuts";
 "Close" = "Close";
 "Step %lld" = "Step %lld";
@@ -119,11 +115,19 @@
 "Allow Screen Time" = "Allow Screen Time";
 "Pick Instagram" = "Pick Instagram";
 "That's it" = "That's it";
-"Tap Continue, confirm with Face ID or your passcode, then allow notifications." = "Tap Continue, confirm with Face ID or your passcode, then allow notifications.";
 "Tap Choose Activities, open Social, tick Instagram, then tap Done." = "Tap Choose Activities, open Social, tick Instagram, then tap Done.";
-"The lock is on. Opening Instagram now shows a screen with an Open Unreel button." = "The lock is on. Opening Instagram now shows a screen with an Open Unreel button.";
 "Start an automation" = "Start an automation";
 "In Shortcuts, tap +. Tap Automation, scroll down and tap App." = "In Shortcuts, tap +. Tap Automation, scroll down and tap App.";
 "In When App is Opened, tap App and choose Instagram." = "In When App is Opened, tap App and choose Instagram.";
 "Add the Open App action, tap App and choose Unreel." = "Add the Open App action, tap App and choose Unreel.";
 "Go back to save it. Opening Instagram now takes you to Unreel." = "Go back to save it. Opening Instagram now takes you to Unreel.";
+
+/* In-app blocking setup */
+"Instagram is locked" = "Instagram is locked";
+"Choose Instagram" = "Choose Instagram";
+"Show me how" = "Show me how";
+"In Apple's list, open Social and tick Instagram (Apple doesn't let apps pick it for you). Opening Instagram then shows a screen with an Open Unreel button. Its notifications still arrive, so you won't miss messages." = "In Apple's list, open Social and tick Instagram (Apple doesn't let apps pick it for you). Opening Instagram then shows a screen with an Open Unreel button. Its notifications still arrive, so you won't miss messages.";
+"Optional: skip the lock screen" = "Optional: skip the lock screen";
+"A Shortcuts automation can take you from Instagram straight to Unreel, without the lock screen. Apple only lets you create it yourself in the Shortcuts app. Takes about a minute." = "A Shortcuts automation can take you from Instagram straight to Unreel, without the lock screen. Apple only lets you create it yourself in the Shortcuts app. Takes about a minute.";
+"Tap Continue, then confirm with Face ID or your passcode." = "Tap Continue, then confirm with Face ID or your passcode.";
+"The lock is on. Opening Instagram now shows a screen whose Open Unreel button brings you here." = "The lock is on. Opening Instagram now shows a screen whose Open Unreel button brings you here.";

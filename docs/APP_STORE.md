@@ -62,7 +62,7 @@ Lead with **free** everywhere: most competitors charge $5 to $10 a month, and "f
 > 2. Reels from friends: open the chat with ____ and tap the Reel they sent. It plays. Swiping to the next Reel returns you to the chat.
 > 3. Posting: tap "+" at the top, choose Post or Story, and pick a photo. Instagram's own editor opens (you can cancel without sharing).
 > 4. Native features: the menu button (top right) opens Settings: on-device stats with a 7-day chart, feed blocking, daily time limit, Report a problem.
-> 5. Screen Time (optional): Settings > Screen Time > "Lock the Instagram app" uses the Family Controls API with `.individual` authorization. The user picks apps with Apple's FamilyActivityPicker, so Unreel only sees opaque tokens. The shield's "Open Unreel" button posts a local notification that opens Unreel's messages. If the Instagram app isn't installed on the review device, the lock can be tried on any other app.
+> 5. Screen Time (optional): Settings > Screen Time > "Lock the Instagram app" uses the Family Controls API with `.individual` authorization. The user picks apps with Apple's FamilyActivityPicker, so Unreel only sees opaque tokens. The shield's "Open Unreel" button opens Unreel's messages (on iOS 26.5+ with the public `.openParentalControlsApp` response; on older iOS through a local notification the user taps). If the Instagram app isn't installed on the review device, the lock can be tried on any other app.
 
 ## Likely rejection reasons and answers
 
