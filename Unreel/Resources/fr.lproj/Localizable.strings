@@ -131,3 +131,6 @@
 "A Shortcuts automation can take you from Instagram straight to Unreel, without the lock screen. Apple only lets you create it yourself in the Shortcuts app. Takes about a minute." = "Une automatisation Raccourcis peut vous amener d'Instagram directement dans Unreel, sans l'écran de verrouillage. Apple ne permet de la créer que vous-même, dans l'app Raccourcis. Une minute suffit.";
 "Tap Continue, then confirm with Face ID or your passcode." = "Touchez Continuer, puis confirmez avec Face ID ou votre code.";
 "The lock is on. Opening Instagram now shows a screen whose Open Unreel button brings you here." = "Le verrou est activé. Ouvrir Instagram affiche maintenant un écran dont le bouton Ouvrir Unreel vous ramène ici.";
+
+"Inbox read" = "Boîte lue";
+"%lld of %lld" = "%lld sur %lld";

@@ -28,6 +28,8 @@ enum MessageAlerts {
         static let lastBackgroundRun = "messageAlertsLastBackgroundRun"      // Date: iOS last ran our task
         static let lastBackgroundResult = "messageAlertsLastBackgroundResult" // String: what that run found
         static let backgroundRuns = "messageAlertsBackgroundRuns"            // Int
+        static let tally = "messageAlertsTally"                              // [String: Int]: runs per outcome
+        static let lastDetail = "messageAlertsLastDetail"                    // String: where the last run stuck
     }
 
     /// What iOS's last background run of the check did, for Settings. nil if iOS hasn't run it yet.
@@ -35,6 +37,15 @@ enum MessageAlerts {
         guard let date = defaults.object(forKey: Keys.lastBackgroundRun) as? Date else { return nil }
         return (date, defaults.string(forKey: Keys.lastBackgroundResult) ?? "", defaults.integer(forKey: Keys.backgroundRuns))
     }
+
+    /// How many background runs read the inbox, out of all of them (since this was added).
+    static var backgroundTally: (read: Int, total: Int) {
+        let tally = defaults.dictionary(forKey: Keys.tally) as? [String: Int] ?? [:]
+        return (tally[Outcome.read.rawValue] ?? 0, tally.values.reduce(0, +))
+    }
+
+    /// Where the last background run stuck, e.g. "loaded 25s window", for troubleshooting.
+    static var lastBackgroundDetail: String? { defaults.string(forKey: Keys.lastDetail) }
 
     static var isEnabled: Bool { defaults.bool(forKey: Keys.enabled) }
     static var lastCheck: Date? { defaults.object(forKey: Keys.lastCheck) as? Date }
@@ -102,8 +113,17 @@ enum MessageAlerts {
         schedule()
         let probe = InboxProbe()
         task.expirationHandler = { Task { @MainActor in probe.cancel() } }
+        // App refresh gets about 30 seconds; the charging task gets minutes.
+        let timeout: TimeInterval = task is BGProcessingTask ? 120 : 27
+        let started = Date()
         Task { @MainActor in
-            let outcome = await check(using: probe)
+            let outcome = await check(using: probe, timeout: timeout)
+            var tally = defaults.dictionary(forKey: Keys.tally) as? [String: Int] ?? [:]
+            tally[outcome.rawValue, default: 0] += 1
+            defaults.set(tally, forKey: Keys.tally)
+            defaults.set("\(probe.stage.rawValue) \(Int(Date().timeIntervalSince(started)))s "
+                + (probe.hadWindow ? "window" : "no window") + (task is BGProcessingTask ? " charging" : ""),
+                forKey: Keys.lastDetail)
             // Recorded so Settings can show whether iOS is running the check at all.
             defaults.set(Date(), forKey: Keys.lastBackgroundRun)
             defaults.set(outcome.rawValue, forKey: Keys.lastBackgroundResult)
@@ -120,12 +140,12 @@ enum MessageAlerts {
 
     /// Reads the inbox and posts alerts.
     @discardableResult
-    static func check(using probe: InboxProbe? = nil, debug: Bool = false) async -> Outcome {
+    static func check(using probe: InboxProbe? = nil, timeout: TimeInterval = 25, debug: Bool = false) async -> Outcome {
         guard isEnabled || debug else { return .off }
         // Default arguments are evaluated outside the main actor, so make the probe here.
         let probe = probe ?? InboxProbe()
         let rules = RulesStore.saved().inbox ?? .fallback
-        guard let result = await probe.run(rules: rules, timeout: debug ? 60 : 25, debug: debug) else {
+        guard let result = await probe.run(rules: rules, timeout: debug ? 60 : timeout, debug: debug) else {
             if debug { writeDebugNote("probe returned nil (timed out, page failed to load, or result didn't decode)") }
             Analytics.breakage("inbox-timeout", rulesVersion: RulesStore.saved().version)
             return .timedOut

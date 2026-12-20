@@ -49,8 +49,12 @@ struct MessageAlertsSection: View {
                 if let run = MessageAlerts.lastBackgroundRun {
                     LabeledContent("Last background check", value: run.date.formatted(.relative(presentation: .named)))
                     LabeledContent("Background checks so far", value: "\(run.count)")
+                    let tally = MessageAlerts.backgroundTally
+                    if tally.total > 0 {
+                        LabeledContent("Inbox read", value: String(localized: "\(tally.read) of \(tally.total)"))
+                    }
                     if run.result != MessageAlerts.Outcome.read.rawValue {
-                        Text(Self.explain(run.result))
+                        Text(Self.explain(run.result) + (MessageAlerts.lastBackgroundDetail.map { " (\($0))" } ?? ""))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

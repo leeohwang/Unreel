@@ -131,3 +131,6 @@
 "A Shortcuts automation can take you from Instagram straight to Unreel, without the lock screen. Apple only lets you create it yourself in the Shortcuts app. Takes about a minute." = "단축어 자동화를 만들면 잠금 화면 없이 Instagram에서 Unreel로 바로 이동해요. Apple은 단축어 앱에서 직접 만드는 것만 허용해요. 1분 정도 걸려요.";
 "Tap Continue, then confirm with Face ID or your passcode." = "계속을 탭한 다음 Face ID나 암호로 확인하세요.";
 "The lock is on. Opening Instagram now shows a screen whose Open Unreel button brings you here." = "잠금이 켜졌습니다. 이제 Instagram을 열면 Unreel 열기 버튼이 있는 화면이 나타나고, 버튼을 누르면 여기로 와요.";
+
+"Inbox read" = "받은 편지함 읽음";
+"%lld of %lld" = "%lld/%lld";

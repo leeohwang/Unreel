@@ -131,3 +131,6 @@
 "A Shortcuts automation can take you from Instagram straight to Unreel, without the lock screen. Apple only lets you create it yourself in the Shortcuts app. Takes about a minute." = "Mit einer Kurzbefehle-Automation kommst du von Instagram direkt zu Unreel, ohne den Sperrbildschirm. Apple lässt dich diese nur selbst in der Kurzbefehle-App erstellen. Dauert etwa eine Minute.";
 "Tap Continue, then confirm with Face ID or your passcode." = "Tippe auf „Fortfahren“ und bestätige mit Face ID oder deinem Code.";
 "The lock is on. Opening Instagram now shows a screen whose Open Unreel button brings you here." = "Die Sperre ist an. Beim Öffnen von Instagram erscheint jetzt ein Bildschirm, dessen Taste „Unreel öffnen“ dich hierher bringt.";
+
+"Inbox read" = "Postfach gelesen";
+"%lld of %lld" = "%lld von %lld";

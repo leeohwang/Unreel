@@ -29,7 +29,15 @@ final class InboxProbe: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         }
     }
 
+    /// How far a run got, so a timeout can say where it stuck.
+    enum Stage: String { case started, noWindow, loading, loaded, finished }
+    private(set) var stage = Stage.started
+    private(set) var hadWindow = false
+
     private var webView: WKWebView?
+    /// Hosts the web view when iOS launched the app in the background with no scene
+    /// (and so no window). WebKit suspends the page of a web view that isn't in a window.
+    private var hostWindow: UIWindow?
     private var continuation: CheckedContinuation<Result?, Never>?
     private var timeoutTask: Task<Void, Never>?
 
@@ -67,7 +75,15 @@ final class InboxProbe: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         if let window = UIApplication.shared.connectedScenes
             .compactMap({ ($0 as? UIWindowScene)?.windows.first }).first {
             window.insertSubview(webView, at: 0)
+            hadWindow = true
+        } else {
+            let host = UIWindow(frame: webView.frame)
+            host.isUserInteractionEnabled = false
+            host.isHidden = false
+            host.addSubview(webView)
+            hostWindow = host
         }
+        stage = .loading
         self.webView = webView
         webView.load(URLRequest(url: InstagramWebView.instagramURL("/direct/inbox/")))
 
@@ -86,6 +102,9 @@ final class InboxProbe: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             webView.removeFromSuperview()
         }
         webView = nil
+        hostWindow?.isHidden = true
+        hostWindow = nil
+        if result != nil { stage = .finished }
         continuation?.resume(returning: result)
         continuation = nil
     }
@@ -100,6 +119,7 @@ final class InboxProbe: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         finish(result)
     }
 
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { stage = .loaded }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(nil) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(nil) }
 
