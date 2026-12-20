@@ -72,8 +72,6 @@
 "Screen Time" = "스크린 타임";
 "Lock the Instagram app" = "Instagram 앱 잠그기";
 "Change locked apps" = "잠근 앱 변경";
-"Choose apps to lock" = "잠글 앱 선택";
-"Opening the locked app shows a screen that points you back here. Its notifications still arrive, so you won't miss messages." = "잠근 앱을 열면 여기로 안내하는 화면이 나와요. 알림은 계속 오니 메시지를 놓치지 않아요.";
 "Couldn't turn on the lock" = "잠금을 켤 수 없어요";
 "Screen Time access wasn't allowed. You can try again, or turn it on in the Settings app under Screen Time." = "스크린 타임 접근이 허용되지 않았어요. 다시 시도하거나 설정 앱의 스크린 타임에서 켜 주세요.";
 "Make Unreel the only way in" = "Unreel로만 들어가게 하기";
@@ -107,10 +105,8 @@
 "Tap here to open Unreel." = "여기를 탭하여 Unreel을 여세요.";
 
 /* Setup guides */
-"How to set it up" = "설정 방법";
 "Set it up" = "설정하기";
 "Open Unreel from Instagram" = "Instagram에서 Unreel 열기";
-"With a Shortcuts automation, opening Instagram or tapping one of its notifications takes you straight to Unreel. Takes about a minute." = "단축어 자동화를 사용하면 Instagram을 열거나 알림을 탭할 때 바로 Unreel로 이동합니다. 1분 정도 걸립니다.";
 "Open Shortcuts" = "단축어 열기";
 "Close" = "닫기";
 "Step %lld" = "%lld단계";
@@ -119,11 +115,19 @@
 "Allow Screen Time" = "스크린 타임 허용";
 "Pick Instagram" = "Instagram 선택";
 "That's it" = "끝";
-"Tap Continue, confirm with Face ID or your passcode, then allow notifications." = "계속을 탭하고 Face ID 또는 암호로 확인한 다음 알림을 허용하세요.";
 "Tap Choose Activities, open Social, tick Instagram, then tap Done." = "활동 선택을 탭하고 소셜을 연 다음 Instagram을 선택하고 완료를 탭하세요.";
-"The lock is on. Opening Instagram now shows a screen with an Open Unreel button." = "잠금이 켜졌습니다. 이제 Instagram을 열면 Unreel 열기 버튼이 있는 화면이 나타납니다.";
 "Start an automation" = "자동화 만들기";
 "In Shortcuts, tap +. Tap Automation, scroll down and tap App." = "단축어에서 +를 탭하세요. 자동화를 탭하고 아래로 스크롤해 앱을 탭하세요.";
 "In When App is Opened, tap App and choose Instagram." = "앱이 열릴 때에서 앱을 탭하고 Instagram을 선택하세요.";
 "Add the Open App action, tap App and choose Unreel." = "앱 열기 동작을 추가하고 앱을 탭한 다음 Unreel을 선택하세요.";
 "Go back to save it. Opening Instagram now takes you to Unreel." = "뒤로 가서 저장하세요. 이제 Instagram을 열면 Unreel로 이동합니다.";
+
+/* In-app blocking setup */
+"Instagram is locked" = "Instagram이 잠겼어요";
+"Choose Instagram" = "Instagram 선택하기";
+"Show me how" = "방법 보기";
+"In Apple's list, open Social and tick Instagram (Apple doesn't let apps pick it for you). Opening Instagram then shows a screen with an Open Unreel button. Its notifications still arrive, so you won't miss messages." = "Apple 목록에서 소셜을 열고 Instagram을 선택하세요(Apple은 앱이 대신 선택하도록 허용하지 않아요). 이제 Instagram을 열면 Unreel 열기 버튼이 있는 화면이 나타나요. 알림은 계속 오니 메시지를 놓치지 않아요.";
+"Optional: skip the lock screen" = "선택 사항: 잠금 화면 건너뛰기";
+"A Shortcuts automation can take you from Instagram straight to Unreel, without the lock screen. Apple only lets you create it yourself in the Shortcuts app. Takes about a minute." = "단축어 자동화를 만들면 잠금 화면 없이 Instagram에서 Unreel로 바로 이동해요. Apple은 단축어 앱에서 직접 만드는 것만 허용해요. 1분 정도 걸려요.";
+"Tap Continue, then confirm with Face ID or your passcode." = "계속을 탭한 다음 Face ID나 암호로 확인하세요.";
+"The lock is on. Opening Instagram now shows a screen whose Open Unreel button brings you here." = "잠금이 켜졌습니다. 이제 Instagram을 열면 Unreel 열기 버튼이 있는 화면이 나타나고, 버튼을 누르면 여기로 와요.";

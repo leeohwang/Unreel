@@ -8,8 +8,8 @@ import ManagedSettings
 /// - The user picks the apps to lock (Instagram) with Apple's FamilyActivityPicker;
 ///   Unreel only ever sees opaque tokens, never which apps they are.
 /// - Locked apps still deliver their notifications. Opening one shows Unreel's
-///   shield, whose button points back to Unreel. There's no way around it from the
-///   shield: posting happens in Unreel.
+///   shield, whose button opens Unreel (iOS 26.5+; a notification on older iOS).
+///   There's no way around it from the shield: posting happens in Unreel.
 enum LockStore {
     static let appGroup = "group.com.leeohwang.unreel"
 
@@ -36,6 +36,23 @@ enum LockStore {
         store.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens
         store.shield.applicationCategories = selection.categoryTokens.isEmpty
             ? nil : .specific(selection.categoryTokens)
+    }
+
+    /// Where Unreel opens after the shield's "Open Unreel" button.
+    static let shieldLandingPath = "/direct/inbox/"
+
+    /// Set by the shield's button just before it opens Unreel (iOS 26.5+), so Unreel
+    /// knows to go to your messages. See `takeShieldOpen()`.
+    static var shieldOpenedAt: Date? {
+        get { defaults.object(forKey: "shield.openedAt") as? Date }
+        set { defaults.set(newValue, forKey: "shield.openedAt") }
+    }
+
+    /// True once if Unreel was just opened from the shield's button.
+    static func takeShieldOpen() -> Bool {
+        guard let at = shieldOpenedAt else { return false }
+        shieldOpenedAt = nil
+        return Date().timeIntervalSince(at) < 30
     }
 
     static func clearShield() {

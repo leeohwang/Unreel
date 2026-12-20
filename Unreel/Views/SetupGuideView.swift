@@ -40,11 +40,11 @@ struct SetupGuideView: View {
             Step(image: "guide-lock-1", title: "Turn on the lock",
                  detail: "In Unreel, tap ≡, then turn on Lock the Instagram app.", symbol: "lock"),
             Step(image: "guide-lock-2", title: "Allow Screen Time",
-                 detail: "Tap Continue, confirm with Face ID or your passcode, then allow notifications.", symbol: "hourglass"),
+                 detail: "Tap Continue, then confirm with Face ID or your passcode.", symbol: "hourglass"),
             Step(image: "guide-lock-3", title: "Pick Instagram",
                  detail: "Tap Choose Activities, open Social, tick Instagram, then tap Done.", symbol: "checkmark.circle"),
             Step(image: "guide-lock-4", title: "That's it",
-                 detail: "The lock is on. Opening Instagram now shows a screen with an Open Unreel button.", symbol: "hand.raised"),
+                 detail: "The lock is on. Opening Instagram now shows a screen whose Open Unreel button brings you here.", symbol: "hand.raised"),
         ]
         case .redirect: [
             Step(image: "guide-redirect-1", title: "Start an automation",
