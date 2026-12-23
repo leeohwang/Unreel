@@ -100,21 +100,6 @@ enum MeadowFormat {
     }
 }
 
-/// An amount of nectar with a plus sign and the nectar symbol.
-struct NectarGain: View {
-    let amount: Double
-    var iconSize: CGFloat = 18
-
-    var body: some View {
-        HStack(spacing: 3) {
-            Text(verbatim: "+\(HiveFormat.whole(amount))")
-            ResourceIcon(resource: .nectar, size: iconSize)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Plus \(HiveFormat.whole(amount)) nectar"))
-    }
-}
-
 /// Turns compass bearings and distances into points on a square map.
 struct MeadowPlot {
     let side: CGFloat

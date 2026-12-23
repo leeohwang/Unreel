@@ -12,7 +12,8 @@ struct MeadowScreen: View {
     init() {}
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            GameHeader(title: Text("Meadow")) { dismiss() }
             GeometryReader { proxy in
                 if proxy.size.width > proxy.size.height {
                     // Landscape: the map stays put on the left, the lists scroll beside it.
@@ -20,7 +21,7 @@ struct MeadowScreen: View {
                         map(game.state.meadowNow)
                             .aspectRatio(1, contentMode: .fit)
                         ScrollView {
-                            VStack(alignment: .leading, spacing: 16) {
+                            VStack(alignment: .leading, spacing: 12) {
                                 dances(game.openDances)
                                 pickedDetail(game.state.meadowNow)
                                 scouts
@@ -30,7 +31,7 @@ struct MeadowScreen: View {
                     .padding(16)
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 12) {
                             dances(game.openDances)
                             map(game.state.meadowNow)
                             pickedDetail(game.state.meadowNow)
@@ -40,16 +41,10 @@ struct MeadowScreen: View {
                     }
                 }
             }
-            .navigationTitle(Text("Meadow"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
-                }
-            }
-            .fullScreenCover(item: $dancing) { dance in
-                DanceScreen(dance: dance)
-            }
+        }
+        .background(GameUI.Palette.panel.ignoresSafeArea())
+        .fullScreenCover(item: $dancing) { dance in
+            DanceScreen(dance: dance)
         }
     }
 
@@ -128,8 +123,7 @@ struct MeadowScreen: View {
             trips(patch.visits)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
         }
-        .padding(12)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+        .gamePanel(cornerRadius: 16, padding: 12)
         .accessibilityElement(children: .combine)
     }
 
@@ -142,7 +136,8 @@ struct MeadowScreen: View {
     private var scouts: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Scouts")
-                .font(.title3.bold())
+                .font(GameUI.font(18))
+                .foregroundStyle(Art.ink)
                 .accessibilityAddTraits(.isHeader)
             ForEach(game.state.scouts) { scout in
                 scoutRow(scout, record: game.state.record(of: scout.name))
@@ -157,7 +152,7 @@ struct MeadowScreen: View {
                 Text(verbatim: scout.name).font(.headline)
                 Text(verbatim: scout.trait)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Art.ink.opacity(0.7))
                 if record.trips > 0 { stats(record) }
             }
             Spacer(minLength: 8)
@@ -166,8 +161,7 @@ struct MeadowScreen: View {
                 .accessibilityLabel(Text("Favorite flower: \(scout.favorite.name)"))
                 .accessibilityHidden(false)
         }
-        .padding(12)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+        .gamePanel(cornerRadius: 16, padding: 12)
         .accessibilityElement(children: .combine)
     }
 
@@ -213,12 +207,8 @@ struct MeadowButton: View {
     @ViewBuilder
     private func badge(_ count: Int) -> some View {
         if count > 0 {
-            Text(verbatim: "\(count)")
-                .font(.caption2.weight(.heavy).monospacedDigit())
-                .foregroundStyle(Art.ink)
-                .frame(width: 20, height: 20)
-                .background(Art.Resource.honey.color, in: Circle())
-                .offset(x: 5, y: -5)
+            CountBadge(count: count)
+                .offset(x: 6, y: -6)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }

@@ -20,7 +20,28 @@ enum TaskText {
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
-    /// The short line under a task that can't be ticked yet.
+    /// The wait on a task's check button, such as "12m", or nil when it isn't a matter of minutes.
+    static func wait(_ block: GameState.TickResult, now: Date) -> String? {
+        switch block {
+        case .tooNew(let until), .tooSoon(let until): return GameTime.short(max(1, until.timeIntervalSince(now)))
+        case .sent, .alreadyDone, .notToday, .needsMeasurement, .hiveAsleep: return nil
+        }
+    }
+
+    /// Why a task can't be ticked, in two words, shown after tapping its check button.
+    static func reason(_ result: GameState.TickResult) -> String? {
+        switch result {
+        case .sent: return nil
+        case .alreadyDone: return String(localized: "Already done")
+        case .notToday: return String(localized: "Another day")
+        case .needsMeasurement: return String(localized: "Measured")
+        case .hiveAsleep: return String(localized: "Hive asleep")
+        case .tooNew: return String(localized: "New task")
+        case .tooSoon: return String(localized: "Next trip")
+        }
+    }
+
+    /// What VoiceOver says about a task that can't be ticked yet.
     static func status(_ block: GameState.TickResult, now: Date) -> String? {
         switch block {
         case .tooNew(let until), .tooSoon(let until): return ready(at: until, now: now)
@@ -31,7 +52,7 @@ enum TaskText {
         }
     }
 
-    /// The full explanation shown after tapping a task's circle.
+    /// The full explanation VoiceOver reads after tapping a task's check button.
     static func explanation(_ result: GameState.TickResult, now: Date) -> String {
         switch result {
         case .sent(let trip):
@@ -51,7 +72,7 @@ enum TaskText {
         }
     }
 
-    /// How the phone confirms a measured task.
+    /// How the phone confirms a measured task (a VoiceOver hint).
     static func howConfirmed(_ measure: Measure, targets: SleepTargets) -> String {
         switch measure {
         case .sleepGoal:

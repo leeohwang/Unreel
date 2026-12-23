@@ -42,6 +42,8 @@ struct DanceScreen: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+        .foregroundStyle(Art.ink)
+        .background(GameUI.Palette.panel.ignoresSafeArea())
         .onAppear {
             if patches.isEmpty { patches = game.state.meadowNow.found }
         }
@@ -69,13 +71,12 @@ struct DanceScreen: View {
         HStack(spacing: 8) {
             HiveRoundButton(symbol: "xmark", label: Text("Close")) { dismiss() }
             Text("\(dance.scout) is dancing")
-                .font(.title3.bold())
+                .font(GameUI.font(20))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
-            NectarGain(amount: dance.bonus, iconSize: 16)
-                .font(.subheadline.weight(.bold).monospacedDigit())
+            Amount(.nectar, dance.bonus, size: 15)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(Art.Resource.nectar.color.opacity(0.25), in: Capsule())
@@ -139,12 +140,13 @@ struct DanceScreen: View {
         if let result {
             VStack(spacing: 10) {
                 outcome(result)
-                HiveBigButton(title: Text("Done"), isOn: true) { dismiss() }
-                    .controlSize(.large)
+                Button { dismiss() } label: { Text("Done") }
+                    .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.green, size: .large, isWide: true))
             }
         } else {
-            HiveBigButton(title: Text("Read"), isOn: picked != nil) { read() }
-                .controlSize(.large)
+            Button { read() } label: { Text("Read") }
+                .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.green, size: .large, isWide: true))
+                .disabled(picked == nil)
         }
     }
 
@@ -172,7 +174,7 @@ struct DanceScreen: View {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Color.green)
                     .accessibilityLabel(Text("Right"))
-                NectarGain(amount: bonus, iconSize: 24)
+                Amount(.nectar, bonus, size: 24)
             }
             .font(.title2.bold())
             if let truth = patch(dance.patchID) {
