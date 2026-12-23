@@ -37,7 +37,7 @@ import UIKit
 /// - Bees and wasps face right, seen from the side, wings included: "bee-worker"
 ///   46 x 36, "bee-queen" 60 x 36, "wasp" 64 x 38.
 /// - "hive-comb" replaces the drawn cells: 1920 x 1280 points around the middle of the comb.
-/// - "hive-background" replaces the meadow and the comb: 2200 x 4400 points.
+/// - "hive-background" replaces the meadow and the comb: 3200 x 2200 points.
 enum HiveTextures {
     /// The size of a picture and where the middle of the structure's base is in it.
     struct Canvas {
@@ -147,18 +147,18 @@ enum HiveTextures {
     /// The meadow, drawn small and stretched: it is only soft patches of color.
     static var meadow: SKTexture {
         cached("hive-meadow") {
-            let size = CGSize(width: 220, height: 440)
+            let size = CGSize(width: 320, height: 220)
             return draw(size) { brush in
                 brush.fill(CGPath(rect: CGRect(origin: .zero, size: size), transform: nil), meadowInk)
                 var random = HiveRandom(7)
                 for i in 0..<90 {
                     let w = random.between(30, 95)
-                    let spot = CGRect(x: random.between(-30, 200), y: random.between(-20, 430), width: w, height: w * 0.6)
+                    let spot = CGRect(x: random.between(-30, 300), y: random.between(-20, 210), width: w, height: w * 0.6)
                     brush.glow(spot, i % 2 == 0 ? HiveInk(0.68, 0.84, 0.36, 0.45) : HiveInk(0.28, 0.52, 0.24, 0.40))
                 }
                 // Warm bare earth around the comb, and sunlight from the upper left.
-                brush.glow(CGRect(x: -12, y: 140, width: 244, height: 160), HiveInk(0.80, 0.68, 0.36, 0.95))
-                brush.glow(CGRect(x: -90, y: 60, width: 250, height: 200), HiveInk(1, 0.97, 0.70, 0.30))
+                brush.glow(CGRect(x: 38, y: 30, width: 244, height: 160), HiveInk(0.80, 0.68, 0.36, 0.95))
+                brush.glow(CGRect(x: -40, y: -50, width: 250, height: 200), HiveInk(1, 0.97, 0.70, 0.30))
                 // A stand-in for the comb, until its cells are drawn (see HiveGround). One point is ten in the world.
                 let comb = HiveLayout.combRect
                 let middle = CGPoint(x: size.width / 2, y: size.height / 2)

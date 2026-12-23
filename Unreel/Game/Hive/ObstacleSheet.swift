@@ -15,7 +15,9 @@ struct ObstacleSheet: View {
             ScrollView {
                 if let obstacle {
                     details(obstacle)
+                        .frame(maxWidth: 460)
                         .padding(16)
+                        .frame(maxWidth: .infinity)
                 }
             }
         }

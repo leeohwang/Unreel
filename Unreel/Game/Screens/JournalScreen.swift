@@ -35,13 +35,14 @@ struct JournalScreen: View {
                         if let frame = game.state.combFrames.first(where: { !$0.seen }) {
                             NewFrameBanner(frame: frame)
                         }
-                        tonight
-                        comb
+                        HStack(alignment: .top, spacing: 14) {
+                            tonight
+                            comb
+                        }
                         CombShelf(firstMonth: firstMonth) { month in
                             withAnimation { monthsBack = max(0, JournalDates.monthsBetween(month, String(game.today.prefix(7)))) }
                         }
                     }
-                    .padding(14)
                 }
             }
         }
@@ -174,6 +175,18 @@ struct JournalScreen: View {
                 .accessibilityLabel(Text("Earlier month"))
                 Spacer()
                 Text(verbatim: month.title).font(GameUI.font(18)).lineLimit(1).minimumScaleFactor(0.7)
+                GameChip {
+                    Text(verbatim: "\(count)/\(month.days.count)")
+                    // What filling this month's comb pays, while it can still be filled.
+                    if earned {
+                        Image(systemName: "checkmark.seal.fill").foregroundStyle(GameUI.Palette.green)
+                    } else if monthsBack == 0, progress.canEarn, progress.needed - progress.sealed <= month.days.filter({ $0 >= today }).count {
+                        Image(systemName: "arrow.right")
+                        Amount(.royalJelly, Double(Balance.combFrameRoyalJelly), size: 14)
+                    }
+                }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("\(count) of \(month.days.count) days written"))
                 Spacer()
                 Button { monthsBack = max(0, monthsBack - 1) } label: {
                     Image(systemName: "chevron.right").font(.system(size: 16, weight: .black))
@@ -183,20 +196,9 @@ struct JournalScreen: View {
                 .accessibilityLabel(Text("Later month"))
             }
             JournalComb(days: month.days, sealed: sealed, today: today) { sheet = .day($0) }
-            GameChip {
-                Image(systemName: "book.closed.fill").foregroundStyle(GameUI.Palette.honey)
-                Text(verbatim: "\(count)/\(month.days.count)")
-                // What filling this month's comb pays.
-                if earned {
-                    Image(systemName: "checkmark.seal.fill").foregroundStyle(GameUI.Palette.green)
-                } else if monthsBack == 0, progress.canEarn, month.days.count - count <= month.days.filter({ $0 >= today }).count {
-                    Image(systemName: "arrow.right")
-                    Amount(.royalJelly, Double(Balance.combFrameRoyalJelly), size: 14)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("\(count) of \(month.days.count) days written"))
+                // As large as fits above the tabs.
+                .frame(maxWidth: 270)
+                .frame(maxWidth: .infinity)
         }
     }
 }

@@ -18,7 +18,7 @@ struct ChambersList: View {
             VStack(spacing: 0) {
                 GameHeader(title: Text("Chambers")) { dismiss() }
                 ScrollView {
-                    LazyVStack(spacing: 10) {
+                    VStack(spacing: 10) {
                         Button {
                             guide.openBuildList()
                         } label: {
@@ -30,14 +30,16 @@ struct ChambersList: View {
                         .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey, size: .large, isWide: true))
                         .disabled(!guide.allows(.buildButton))
                         .accessibilityLabel(Text("Build something new"))
-                        ForEach(structures) { structure in
-                            NavigationLink {
-                                StructureSheet(structureID: structure.id)
-                                    .toolbar(.hidden, for: .navigationBar)
-                            } label: {
-                                row(structure)
+                        LazyVGrid(columns: GameColumns.two, spacing: 10) {
+                            ForEach(structures) { structure in
+                                NavigationLink {
+                                    StructureSheet(structureID: structure.id)
+                                        .toolbar(.hidden, for: .navigationBar)
+                                } label: {
+                                    row(structure)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                     .padding(16)

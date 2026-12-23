@@ -6,6 +6,7 @@ struct IntroPointerLayer: View {
     @ObservedObject private var director = IntroDirector.shared
     @ObservedObject private var shell = Shell.shared
     @ObservedObject private var game = GameStore.shared
+    @ObservedObject private var guide = HiveGuide.shared
 
     var body: some View {
         GeometryReader { proxy in
@@ -26,8 +27,11 @@ struct IntroPointerLayer: View {
                     }
                     if let line {
                         IntroSmallLine(line: line)
+                            .frame(maxWidth: guide.openSheet == nil ? 350 : 320)
                             .padding(.horizontal, 12)
                             .padding(.top, lineTop)
+                            .padding(.bottom, 8)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: linePlace)
                             .transition(.opacity)
                     }
                 }
@@ -40,10 +44,16 @@ struct IntroPointerLayer: View {
         .allowsHitTesting(false)
     }
 
-    /// Below the bars at the top of the hive, as far as they show.
+    /// Between the badge and the bars. While something is being placed, its tick and cross
+    /// need that room, and in a sheet the things to tap start at the top.
+    private var linePlace: Alignment {
+        if guide.openSheet != nil { return .bottomLeading }
+        return guide.placement == nil ? .top : .bottom
+    }
+
+    /// Below the banner that shows while the hive sleeps.
     private var lineTop: CGFloat {
-        let bars: CGFloat = director.step.rawValue >= IntroStep.foragers.rawValue ? 12 : 12
-        return bars + (game.isAsleep ? 44 : 0)
+        12 + (game.isAsleep ? 44 : 0)
     }
 
     /// Where the tip of an arrow goes, in the coordinates of `HiveOverlay`.
@@ -59,8 +69,7 @@ struct IntroPointerLayer: View {
             // Above the countdown while builders are at work.
             return game.state.build(for: id) == nil ? top : CGPoint(x: top.x, y: top.y - 24)
         case .todayTab:
-            // The second of four tabs.
-            return CGPoint(x: screen.width * 0.375, y: screen.height - bottom - 52)
+            return top(of: .todayTab) ?? CGPoint(x: screen.width * 0.44, y: screen.height - bottom - 64)
         case .buildRow(let kind):
             return inSheet(.buildItem(kind), screen: screen)
         case .finishNow(let id):
@@ -75,7 +84,7 @@ struct IntroPointerLayer: View {
         return CGPoint(x: frame.midX, y: frame.minY - 2)
     }
 
-    /// Things in a half-height sheet. When the guide knows where one is, the arrow points at
+    /// Things in a sheet. When the guide knows where one is, the arrow points at
     /// it, or at the bottom of the screen if it has to be scrolled up. Otherwise the arrow
     /// points into the sheet from above, and the bright outline in the sheet does the rest.
     private func inSheet(_ control: HiveControl, screen: CGSize) -> CGPoint {
@@ -83,7 +92,7 @@ struct IntroPointerLayer: View {
             return CGPoint(x: screen.width / 2, y: screen.height * 0.5 + 16)
         }
         // To the right, where it covers no text.
-        return CGPoint(x: frame.minX + frame.width * 0.84, y: min(max(frame.minY + 6, 120), screen.height - 30))
+        return CGPoint(x: frame.minX + frame.width * 0.84, y: min(max(frame.minY + 6, 76), screen.height - 30))
     }
 }
 
