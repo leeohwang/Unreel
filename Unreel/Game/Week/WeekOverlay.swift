@@ -41,7 +41,6 @@ struct WeekOverlay: View {
             }
             .environmentObject(game)
             .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
         }
     }
 
@@ -89,23 +88,18 @@ struct WeekOverlay: View {
     }
 }
 
-/// A small tappable chip over the hive.
+/// A small tappable chip over the hive, in the shared game style.
 struct WeekChip<Content: View>: View {
     let symbol: String
     let tint: Color
     @ViewBuilder var content: Content
 
     var body: some View {
-        HStack(spacing: 4) {
+        GameChip {
             Image(systemName: symbol).foregroundStyle(tint)
-            content
+            content.monospacedDigit()
         }
-        .font(.caption.weight(.semibold).monospacedDigit())
         .lineLimit(1)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 6)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(tint.opacity(0.6), lineWidth: 1))
         .contentShape(Capsule())
     }
 }

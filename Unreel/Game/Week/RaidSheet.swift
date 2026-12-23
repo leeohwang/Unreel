@@ -4,51 +4,85 @@ import SwiftUI
 /// against it) or after one (`outcome`: how it went).
 struct RaidSheet: View {
     @EnvironmentObject private var game: GameStore
+    @Environment(\.dismiss) private var dismiss
     let outcome: RaidOutcome?
 
     var body: some View {
         let state = game.state
-        let defence = state.raidDefence
-        VStack(spacing: 16) {
-            if let outcome {
-                Text(outcome.drivenOff ? "Wasps driven off" : "Some wasps got through")
-                    .font(.title3.weight(.bold))
-                versus(wasps: outcome.wasps, defence: outcome.defence)
-                HStack(spacing: 18) {
-                    if outcome.nectarLost > 0 { amount("-\(HiveFormat.whole(outcome.nectarLost))", .nectar) }
-                    if outcome.honeyWon > 0 { amount("+\(HiveFormat.whole(outcome.honeyWon))", .honey) }
+        VStack(spacing: 0) {
+            GameHeader(title: title(state)) { dismiss() }
+            ScrollView {
+                Group {
+                    if let outcome {
+                        result(outcome)
+                    } else {
+                        coming(state)
+                    }
                 }
-            } else if let raid = state.raidComing {
-                Text(verbatim: WeekText.countdown(to: raid.landsAt))
-                    .font(.title2.weight(.heavy).monospacedDigit())
-                    .accessibilityLabel(Text("Wasps land in \(WeekText.countdown(to: raid.landsAt))"))
-                versus(wasps: raid.wasps, defence: defence.total)
-                let loss = state.raidLoss(wasps: raid.wasps)
-                if loss > 0 { amount("-\(HiveFormat.whole(loss))", .nectar) }
-            }
-            if outcome == nil {
-                HStack(spacing: 10) {
-                    part("shield.fill", Art.color(.guardPost), defence.posts, Text("Guard Posts"))
-                    part("figure.fencing", Art.Resource.bees.color, defence.guards, Text("Guards"))
-                    part("rectangle.split.3x1.fill", Art.color(.wall), defence.walls, Text("Walls by the stores"))
-                }
-                if defence.idlePosts > 0 {
-                    Label("A Guard Post is too far from your stores", systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.orange)
-                }
+                .padding(16)
+                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
             }
         }
-        .padding(20)
-        .frame(maxWidth: 560)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(GameUI.Palette.panel.ignoresSafeArea())
+    }
+
+    private func title(_ state: GameState) -> Text {
+        if let outcome { return outcome.drivenOff ? Text("Wasps driven off") : Text("Wasps got through") }
+        if let raid = state.raidComing { return Text("Wasps in \(WeekText.countdown(to: raid.landsAt))") }
+        return Text("Defence")
+    }
+
+    private func result(_ outcome: RaidOutcome) -> some View {
+        HStack(spacing: 18) {
+            versus(wasps: outcome.wasps, defence: outcome.defence)
+            Spacer(minLength: 0)
+            if outcome.nectarLost > 0 { loss(outcome.nectarLost) }
+            if outcome.honeyWon > 0 { Amount(.honey, outcome.honeyWon, size: 24) }
+        }
+        .gamePanel()
+    }
+
+    @ViewBuilder
+    private func coming(_ state: GameState) -> some View {
+        let defence = state.raidDefence
+        let wasps = state.raidComing?.wasps ?? RaidBalance.wasps(chamberLevel: state.level(.queensChamber))
+        let lost = state.raidLoss(wasps: wasps)
+        VStack(spacing: 10) {
+            HStack(spacing: 18) {
+                versus(wasps: wasps, defence: defence.total)
+                Spacer(minLength: 0)
+                if lost > 0 { loss(lost) }
+            }
+            .gamePanel()
+            HStack(spacing: 10) {
+                part("shield.fill", Art.color(.guardPost), defence.posts, Text("Guard Posts"))
+                part("figure.fencing", Art.Resource.bees.color, defence.guards, Text("Guards"))
+                part("rectangle.split.3x1.fill", Art.color(.wall), defence.walls, Text("Walls"))
+            }
+            if defence.idlePosts > 0 {
+                Label("Move Guard Posts closer to your stores", systemImage: "exclamationmark.triangle.fill")
+                    .font(GameUI.font(14))
+                    .foregroundStyle(GameUI.Palette.red)
+            }
+        }
+    }
+
+    /// "-12" and the nectar drop.
+    private func loss(_ amount: Double) -> some View {
+        HStack(spacing: 4) {
+            Text(verbatim: "-\(GameUI.whole(amount))").font(GameUI.font(24)).foregroundStyle(GameUI.Palette.red)
+            ResourceIcon(resource: .nectar, size: 26)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "-\(GameUI.whole(amount)) \(Art.Resource.nectar.name)"))
     }
 
     private func versus(wasps: Int, defence: Int) -> some View {
-        HStack(spacing: 22) {
-            big("ant.fill", Art.color(.guardPost), wasps, Text("Wasps"))
-            Text(verbatim: "vs").font(.headline).foregroundStyle(.secondary).accessibilityHidden(true)
-            big("shield.lefthalf.filled", defence >= wasps ? .green : .orange, defence, Text("Defence"))
+        HStack(spacing: 16) {
+            big("ant.fill", GameUI.Palette.red, wasps, Text("Wasps"))
+            Text(verbatim: "vs").font(GameUI.font(16)).opacity(0.6).accessibilityHidden(true)
+            big("shield.lefthalf.filled", defence >= wasps ? GameUI.Palette.green : GameUI.Palette.honey, defence, Text("Defence"))
         }
     }
 
@@ -57,30 +91,22 @@ struct RaidSheet: View {
             Image(systemName: symbol).foregroundStyle(tint)
             Text(verbatim: "\(value)").monospacedDigit()
         }
-        .font(.system(size: 30, weight: .heavy))
+        .font(GameUI.font(30))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityValue(Text(verbatim: "\(value)"))
     }
 
     private func part(_ symbol: String, _ tint: Color, _ value: Int, _ label: Text) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(tint)
-            Text(verbatim: "\(value)").font(.headline.monospacedDigit())
-            label.font(.caption2.weight(.semibold)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 20, weight: .black)).foregroundStyle(tint)
+                .accessibilityHidden(true)
+            Text(verbatim: "+\(value)").font(GameUI.font(20)).monospacedDigit()
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .combine)
-    }
-
-    private func amount(_ text: String, _ resource: Art.Resource) -> some View {
-        HStack(spacing: 4) {
-            Text(verbatim: text).font(.title3.weight(.bold).monospacedDigit())
-            ResourceIcon(resource: resource, size: 20)
-        }
+        .gamePanel(padding: 10)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(text) \(resource.name)"))
+        .accessibilityLabel(label)
+        .accessibilityValue(Text(verbatim: "\(value)"))
     }
 }
