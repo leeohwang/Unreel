@@ -278,7 +278,7 @@ struct ResourceBar: View {
                     .font(GameUI.font(15))
                     .foregroundStyle(.white)
                     .gameOutline()
-                    .padding(.trailing, height * 0.75)
+                    .padding(.trailing, height * 1.1)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
@@ -321,6 +321,49 @@ struct GameProgressBar: View {
 
 // MARK: Panels
 
+extension View {
+    /// The brown strip behind a title, with its dark line, out to the sides of the screen.
+    func gameStrip() -> some View {
+        self
+            .background(alignment: .bottom) {
+                Rectangle().fill(GameUI.Palette.edge).frame(height: 2.5).ignoresSafeArea(edges: .horizontal)
+            }
+            .background {
+                LinearGradient(colors: [GameUI.Palette.header.opacity(0.92), GameUI.Palette.header], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: [.top, .horizontal])
+            }
+    }
+}
+
+/// For rows that are one big button: it dims while pressed, but not when it is off.
+struct GameRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// Two columns of cards that share the width.
+enum GameColumns {
+    static let two = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 2)
+}
+
+/// Whether the keyboard is up. In landscape it leaves so little room that bars make way for it.
+@MainActor
+final class KeyboardWatch: ObservableObject {
+    static let shared = KeyboardWatch()
+    @Published private(set) var isUp = false
+
+    private init() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.isUp = true }
+        }
+        center.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.isUp = false }
+        }
+    }
+}
+
 /// The brown strip at the top of a sheet or panel, with a white title and an optional close button.
 struct GameHeader: View {
     var title: Text
@@ -345,8 +388,7 @@ struct GameHeader: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity)
-        .background(LinearGradient(colors: [GameUI.Palette.header.opacity(0.92), GameUI.Palette.header], startPoint: .top, endPoint: .bottom))
-        .overlay(alignment: .bottom) { Rectangle().fill(GameUI.Palette.edge).frame(height: 2.5) }
+        .gameStrip()
     }
 }
 

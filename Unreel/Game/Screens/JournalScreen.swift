@@ -23,7 +23,7 @@ struct JournalScreen: View {
         VStack(spacing: 0) {
             GameHeader(title: Text("Journal"))
             ScrollView {
-                VStack(spacing: 14) {
+                HStack(alignment: .top, spacing: 14) {
                     tonight
                     comb
                 }
@@ -119,6 +119,9 @@ struct JournalScreen: View {
                 .accessibilityLabel(Text("Earlier month"))
                 Spacer()
                 Text(verbatim: month.title).font(GameUI.font(18)).lineLimit(1).minimumScaleFactor(0.7)
+                GameChip { Text(verbatim: "\(count)/\(month.days.count)") }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("\(count) of \(month.days.count) days written"))
                 Spacer()
                 Button { monthsBack = max(0, monthsBack - 1) } label: {
                     Image(systemName: "chevron.right").font(.system(size: 16, weight: .black))
@@ -128,13 +131,9 @@ struct JournalScreen: View {
                 .accessibilityLabel(Text("Later month"))
             }
             JournalComb(days: month.days, sealed: sealed, today: today) { sheet = .day($0) }
-            GameChip {
-                Image(systemName: "book.closed.fill").foregroundStyle(GameUI.Palette.honey)
-                Text(verbatim: "\(count)/\(month.days.count)")
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("\(count) of \(month.days.count) days written"))
+                // As large as fits above the tabs.
+                .frame(maxWidth: 270)
+                .frame(maxWidth: .infinity)
         }
     }
 }

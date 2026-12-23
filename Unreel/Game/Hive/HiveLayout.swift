@@ -18,9 +18,9 @@ enum HiveLayout {
     /// From one row to the next along the ground, before the tilt.
     static let rowStep: CGFloat = cellRadius * 1.5
 
-    /// The meadow around the comb is tall, because a portrait screen that shows the
-    /// whole width of the comb also shows a lot of ground above and below it.
-    static let worldSize = CGSize(width: 2200, height: 4400)
+    /// The meadow around the comb is wide, because a landscape screen that shows the
+    /// whole height of the comb also shows a lot of ground on both sides of it.
+    static let worldSize = CGSize(width: 3200, height: 2200)
     static var worldRect: CGRect {
         CGRect(x: -worldSize.width / 2, y: -worldSize.height / 2, width: worldSize.width, height: worldSize.height)
     }
@@ -31,10 +31,11 @@ enum HiveLayout {
         return CGRect(x: -halfWidth, y: -halfHeight, width: halfWidth * 2, height: halfHeight * 2)
     }
 
-    /// How many cells fit across the screen: at the usual zoom, as far out and as close as it goes.
-    static let cellsAcrossAtHome: CGFloat = 12
-    static let cellsAcrossFar: CGFloat = 27
-    static let cellsAcrossNear: CGFloat = 5.5
+    /// How many cells fit along the shorter side of the screen (its height, in landscape):
+    /// at the usual zoom, as far out and as close as it goes.
+    static let cellsAcrossAtHome: CGFloat = 9
+    static let cellsAcrossFar: CGFloat = 15
+    static let cellsAcrossNear: CGFloat = 3.4
 
     // MARK: Cells and points
 

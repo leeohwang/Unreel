@@ -12,6 +12,44 @@ final class Shell: ObservableObject {
     @Published var showInstagram = false
 }
 
+/// The tabs, as a strip of the game's own along the bottom. (The system's bar is pale
+/// glass with white words on iOS 26, which can't be read over cream.)
+private struct GameTabBar: View {
+    static let height: CGFloat = 54
+    @Binding var tab: Shell.Tab
+
+    var body: some View {
+        HStack(spacing: 4) {
+            item(.hive, "hexagon.fill", Text("Hive"))
+            item(.today, "checklist", Text("Today")).hiveFrame(.todayTab)
+            item(.journal, "book.closed.fill", Text("Journal"))
+            item(.instagram, "paperplane.fill", Text("Instagram"))
+        }
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(GameUI.Palette.edge.opacity(0.88)))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(GameUI.Palette.edge, lineWidth: 2.5))
+        .dynamicTypeSize(.large)
+    }
+
+    private func item(_ tag: Shell.Tab, _ symbol: String, _ title: Text) -> some View {
+        let isOn = tab == tag
+        return Button { tab = tag } label: {
+            VStack(spacing: 2) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .heavy))
+                title.font(GameUI.font(11)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(.white)
+            .gameOutline()
+            .frame(width: 76, height: GameTabBar.height - 8)
+            .background { if isOn { ChunkySlab(color: GameUI.Palette.honey, radius: 12, lip: 0) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(GameRowStyle())
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
 /// The app's frame: the hive is home, with Today (the checklist) and the Journal
 /// beside it. Instagram, with Reels blocked as before, opens over the top and
 /// keeps its place while you are back in the hive.
@@ -20,6 +58,8 @@ struct AppShell: View {
     @StateObject private var shell = Shell.shared
     @StateObject private var deepLink = DeepLink.shared
     @StateObject private var intro = IntroDirector.shared
+    @ObservedObject private var guide = HiveGuide.shared
+    @ObservedObject private var keyboard = KeyboardWatch.shared
     @Environment(\.scenePhase) private var scenePhase
     /// Instagram isn't loaded until it is first opened.
     @State private var instagramLoaded = false
@@ -30,27 +70,28 @@ struct AppShell: View {
         ZStack {
             TabView(selection: tabSelection) {
                 HiveScreen()
-                    .toolbar(tabBar, for: .tabBar)
-                    .waxTabBar()
-                    .tabItem { Label("Hive", systemImage: "hexagon.fill") }
+                    .toolbar(.hidden, for: .tabBar)
                     .tag(Shell.Tab.hive)
                 TodayScreen()
-                    .toolbar(tabBar, for: .tabBar)
-                    .waxTabBar()
-                    .tabItem { Label("Today", systemImage: "checklist") }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { roomForTabs }
+                    .toolbar(.hidden, for: .tabBar)
                     .tag(Shell.Tab.today)
                 JournalScreen()
-                    .toolbar(tabBar, for: .tabBar)
-                    .waxTabBar()
-                    .tabItem { Label("Journal", systemImage: "book.closed.fill") }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { roomForTabs }
+                    .toolbar(.hidden, for: .tabBar)
                     .tag(Shell.Tab.journal)
-                Color.clear
-                    .tabItem { Label("Instagram", systemImage: "paperplane") }
-                    .tag(Shell.Tab.instagram)
             }
             .tint(Art.Resource.honey.color)
             // While the intro dims the hive, VoiceOver stays with the intro.
             .accessibilityHidden(intro.coversHive)
+
+            if showsTabs {
+                GameTabBar(tab: tabSelection)
+                    .padding(.bottom, 6)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .ignoresSafeArea(.keyboard)
+                    .accessibilityHidden(intro.coversHive)
+            }
 
             // The first-run intro. Its arrows are in a window of their own (IntroWindow).
             IntroOverlay()
@@ -95,24 +136,22 @@ struct AppShell: View {
         }
     }
 
-    /// During the intro there is only the hive.
-    private var tabBar: Visibility { intro.hidesTabBar ? .hidden : .automatic }
+    /// During the intro there is only the hive. The tabs also make way for the keyboard
+    /// and for the strip shown while something is being placed.
+    private var showsTabs: Bool {
+        !intro.hidesTabBar && !keyboard.isUp && !(shell.tab == .hive && (guide.placement != nil || guide.isRearranging))
+    }
+
+    /// Keeps the last row of a list above the tabs.
+    private var roomForTabs: some View {
+        Color.clear.frame(height: showsTabs ? GameTabBar.height + 8 : 0)
+    }
 
     /// The Instagram tab doesn't switch tabs: it opens Instagram over the game.
     private var tabSelection: Binding<Shell.Tab> {
         Binding(get: { shell.tab }, set: { new in
             if new == .instagram { shell.showInstagram = true } else { shell.tab = new }
         })
-    }
-}
-
-private extension View {
-    /// Dark wax behind the tabs, so the honey tint stands out by day and by night.
-    func waxTabBar() -> some View {
-        self
-            .toolbarBackground(GameUI.Palette.edge, for: .tabBar)
-            .toolbarBackground(.visible, for: .tabBar)
-            .toolbarColorScheme(.dark, for: .tabBar)
     }
 }
 

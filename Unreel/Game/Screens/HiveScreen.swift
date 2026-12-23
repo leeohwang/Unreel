@@ -23,8 +23,6 @@ struct HiveScreen: View {
 
     var body: some View {
         layers
-            // The world runs under the tab bar, which needs its own backing to stay readable.
-            .toolbarBackground(.visible, for: .tabBar)
             // At night the hive is dark even in light mode, so text on it must be light.
             .environment(\.colorScheme, isDark ? .dark : .light)
             .animation(.easeInOut(duration: 0.8), value: game.isAsleep)
@@ -88,10 +86,9 @@ struct HiveScreen: View {
         ZStack {
             world
             VStack(spacing: 8) {
-                HiveHUD()
-                banners
+                // Banners go between the two corners.
+                HiveHUD().overlay(alignment: .top) { banners }
                 Spacer(minLength: 0)
-                messages
                 if isPlacing {
                     PlacingBar()
                 } else {
@@ -101,11 +98,13 @@ struct HiveScreen: View {
                         Spacer(minLength: 0)
                         if guide.shows(.buildButton) { buildButton }
                     }
+                    // Above the tabs.
+                    .overlay(alignment: .bottom) { messages.padding(.bottom, 66) }
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.top, 4)
-            .padding(.bottom, 10)
+            .padding(.top, 12)
+            .padding(.bottom, 6)
             if guide.placement != nil { PlacingControls() }
         }
     }
@@ -123,9 +122,10 @@ struct HiveScreen: View {
                 .onChange(of: proxy.safeAreaInsets, initial: true) { _, safe in
                     // Roughly what the bars above and below the world cover.
                     // In landscape the badge and bars sit in the top corners and the buttons in the
-                    // bottom corners, so only the sides are covered.
+                    // bottom corners, so the sides are covered, and the tabs at the bottom.
+                    // A keyboard (an intro card's) counts as a safe area too, and must not move the hive.
                     guide.scene.setInsets(UIEdgeInsets(top: safe.top + 8, left: safe.leading + 110,
-                                                       bottom: safe.bottom + 8, right: safe.trailing + 150))
+                                                       bottom: min(safe.bottom, 40) + 52, right: safe.trailing + 150))
                 }
         }
         .overlay {
@@ -293,12 +293,12 @@ struct HiveScreen: View {
                 Button { guide.openSheet = .colony } label: { Label("Colony", systemImage: "person.3.fill") }
                 Button { guide.openSheet = .fieldGuide } label: { Label("Field guide", systemImage: "book.fill") }
             }
-            Button { guide.openSheet = .sleep } label: { Label("Sleep and notifications", systemImage: "moon.zzz") }
+            Button { guide.openSheet = .sleep } label: { Label("Settings", systemImage: "moon.zzz") }
             Button { guide.openSheet = .instagram } label: { Label("Instagram settings", systemImage: "paperplane") }
             Button { guide.setRearranging(!guide.isRearranging) } label: {
                 guide.isRearranging
                     ? Label("Stop rearranging", systemImage: "checkmark")
-                    : Label("Rearrange the hive", systemImage: "square.grid.3x3")
+                    : Label("Rearrange", systemImage: "square.grid.3x3")
             }
             #if DEBUG
             Divider()

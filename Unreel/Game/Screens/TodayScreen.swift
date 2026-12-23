@@ -31,45 +31,49 @@ struct TodayScreen: View {
 
         VStack(spacing: 0) {
             topStrip(now: now)
-            // A list only for its swipe to delete; its own look is switched off.
-            List {
-                Section {
-                    if tasks.isEmpty { emptyState }
-                    ForEach(open) { task in
-                        TaskRow(task: task, block: game.state.tickBlock(task, now: now),
-                                fullPay: fullPayLeft > 0, now: now) { tick(task) }
-                            .taskCard()
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button { remove(task) } label: { Label("Delete", systemImage: "trash") }
-                                    .tint(.red)
-                            }
-                    }
-                    ForEach(done) { task in
-                        TaskRow(task: task, block: .alreadyDone, fullPay: true, now: now) {}
-                            .taskCard()
-                    }
-                }
-
-                if !game.state.trips.isEmpty {
+            // Tasks on the left, new ones and the foragers out on the right.
+            HStack(spacing: 0) {
+                // A list only for its swipe to delete; its own look is switched off.
+                List {
                     Section {
-                        Text("Foraging")
-                            .font(GameUI.font(18))
-                            .foregroundStyle(.white)
-                            .gameOutline()
-                            .accessibilityAddTraits(.isHeader)
-                            .taskListRow()
-                        ForEach(game.state.trips) { trip in
-                            TripRow(trip: trip, now: now).taskCard()
+                        if tasks.isEmpty { emptyState }
+                        ForEach(open) { task in
+                            TaskRow(task: task, block: game.state.tickBlock(task, now: now),
+                                    fullPay: fullPayLeft > 0, now: now) { tick(task) }
+                                .taskCard()
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button { remove(task) } label: { Label("Delete", systemImage: "trash") }
+                                        .tint(.red)
+                                }
+                        }
+                        ForEach(done) { task in
+                            TaskRow(task: task, block: .alreadyDone, fullPay: true, now: now) {}
+                                .taskCard()
                         }
                     }
                 }
+                .taskList()
+                .safeAreaInset(edge: .bottom) { noticeBar }
 
-                AddTaskSection { pickingMeasured = true }
+                List {
+                    AddTaskSection { pickingMeasured = true }
+
+                    if !game.state.trips.isEmpty {
+                        Section {
+                            Text("Foraging")
+                                .font(GameUI.font(18))
+                                .foregroundStyle(.white)
+                                .gameOutline()
+                                .accessibilityAddTraits(.isHeader)
+                                .taskListRow()
+                            ForEach(game.state.trips) { trip in
+                                TripRow(trip: trip, now: now).taskCard()
+                            }
+                        }
+                    }
+                }
+                .taskList()
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) { noticeBar }
         }
         .background { GameBackdrop() }
         .confirmationDialog(Text("Delete daily task?"), isPresented: $askingAboutHabit,
@@ -117,8 +121,7 @@ struct TodayScreen: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background { GameUI.Palette.header.ignoresSafeArea(edges: .top) }
-        .overlay(alignment: .bottom) { Rectangle().fill(GameUI.Palette.edge).frame(height: 2.5) }
+        .gameStrip()
     }
 
     /// The flame is lit once today counts.
@@ -183,5 +186,16 @@ struct TodayScreen: View {
         } else {
             withAnimation { game.removeTask(task) }
         }
+    }
+}
+
+private extension View {
+    /// A plain list without the system's look.
+    func taskList() -> some View {
+        self
+            .listStyle(.plain)
+            .contentMargins(.top, 7, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
     }
 }

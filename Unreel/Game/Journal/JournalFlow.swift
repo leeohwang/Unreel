@@ -14,6 +14,7 @@ struct JournalFlow: View {
 
     @EnvironmentObject private var game: GameStore
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var keyboard = KeyboardWatch.shared
 
     @State private var step: Step
     @State private var wentWell: String
@@ -39,12 +40,13 @@ struct JournalFlow: View {
         VStack(spacing: 0) {
             GameHeader(title: headerTitle, onClose: closeAction)
                 .overlay(alignment: .leading) { backButton }
+                .overlay(alignment: .trailing) { typingButton }
             ScrollView {
                 VStack(spacing: 14) {
                     if let outcome {
                         result(outcome)
                     } else {
-                        progress
+                        if !keyboard.isUp { progress }
                         switch step {
                         case .lookBack: lookBack
                         case .plan: JournalPlanStep(newTask: $newTask)
@@ -56,18 +58,21 @@ struct JournalFlow: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
-                buttons
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(GameBackdrop())
+                // Above the keyboard there is only room for what is being written.
+                if !keyboard.isUp {
+                    buttons
+                        .frame(maxWidth: 420)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
+                        .background(GameBackdrop())
+                }
             }
         }
         .background(GameBackdrop())
         .confirmationDialog(Text("It's still early"), isPresented: $confirmingEarlyBed, titleVisibility: .visible) {
             Button("Go to bed now") { finish(goingToBed: true) }
             Button("Not yet", role: .cancel) {}
-        } message: {
-            Text("Night shift starts from \(JournalDates.time(onTimeFrom)).")
         }
         .tint(TaskStyle.accent)
         // A swipe down shouldn't throw away what was written.
@@ -87,7 +92,7 @@ struct JournalFlow: View {
 
     /// Only the first step can be closed. The later ones go back.
     private var closeAction: (() -> Void)? {
-        guard outcome == nil, step == .lookBack else { return nil }
+        guard outcome == nil, step == .lookBack, !keyboard.isUp else { return nil }
         return { dismiss() }
     }
 
@@ -102,6 +107,16 @@ struct JournalFlow: View {
         }
     }
 
+    /// Goes on from the header while the keyboard covers the big button.
+    @ViewBuilder private var typingButton: some View {
+        if keyboard.isUp, outcome == nil, step != .bed {
+            Button("Continue") { next() }
+                .buttonStyle(ChunkyButtonStyle(size: .small))
+                .disabled(!hasAnswer)
+                .padding(.trailing, 12)
+        }
+    }
+
     // MARK: Steps
 
     private var progress: some View {
@@ -113,10 +128,10 @@ struct JournalFlow: View {
     }
 
     private var lookBack: some View {
-        VStack(spacing: 14) {
+        HStack(alignment: .top, spacing: 14) {
             JournalCard {
                 Text("What went well?").font(GameUI.font(18)).accessibilityHidden(true)
-                TextField("One line", text: $wentWell, axis: .vertical)
+                TextField("", text: $wentWell, axis: .vertical)
                     .lineLimit(2...5)
                     .journalField()
                     .accessibilityLabel(Text("What went well?"))
@@ -124,7 +139,7 @@ struct JournalFlow: View {
             }
             JournalCard {
                 Text("What got in the way?").font(GameUI.font(18)).accessibilityHidden(true)
-                TextField("One line", text: $gotInTheWay, axis: .vertical)
+                TextField("", text: $gotInTheWay, axis: .vertical)
                     .lineLimit(2...5)
                     .journalField()
                     .accessibilityLabel(Text("What got in the way?"))
@@ -133,7 +148,7 @@ struct JournalFlow: View {
     }
 
     private var bed: some View {
-        JournalCard {
+        HStack(spacing: 14) {
             VStack(spacing: 6) {
                 Image(systemName: "moon.stars.fill")
                     .font(.system(size: 44))
@@ -141,9 +156,17 @@ struct JournalFlow: View {
                     .accessibilityHidden(true)
                 Text(verbatim: JournalDates.time(bedtime))
                     .font(GameUI.font(38))
+                    .foregroundStyle(.white)
+                    .gameOutline(width: 1.5)
                     .accessibilityLabel(Text("Bedtime is \(JournalDates.time(bedtime))"))
             }
             .frame(maxWidth: .infinity)
+            JournalCard { bedFacts }
+        }
+    }
+
+    @ViewBuilder private var bedFacts: some View {
+        Group {
             if inBed {
                 GameFactRow(symbol: "zzz", color: GameUI.Palette.blue, title: Text("Asleep"),
                             value: Text(Image(systemName: "checkmark")), spokenValue: Text("Yes"))
@@ -159,7 +182,7 @@ struct JournalFlow: View {
     }
 
     private func result(_ outcome: Outcome) -> some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             Image(systemName: outcome.bedOnTime == nil ? "book.closed.fill" : "moon.stars.fill")
                 .font(.system(size: 64))
                 .foregroundStyle(GameUI.Palette.honey)
@@ -169,17 +192,19 @@ struct JournalFlow: View {
                 .font(GameUI.font(34))
                 .foregroundStyle(.white)
                 .gameOutline(width: 1.5)
-            if let trip = outcome.trip {
-                Amount(.nectar, trip.nectar, size: 32)
-                    .gamePanel()
-            }
-            if outcome.bedOnTime == true {
-                NightShiftBadge(size: 26)
-                    .gamePanel()
+            HStack(spacing: 14) {
+                if let trip = outcome.trip {
+                    Amount(.nectar, trip.nectar, size: 30)
+                        .gamePanel()
+                }
+                if outcome.bedOnTime == true {
+                    NightShiftBadge(size: 28)
+                        .gamePanel()
+                }
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 48)
+        .padding(.top, 10)
     }
 
     // MARK: Buttons
@@ -212,6 +237,7 @@ struct JournalFlow: View {
     private var mainButton: ChunkyButtonStyle { ChunkyButtonStyle(size: .large, isWide: true) }
 
     private func next() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         if step == .plan {
             let title = trim(newTask)
             if !title.isEmpty { game.addTask(title, forTomorrow: true) }

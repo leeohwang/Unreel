@@ -22,33 +22,32 @@ struct MorningReportView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 14) {
+        // The waking hive on the left; what came of the night, and the button, on the right.
+        HStack(spacing: 20) {
+            VStack(spacing: 12) {
                 title
-                    .padding(.top, 28)
                 WakingComb(tilt: tilt, color: report.isFirstDay || !awake ? GameUI.Palette.honey : Art.color(vigor.level))
-                if report.isFirstDay {
-                    welcome
-                } else {
-                    morning
-                        .opacity(awake ? 1 : 0)
-                        .offset(y: awake ? 0 : 12)
+                if !report.isFirstDay { vigorHeader.modifier(Waking(awake: awake)) }
+            }
+            .frame(maxWidth: 300)
+            VStack(spacing: 10) {
+                ScrollView {
+                    VStack(spacing: 12) {
+                        if report.isFirstDay { welcome } else { morning.modifier(Waking(awake: awake)) }
+                    }
+                    .padding(.vertical, 14)
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                Button {
+                    dismiss()
+                } label: {
+                    closeLabel
+                }
+                .buttonStyle(ChunkyButtonStyle(size: .large, isWide: true))
+                .padding(.bottom, 10)
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 20)
         }
-        .safeAreaInset(edge: .bottom) {
-            Button {
-                dismiss()
-            } label: {
-                closeLabel
-            }
-            .buttonStyle(ChunkyButtonStyle(size: .large, isWide: true))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(GameBackdrop())
-        }
+        .padding(.horizontal, 14)
         .background(GameBackdrop())
         .task { await wakeUp() }
         .task { permission = await GameAlerts.status() }
@@ -96,8 +95,7 @@ struct MorningReportView: View {
 
     @ViewBuilder
     private var morning: some View {
-        VStack(spacing: 14) {
-            vigorHeader
+        VStack(spacing: 12) {
             if let sleep { sleepCard(sleep) }
             tallyTiles
             if report.sleep == nil, HealthData.isAvailable, !healthAsked { connectHealth }
@@ -111,8 +109,8 @@ struct MorningReportView: View {
                 .foregroundStyle(.white)
                 .gameOutline()
             HStack(spacing: 6) {
-                Image(systemName: "bolt.fill").font(.system(size: 44, weight: .black))
-                Text(verbatim: multiplier).font(GameUI.font(64, weight: .black))
+                Image(systemName: "bolt.fill").font(.system(size: 34, weight: .black))
+                Text(verbatim: multiplier).font(GameUI.font(50, weight: .black))
             }
             .foregroundStyle(Art.color(vigor.level))
             .gameOutline(width: 2)
@@ -287,6 +285,15 @@ struct MorningReportView: View {
 }
 
 // MARK: - Pieces
+
+/// Comes up into place once the comb is awake.
+private struct Waking: ViewModifier {
+    let awake: Bool
+
+    func body(content: Content) -> some View {
+        content.opacity(awake ? 1 : 0).offset(y: awake ? 0 : 12)
+    }
+}
 
 /// Seven cells of comb that jiggle together, neighbours in opposite directions.
 private struct WakingComb: View {
