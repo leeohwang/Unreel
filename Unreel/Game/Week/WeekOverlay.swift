@@ -75,7 +75,8 @@ struct WeekOverlay: View {
         guard canShow, sheet == nil, !playing else { return }
         if let outcome = game.state.raidToShow {
             playing = true
-            guide.focus(on: .zero)
+            // The scuffle is drawn above the Queen's Chamber, so look a little higher than the chamber.
+            guide.focus(on: Hex(1, -2))
             guide.playRaid(wasps: outcome.wasps) {
                 playing = false
                 game.markRaidSeen()
