@@ -19,6 +19,7 @@ struct AppShell: View {
     @EnvironmentObject private var game: GameStore
     @StateObject private var shell = Shell.shared
     @StateObject private var deepLink = DeepLink.shared
+    @StateObject private var intro = IntroDirector.shared
     @Environment(\.scenePhase) private var scenePhase
     /// Instagram isn't loaded until it is first opened.
     @State private var instagramLoaded = false
@@ -29,12 +30,15 @@ struct AppShell: View {
         ZStack {
             TabView(selection: tabSelection) {
                 HiveScreen()
+                    .toolbar(tabBar, for: .tabBar)
                     .tabItem { Label("Hive", systemImage: "hexagon.fill") }
                     .tag(Shell.Tab.hive)
                 TodayScreen()
+                    .toolbar(tabBar, for: .tabBar)
                     .tabItem { Label("Today", systemImage: "checklist") }
                     .tag(Shell.Tab.today)
                 JournalScreen()
+                    .toolbar(tabBar, for: .tabBar)
                     .tabItem { Label("Journal", systemImage: "book.closed.fill") }
                     .tag(Shell.Tab.journal)
                 Color.clear
@@ -42,6 +46,11 @@ struct AppShell: View {
                     .tag(Shell.Tab.instagram)
             }
             .tint(Art.Resource.honey.color)
+            // While the intro dims the hive, VoiceOver stays with the intro.
+            .accessibilityHidden(intro.coversHive)
+
+            // The first-run intro. Its arrows are in a window of their own (IntroWindow).
+            IntroOverlay()
 
             if instagramLoaded {
                 RootView(isShowing: shell.showInstagram) { shell.showInstagram = false }
@@ -60,6 +69,11 @@ struct AppShell: View {
         }
         .onAppear {
             if deepLink.pendingPath != nil { shell.showInstagram = true }
+            intro.startIfNeeded()
+        }
+        // Only a debug reset turns this off again.
+        .onChange(of: game.state.introDone) { _, done in
+            if !done { intro.startIfNeeded() }
         }
         .onReceive(tick) { _ in
             if scenePhase == .active, !shell.showInstagram { game.refresh() }
@@ -74,6 +88,9 @@ struct AppShell: View {
             MorningReportView(report: report)
         }
     }
+
+    /// During the intro there is only the hive.
+    private var tabBar: Visibility { intro.hidesTabBar ? .hidden : .automatic }
 
     /// The Instagram tab doesn't switch tabs: it opens Instagram over the game.
     private var tabSelection: Binding<Shell.Tab> {

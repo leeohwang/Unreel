@@ -21,6 +21,7 @@ struct HiveSettingsView: View {
                 healthSection
                 notificationsSection
                 pollenSection
+                introSection
             }
             .navigationTitle("Hive settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -122,6 +123,24 @@ struct HiveSettingsView: View {
     private var pollenSection: some View {
         Section("How pollen works") {
             Text("Every hour the Instagram lock is on, day or night, your bees gather pollen, and pollen raises new bees. You can set up the lock in the Instagram settings.")
+        }
+    }
+
+    @ViewBuilder
+    private var introSection: some View {
+        if game.state.introDone {
+            Section {
+                Button("Replay the intro") {
+                    dismiss()
+                    Task {
+                        // The sheet has to be gone first.
+                        try? await Task.sleep(nanoseconds: 700_000_000)
+                        IntroDirector.shared.startStory()
+                    }
+                }
+            } footer: {
+                Text("Plays the story and the wasp raid again over your hive. It is only a show: nothing in your hive changes.")
+            }
         }
     }
 }

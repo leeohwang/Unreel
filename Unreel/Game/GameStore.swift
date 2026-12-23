@@ -100,7 +100,10 @@ final class GameStore: ObservableObject {
     // MARK: The intro
 
     /// While the intro runs, builds take a few seconds.
-    private var introWork: TimeInterval? { state.introDone ? nil : 6 }
+    private var introWork: TimeInterval? { state.introDone ? nil : introBuildSeconds }
+    static let usualIntroBuildSeconds: TimeInterval = 6
+    /// The intro makes its first build a little longer, so "Finish now" has something to do.
+    var introBuildSeconds = GameStore.usualIntroBuildSeconds
 
     var introStep: Int { state.intro?.step ?? 0 }
 
@@ -126,7 +129,6 @@ final class GameStore: ObservableObject {
     func finishIntro() async {
         act { s, _ in s.setIntro(step: 0, done: true) }
         await appBecameActive()
-        if report?.isFirstDay == true { report = nil }
     }
 
     @discardableResult
@@ -173,7 +175,9 @@ final class GameStore: ObservableObject {
         let now = Date()
         let sleep = await HealthData.lastNight(now: now)
         if state.morningReportDue(now: now) {
-            report = act(now: now) { $0.wake(now: $1, sleep: sleep) }
+            let new = act(now: now) { $0.wake(now: $1, sleep: sleep) }
+            // A hive that had the intro was already welcomed (`intro` is nil in older saves).
+            report = new?.isFirstDay == true && state.intro != nil ? nil : new
         } else if let sleep {
             // Sleep that synced after the report can still raise today's vigor.
             act(now: now) { $0.setVigor(from: sleep, now: $1) }
