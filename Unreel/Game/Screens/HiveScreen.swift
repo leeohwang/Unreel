@@ -5,10 +5,16 @@ import SwiftUI
 /// Keeps one scene alive for as long as the screen exists.
 @MainActor
 final class HiveSceneHost: ObservableObject {
-    let scene = HiveScene(size: CGSize(width: 390, height: 500))
+    let scene = HiveScene(size: CGSize(width: 390, height: 700))
+    /// The structure that was just tapped in the scene, until its sheet opens.
+    @Published var tapped: StructureKind?
+
+    init() {
+        scene.onTap = { [weak self] kind in self?.tapped = kind }
+    }
 }
 
-/// The home screen: the hive itself, with the resource bar above it.
+/// The home screen: the hive's world, with the resource bar floating over it.
 struct HiveScreen: View {
     @EnvironmentObject var game: GameStore
     @ObservedObject private var shell = Shell.shared
@@ -22,18 +28,17 @@ struct HiveScreen: View {
     @State private var toasts: [HiveToast] = []
 
     private enum HiveSheet: Identifiable {
-        case structure(StructureKind), sleep, instagram
+        case structure(StructureKind), chambers, sleep, instagram
 
         var id: String {
             switch self {
             case .structure(let kind): return kind.rawValue
+            case .chambers: return "chambers"
             case .sleep: return "sleep"
             case .instagram: return "instagram"
             }
         }
     }
-
-    private static let nightSky = Color(red: 0.07, green: 0.08, blue: 0.16)
 
     private var isDark: Bool { game.isAsleep || colorScheme == .dark }
     /// Whether the hive is really in front of the user.
@@ -42,18 +47,35 @@ struct HiveScreen: View {
     private var canShowEvents: Bool { isInFront && sheet == nil && game.report == nil }
 
     var body: some View {
-        VStack(spacing: 6) {
-            HiveHUD { gearMenu }
-                .padding(.horizontal, 12)
-                .padding(.top, 4)
-            hive
+        ZStack {
+            world
+            VStack(spacing: 8) {
+                HiveHUD { gearMenu }
+                banners
+                Spacer(minLength: 0)
+                HStack(alignment: .bottom, spacing: 8) {
+                    messages
+                        .frame(maxWidth: .infinity)
+                    buttons
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
+            .padding(.bottom, 10)
         }
-        .background { backdrop.ignoresSafeArea() }
+        // The world runs under the tab bar, which needs its own backing to stay readable.
+        .toolbarBackground(.visible, for: .tabBar)
         // At night the hive is dark even in light mode, so text on it must be light.
         .environment(\.colorScheme, isDark ? .dark : .light)
         .animation(.easeInOut(duration: 0.8), value: game.isAsleep)
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
+        .onChange(of: host.tapped) { _, kind in
+            guard let kind else { return }
+            host.tapped = nil
+            if sheet == nil { sheet = .structure(kind) }
+        }
+        .onChange(of: openStructure) { _, kind in host.scene.highlight(kind) }
         .onChange(of: canShowEvents, initial: true) { _, _ in takeEvents() }
         .onChange(of: game.events) { _, _ in takeEvents() }
         .onChange(of: game.report?.day) { _, day in
@@ -67,6 +89,9 @@ struct HiveScreen: View {
                 StructureSheet(kind: kind)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
+            case .chambers:
+                ChambersList()
+                    .presentationDetents([.medium, .large])
             case .sleep:
                 HiveSettingsView()
             case .instagram:
@@ -75,64 +100,36 @@ struct HiveScreen: View {
         }
     }
 
-    // MARK: Hive
+    // MARK: The world
 
-    private var hive: some View {
+    private var openStructure: StructureKind? {
+        if case .structure(let kind)? = sheet { return kind }
+        return nil
+    }
+
+    private var world: some View {
         GeometryReader { proxy in
-            let metrics = HiveMetrics(size: proxy.size)
-            ZStack {
-                SpriteView(scene: host.scene, isPaused: false, preferredFramesPerSecond: 30,
-                           options: [.allowsTransparency])
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                ForEach(StructureKind.allCases, id: \.self) { kind in
-                    cellButton(kind, metrics: metrics)
-                        .position(metrics.point(HiveLayout.slot(kind)))
+            SpriteView(scene: host.scene, isPaused: false, preferredFramesPerSecond: 30)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+                .onChange(of: proxy.safeAreaInsets, initial: true) { _, safe in
+                    // Roughly what the bars above and below the world cover.
+                    host.scene.setInsets(UIEdgeInsets(top: safe.top + 122, left: 0, bottom: safe.bottom + 30, right: 0))
                 }
-            }
-            .onChange(of: proxy.size, initial: true) { _, size in host.scene.layOut(size: size) }
-            .onChange(of: snapshot, initial: true) { _, new in host.scene.apply(new) }
-            // A SpriteView that starts paused never draws, so the view always runs
-            // and the scene itself is paused while the hive is hidden.
-            .onChange(of: isInFront, initial: true) { _, front in host.scene.isShowing = front }
         }
-        .overlay(alignment: .top) { banners }
-        .overlay(alignment: .bottom) { messages }
+        .onChange(of: snapshot, initial: true) { _, new in host.scene.apply(new) }
+        // A SpriteView that starts paused never draws, so the view always runs
+        // and the scene itself is paused while the hive is hidden.
+        .onChange(of: isInFront, initial: true) { _, front in host.scene.isShowing = front }
     }
 
-    private func cellButton(_ kind: StructureKind, metrics: HiveMetrics) -> some View {
-        let level = game.state.level(kind)
-        let build = game.state.builds.first { $0.kind == kind }
-        let size = metrics.cellSize
-        let textSize = max(9, metrics.radius * 0.165)
-        return Button {
-            sheet = .structure(kind)
-        } label: {
-            VStack(spacing: 0) {
-                Text(kind.name)
-                    .font(.system(size: textSize, weight: .semibold, design: .rounded))
-                if let build {
-                    Text(HiveFormat.timeLeft(until: game.state.projectedFinish(of: build)))
-                        .font(.system(size: textSize, weight: .medium, design: .rounded).monospacedDigit())
-                }
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .foregroundStyle(level > 0 && !game.isAsleep ? Art.ink : Color.primary)
-            .frame(width: metrics.radius * 1.2)
-            .offset(y: metrics.radius * 0.47)
-            .frame(width: size.width, height: size.height)
-            .contentShape(HexShape())
+    private var buttons: some View {
+        VStack(spacing: 8) {
+            // Also the way to every chamber with VoiceOver, which can't see into the world.
+            HiveRoundButton(symbol: "list.bullet", label: Text("Chambers")) { sheet = .chambers }
+            HiveRoundButton(symbol: "scope", label: Text("Show the whole hive")) { host.scene.recenter() }
+                .accessibilityHidden(true)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(kind.name))
-        .accessibilityValue(cellStatus(level: level, build: build))
-        .accessibilityHint(Text("Shows details and upgrades."))
-    }
-
-    private func cellStatus(level: Int, build: Build?) -> Text {
-        if let build { return Text("Builders are working on level \(build.toLevel).") }
-        return level == 0 ? Text("Not built yet.") : Text("Level \(level)")
     }
 
     private var snapshot: HiveSnapshot {
@@ -140,35 +137,19 @@ struct HiveScreen: View {
         var cells: [StructureKind: HiveSnapshot.Cell] = [:]
         for kind in StructureKind.allCases {
             var progress: Double?
+            var timeLeft = ""
             if let build = state.builds.first(where: { $0.kind == kind }) {
                 let done = 1 - build.remainingWork / max(build.totalWork, 1)
                 // In steps of half a percent, so long builds don't redraw every second.
                 progress = (min(max(done, 0), 1) * 200).rounded() / 200
+                timeLeft = HiveFormat.timeLeft(until: state.projectedFinish(of: build))
             }
-            cells[kind] = HiveSnapshot.Cell(level: state.level(kind), progress: progress)
+            cells[kind] = HiveSnapshot.Cell(level: state.level(kind), progress: progress, timeLeft: timeLeft)
         }
         return HiveSnapshot(cells: cells, bees: state.bees, trips: state.trips.map(\.id),
-                            foragersWaiting: state.foragersWaiting, isAsleep: game.isAsleep,
-                            isDark: isDark, reduceMotion: reduceMotion)
-    }
-
-    @ViewBuilder
-    private var backdrop: some View {
-        ZStack {
-            if game.isAsleep {
-                HiveScreen.nightSky
-            } else {
-                colorScheme == .dark ? Art.combDark : Art.comb
-            }
-            if Art.hasImage(Art.hiveBackgroundImageName) {
-                // The clear color sets the size, so a large image can't stretch the screen.
-                Color.clear
-                    .overlay { Image(Art.hiveBackgroundImageName).resizable().scaledToFill() }
-                    .clipped()
-                    .opacity(game.isAsleep ? 0.3 : 1)
-            }
-        }
-        .accessibilityHidden(true)
+                            hasNectar: state.nectar >= 1, foragersWaiting: state.foragersWaiting,
+                            isAsleep: game.isAsleep,
+                            pace: state.vigorMultiplier(at: Date()), reduceMotion: reduceMotion)
     }
 
     // MARK: Banners, toasts and the first hint
@@ -184,7 +165,6 @@ struct HiveScreen: View {
                 }
             }
         }
-        .padding(.horizontal, 12)
         .allowsHitTesting(false)
     }
 
@@ -196,11 +176,9 @@ struct HiveScreen: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             if needsFirstBuild {
-                HiveBanner(symbol: "hand.tap.fill") { Text("Tap an empty cell to build your first chamber") }
+                HiveBanner(symbol: "hand.tap.fill") { Text("Tap an empty plot to build your first chamber") }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 8)
         .allowsHitTesting(false)
     }
 
@@ -213,8 +191,15 @@ struct HiveScreen: View {
         let events = game.events
         game.clearEvents()
 
-        let groups = events.filter { if case .foragersReturned = $0 { return true } else { return false } }.count
-        host.scene.flyHome(groups: groups)
+        var loads: [Double] = []
+        for event in events {
+            switch event {
+            case .foragersReturned(_, let nectar): loads.append(nectar)
+            case .beesHatched(let count): host.scene.hatch(count)
+            default: break
+            }
+        }
+        if !loads.isEmpty { host.scene.flyHome(loads: loads) }
 
         let new = HiveToast.make(from: events)
         withAnimation { toasts.append(contentsOf: new) }
@@ -248,6 +233,8 @@ struct HiveScreen: View {
             Image(systemName: "gearshape.fill")
                 .font(.system(size: 18))
                 .foregroundStyle(Color.primary)
+                .frame(width: 40, height: 40)
+                .background(.regularMaterial, in: Circle())
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

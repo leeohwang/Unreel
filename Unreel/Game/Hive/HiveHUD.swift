@@ -14,25 +14,27 @@ struct HiveHUD<MenuButton: View>: View {
 
     var body: some View {
         let state = game.state
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 chips
                 Spacer(minLength: 0)
                 menu
             }
-            HStack(alignment: .top, spacing: 4) {
+            HStack(spacing: 4) {
                 ResourceCell(resource: .nectar, value: state.nectar, cap: state.nectarCap)
                 ResourceCell(resource: .honey, value: state.honey, cap: state.honeyCap)
                 ResourceCell(resource: .pollen, value: state.pollen, cap: state.pollenCap)
                 ResourceCell(resource: .royalJelly, value: Double(state.royalJelly), cap: nil)
                 ResourceCell(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap))
             }
-            .padding(8)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(.regularMaterial, in: Capsule())
             Text("Ripening \(HiveFormat.number(state.ripenPerHourBase * vigor.multiplier)) nectar per hour")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .padding(.leading, 8)
+                .font(.caption2.weight(.medium))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3)
+                .background(.regularMaterial, in: Capsule())
         }
         // The hive below needs the room, so text here grows only so far.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -65,21 +67,23 @@ private struct ResourceCell: View {
     let cap: Double?
 
     var body: some View {
-        VStack(spacing: 2) {
-            ResourceIcon(resource: resource, size: 16)
-                .padding(4)
-                // Keeps the dark bee icon readable in dark mode.
+        HStack(spacing: 3) {
+            ResourceIcon(resource: resource, size: 15)
+                .padding(3)
+                // Keeps dark icons readable in dark mode.
                 .background(Art.comb, in: Circle())
-            Text(verbatim: HiveFormat.whole(value))
-                .font(.footnote.weight(.bold).monospacedDigit())
-            if let cap {
-                Text(verbatim: "/ \(HiveFormat.whole(cap))")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: HiveFormat.whole(value))
+                    .font(.footnote.weight(.bold).monospacedDigit())
+                if let cap {
+                    Text(verbatim: "/ \(HiveFormat.whole(cap))")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.7)
+        .minimumScaleFactor(0.6)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(resource.name))
@@ -115,6 +119,26 @@ private struct HiveChip<Content: View>: View {
         .padding(.vertical, 6)
         .background(.regularMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(tint.opacity(0.6), lineWidth: 1))
+    }
+}
+
+/// A round button that floats over the hive.
+struct HiveRoundButton: View {
+    let symbol: String
+    let label: Text
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .frame(width: 44, height: 44)
+                .background(.regularMaterial, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }
 
