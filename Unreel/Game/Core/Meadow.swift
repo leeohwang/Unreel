@@ -184,7 +184,9 @@ struct Meadow: Codable, Equatable {
         for i in 0..<count {
             let bearing = Compass.normalize(turn + Double(i) * sector + (rng.unit() - 0.5) * sector * 0.6)
             let distance = Balance.patchDistance.lowerBound + span * (Double(rings[i]) + rng.unit() * 0.6) / Double(count)
-            list.append(FlowerPatch(flower: flowers[i % flowers.count], bearing: bearing, distance: (distance / 10).rounded() * 10))
+            // Ids come from the seed too, so the meadow is the same before it is first saved.
+            list.append(FlowerPatch(id: rng.uuid(), flower: flowers[i % flowers.count], bearing: bearing,
+                                    distance: (distance / 10).rounded() * 10))
         }
         // The patches known from the start are spread evenly around the hive.
         let step = count / Balance.meadowKnownAtStart
@@ -205,6 +207,12 @@ struct SplitMix {
         z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
         z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
         return z ^ (z >> 31)
+    }
+    mutating func uuid() -> UUID {
+        var bytes: [UInt8] = []
+        for word in [next(), next()] { for shift in stride(from: 0, to: 64, by: 8) { bytes.append(UInt8((word >> UInt64(shift)) & 0xFF)) } }
+        return UUID(uuid: (bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+                           bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]))
     }
     /// 0..<n
     mutating func below(_ n: Int) -> Int { n <= 1 ? 0 : Int(next() % UInt64(n)) }

@@ -26,7 +26,7 @@ final class MeadowTests: XCTestCase {
 
     func testMeadowIsTheSameForTheSameSeedAndWellSpread() {
         let a = Meadow(seed: 42, now: at(5, 9)), b = Meadow(seed: 42, now: at(5, 9))
-        XCTAssertEqual(a.patches.map(\.bearing), b.patches.map(\.bearing))
+        XCTAssertEqual(a, b)
         XCTAssertEqual(a.patches.count, 12)
         XCTAssertEqual(Set(a.patches.map(\.flower)).count, 12)
         XCTAssertEqual(a.found.count, 3)
