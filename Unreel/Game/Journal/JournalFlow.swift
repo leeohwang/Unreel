@@ -13,7 +13,6 @@ struct JournalFlow: View {
     }
 
     @EnvironmentObject private var game: GameStore
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
 
     @State private var step: Step
@@ -37,9 +36,11 @@ struct JournalFlow: View {
     private var onTimeUntil: Date { bedtime.addingTimeInterval(Balance.bedLateWindow) }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            GameHeader(title: headerTitle, onClose: closeAction)
+                .overlay(alignment: .leading) { backButton }
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(spacing: 14) {
                     if let outcome {
                         result(outcome)
                     } else {
@@ -51,154 +52,164 @@ struct JournalFlow: View {
                         }
                     }
                 }
-                .padding()
+                .padding(14)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(TaskStyle.background(scheme).ignoresSafeArea())
             .safeAreaInset(edge: .bottom) {
                 buttons
-                    .padding()
-                    .background(TaskStyle.background(scheme).ignoresSafeArea())
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(GameBackdrop())
             }
-            .navigationTitle(Text("Evening journal"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if outcome == nil {
-                        if step == .lookBack {
-                            Button("Cancel") { dismiss() }
-                        } else {
-                            Button("Back") { back() }
-                        }
-                    }
-                }
-            }
-            .confirmationDialog(Text("It is still early."), isPresented: $confirmingEarlyBed, titleVisibility: .visible) {
-                Button("Put the hive to bed now") { finish(goingToBed: true) }
-                Button("Not yet", role: .cancel) {}
-            } message: {
-                Text("The night shift starts if you go to bed from \(JournalDates.time(onTimeFrom)). Once the hive is asleep, ticks wait until the morning.")
-            }
+        }
+        .background(GameBackdrop())
+        .confirmationDialog(Text("It's still early"), isPresented: $confirmingEarlyBed, titleVisibility: .visible) {
+            Button("Go to bed now") { finish(goingToBed: true) }
+            Button("Not yet", role: .cancel) {}
+        } message: {
+            Text("Night shift starts from \(JournalDates.time(onTimeFrom)).")
         }
         .tint(TaskStyle.accent)
         // A swipe down shouldn't throw away what was written.
         .interactiveDismissDisabled(outcome == nil && hasAnswer)
     }
 
+    // MARK: Header
+
+    private var headerTitle: Text {
+        if outcome != nil { return Text("Journal") }
+        switch step {
+        case .lookBack: return Text("Look back")
+        case .plan: return Text("Plan tomorrow")
+        case .bed: return Text("Bedtime")
+        }
+    }
+
+    /// Only the first step can be closed. The later ones go back.
+    private var closeAction: (() -> Void)? {
+        guard outcome == nil, step == .lookBack else { return nil }
+        return { dismiss() }
+    }
+
+    @ViewBuilder private var backButton: some View {
+        if outcome == nil, step != .lookBack {
+            Button { back() } label: {
+                Image(systemName: "chevron.left").font(.system(size: 14, weight: .black))
+            }
+            .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey, size: .small))
+            .padding(.leading, 12)
+            .accessibilityLabel(Text("Back"))
+        }
+    }
+
     // MARK: Steps
 
     private var progress: some View {
-        HStack(spacing: 8) {
-            ForEach(Step.allCases, id: \.self) { s in
-                Capsule()
-                    .fill(TaskStyle.accent.opacity(s.rawValue <= step.rawValue ? 1 : 0.25))
-                    .frame(height: 6)
-            }
+        VStack(spacing: 0) {
+            GameProgressBar(share: Double(step.rawValue + 1) / Double(Step.allCases.count))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Step \(step.rawValue + 1) of \(Step.allCases.count)"))
     }
 
     private var lookBack: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Look back").font(.title2.bold())
+        VStack(spacing: 14) {
             JournalCard {
-                Text("What went well today?").font(.headline)
-                TextField("One line is enough", text: $wentWell, axis: .vertical)
-                    .lineLimit(1...4)
-                    .accessibilityLabel(Text("What went well today?"))
+                Text("What went well?").font(GameUI.font(18)).accessibilityHidden(true)
+                TextField("One line", text: $wentWell, axis: .vertical)
+                    .lineLimit(2...5)
+                    .journalField()
+                    .accessibilityLabel(Text("What went well?"))
+                    .accessibilityHint(Text("Answer one or both. This stays on your phone."))
             }
             JournalCard {
-                Text("What got in the way?").font(.headline)
-                TextField("One line is enough", text: $gotInTheWay, axis: .vertical)
-                    .lineLimit(1...4)
+                Text("What got in the way?").font(GameUI.font(18)).accessibilityHidden(true)
+                TextField("One line", text: $gotInTheWay, axis: .vertical)
+                    .lineLimit(2...5)
+                    .journalField()
                     .accessibilityLabel(Text("What got in the way?"))
             }
-            Text("Answer one or both. This is just for you, and it stays on your phone.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         }
     }
 
     private var bed: some View {
-        let wake = GameState.next(minutes: game.state.targets.wakeMinutes, after: bedtime)
-        return VStack(alignment: .leading, spacing: 16) {
-            Text("Put the hive to bed").font(.title2.bold())
-            JournalCard {
-                Label {
-                    Text("Bedtime is \(JournalDates.time(bedtime))").font(.headline)
-                } icon: {
-                    Image(systemName: "moon.stars.fill").foregroundStyle(TaskStyle.accent)
-                }
-                if inBed {
-                    Text("The hive is already asleep. You can still save your journal.")
-                } else {
-                    Text("Go to bed between \(JournalDates.time(onTimeFrom)) and \(JournalDates.time(onTimeUntil)), and the night shift starts: your builders work at double speed until \(JournalDates.time(wake)).")
-                    Text("While the hive sleeps, ticks wait until the morning.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+        JournalCard {
+            VStack(spacing: 6) {
+                Image(systemName: "moon.stars.fill")
+                    .font(.system(size: 44))
+                    .foregroundStyle(GameUI.Palette.blue)
+                    .accessibilityHidden(true)
+                Text(verbatim: JournalDates.time(bedtime))
+                    .font(GameUI.font(38))
+                    .accessibilityLabel(Text("Bedtime is \(JournalDates.time(bedtime))"))
+            }
+            .frame(maxWidth: .infinity)
+            if inBed {
+                GameFactRow(symbol: "zzz", color: GameUI.Palette.blue, title: Text("Asleep"),
+                            value: Text(Image(systemName: "checkmark")), spokenValue: Text("Yes"))
+            } else {
+                GameFactRow(symbol: "clock.fill", color: GameUI.Palette.blue, title: Text("On time"),
+                            value: Text(verbatim: "\(JournalDates.time(onTimeFrom)) – \(JournalDates.time(onTimeUntil))"))
+                GameFactRow(symbol: "hammer.fill", color: GameUI.Palette.header, title: Text("Night shift"),
+                            value: Text(verbatim: NightShiftBadge.multiplier))
+                GameFactRow(symbol: "checklist", color: GameUI.Palette.green, title: Text("Tasks"),
+                            value: Text(Image(systemName: "pause.fill")), spokenValue: Text("Paused until morning"))
             }
         }
     }
 
     private func result(_ outcome: Outcome) -> some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 18) {
             Image(systemName: outcome.bedOnTime == nil ? "book.closed.fill" : "moon.stars.fill")
-                .font(.system(size: 52))
-                .foregroundStyle(TaskStyle.accent)
+                .font(.system(size: 64))
+                .foregroundStyle(GameUI.Palette.honey)
+                .gameOutline()
                 .accessibilityHidden(true)
-            if let onTime = outcome.bedOnTime {
-                Text("Good night, hive").font(.title2.bold())
-                if onTime {
-                    Text("The night shift has started. Builders work at double speed until morning.")
-                } else {
-                    Text("The hive is asleep and everyone is cozy. Tomorrow is a new chance for a night shift.")
-                }
-            } else {
-                Text("Your journal is saved").font(.title2.bold())
-                if !inBed { Text("You can put the hive to bed whenever you are ready.") }
-            }
+            (outcome.bedOnTime == nil ? Text("Saved!") : Text("Good night!"))
+                .font(GameUI.font(34))
+                .foregroundStyle(.white)
+                .gameOutline(width: 1.5)
             if let trip = outcome.trip {
-                JournalCard {
-                    Label {
-                        Text("\(trip.scout) is bringing home \(Int(trip.nectar)) nectar for your journal.")
-                    } icon: {
-                        ResourceIcon(resource: .nectar)
-                    }
-                }
+                Amount(.nectar, trip.nectar, size: 32)
+                    .gamePanel()
+            }
+            if outcome.bedOnTime == true {
+                NightShiftBadge(size: 26)
+                    .gamePanel()
             }
         }
-        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
-        .padding(.top, 40)
+        .padding(.top, 48)
     }
 
     // MARK: Buttons
 
     @ViewBuilder private var buttons: some View {
         if outcome != nil {
-            Button("Done") { dismiss() }.buttonStyle(HoneyButtonStyle())
+            Button("OK") { dismiss() }.buttonStyle(mainButton)
         } else if step != .bed {
             Button("Continue") { next() }
-                .buttonStyle(HoneyButtonStyle())
+                .buttonStyle(mainButton)
                 .disabled(!hasAnswer)
         } else if inBed {
-            Button("Save journal") { finish(goingToBed: false) }
-                .buttonStyle(HoneyButtonStyle())
+            Button("Save") { finish(goingToBed: false) }
+                .buttonStyle(mainButton)
                 .disabled(!hasAnswer)
         } else {
-            VStack(spacing: 12) {
-                Button("Put the hive to bed") {
+            HStack(spacing: 10) {
+                Button("Just save") { finish(goingToBed: false) }
+                    .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey, size: .large, isWide: true))
+                    .accessibilityHint(Text("Saves without going to bed yet"))
+                Button("Go to bed") {
                     if Date() < onTimeFrom { confirmingEarlyBed = true } else { finish(goingToBed: true) }
                 }
-                .buttonStyle(HoneyButtonStyle())
-                Button("Save without going to bed yet") { finish(goingToBed: false) }
-                    .font(.subheadline)
+                .buttonStyle(mainButton)
             }
             .disabled(!hasAnswer)
         }
     }
+
+    private var mainButton: ChunkyButtonStyle { ChunkyButtonStyle(size: .large, isWide: true) }
 
     private func next() {
         if step == .plan {

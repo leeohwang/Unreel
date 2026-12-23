@@ -6,20 +6,19 @@ struct NightShiftBanner: View {
 
     var body: some View {
         if game.state.introDone, let night = game.state.nightNow(at: Date()) {
-            let pace = HiveFormat.number(Balance.nightShiftMultiplier) + "x"
+            let pace = NightShiftBadge.multiplier
             let end = night.end.formatted(date: .omitted, time: .shortened)
             HiveBanner(symbol: "moon.stars.fill") {
                 HStack(spacing: 10) {
                     Text(verbatim: pace)
                     Text(verbatim: end)
                     if night.builders > 0 {
-                        HStack(spacing: 3) {
+                        HStack(spacing: 4) {
                             Image(systemName: BeeRole.builder.symbol).foregroundStyle(BeeRole.builder.tint)
                             Text(verbatim: "\(night.builders)")
                         }
                     }
                 }
-                .monospacedDigit()
                 .lineLimit(1)
             }
             .accessibilityElement(children: .ignore)

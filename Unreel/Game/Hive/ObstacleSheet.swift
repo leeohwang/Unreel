@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A twig, pebble or leaf: what it costs to have it cleared away.
+/// A twig, pebble or leaf: what it costs to have it cleared away, and what it pays.
 struct ObstacleSheet: View {
     @EnvironmentObject private var game: GameStore
     @ObservedObject private var guide = HiveGuide.shared
@@ -10,14 +10,16 @@ struct ObstacleSheet: View {
     private var obstacle: Obstacle? { (game.state.obstacles ?? []).first { $0.id == obstacleID } }
 
     var body: some View {
-        ScrollView {
-            if let obstacle {
-                details(obstacle)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
-                    .padding(.top, 8)
+        VStack(spacing: 0) {
+            GameHeader(title: Text(verbatim: obstacle.map { HiveText.obstacle($0.look) } ?? "")) { dismiss() }
+            ScrollView {
+                if let obstacle {
+                    details(obstacle)
+                        .padding(16)
+                }
             }
         }
+        .background(GameUI.Palette.panel.ignoresSafeArea())
         // It has been cleared while the sheet was open.
         .onChange(of: obstacle == nil) { _, isGone in if isGone { dismiss() } }
     }
@@ -26,58 +28,71 @@ struct ObstacleSheet: View {
     private func details(_ obstacle: Obstacle) -> some View {
         let clearing = (game.state.clears ?? []).first { $0.obstacleID == obstacle.id }
         let block = game.state.clearBlock(obstacle.id)
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(spacing: 14) {
             HStack(spacing: 14) {
                 Image(uiImage: HiveTextures.obstaclePicture(obstacle.look))
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 60, height: 60)
+                    .frame(width: 72, height: 72)
                     .accessibilityHidden(true)
-                Text(verbatim: HiveText.obstacle(obstacle.look)).font(.title2.bold())
-            }
-            if let clearing {
-                Text("Builders are clearing it away.").font(.headline)
-                ProgressView(value: min(max(1 - clearing.remainingWork / max(clearing.totalWork, 1), 0), 1))
-                    .tint(Art.Resource.honey.color)
-                    .accessibilityLabel(Text("Clearing progress"))
-            } else {
-                Text("Builders can clear it away to make room. You get up to \(HiveFormat.whole(Balance.clearPollen)) pollen for it.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                HiveCost(honey: Balance.clearHoney, seconds: Balance.clearSeconds)
-                if let block {
-                    Text(verbatim: HiveText.reason(block, for: nil))
-                        .font(.footnote)
-                        .fixedSize(horizontal: false, vertical: true)
+                if let clearing {
+                    Image(systemName: "hammer.fill")
+                        .font(.system(size: 20, weight: .black))
+                        .foregroundStyle(GameUI.Palette.header)
+                        .accessibilityHidden(true)
+                    GameProgressBar(share: 1 - clearing.remainingWork / max(clearing.totalWork, 1), height: 22)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("Clearing progress"))
+                        .accessibilityValue(Text(verbatim: percent(clearing)))
+                } else {
+                    Amount(.pollen, Balance.clearPollen, size: 24)
+                    Spacer(minLength: 0)
+                    if let block { HiveBlockBadge(block: block, kind: nil) }
                 }
-                HiveBigButton(title: Text(verbatim: HiveText.clearTitle(obstacle.look)),
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .gamePanel()
+            if clearing == nil {
+                HiveBigButton(title: Text("Clear"), honey: Balance.clearHoney, seconds: Balance.clearSeconds,
+                              isShort: HiveText.isShortOfHoney(block),
                               isOn: block == nil && guide.allows(.clear(obstacle.id))) {
                     guard game.clear(obstacle) == nil else { return }
                     guide.events.send(.clearingStarted(obstacle.id))
                     dismiss()
                 }
+                .accessibilityLabel(Text(verbatim: HiveText.clearTitle(obstacle.look)))
+                .accessibilityHint(Text(verbatim: block.map { HiveText.explanation($0, for: nil) } ?? ""))
                 .hiveSpotlight(guide.isSpotlit(.clear(obstacle.id)))
             }
         }
     }
+
+    private func percent(_ clearing: Clearing) -> String {
+        let share = min(max(1 - clearing.remainingWork / max(clearing.totalWork, 1), 0), 1)
+        return share.formatted(.percent.precision(.fractionLength(0)))
+    }
 }
 
-/// The main button of a sheet.
+/// The main button of a sheet: a word on the left, its price and time on the right.
 struct HiveBigButton: View {
     let title: Text
+    let honey: Double
+    let seconds: TimeInterval
+    /// There is not enough honey: the price turns red.
+    let isShort: Bool
     let isOn: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            title
-                .font(.headline)
-                .foregroundStyle(isOn ? Art.ink : Color.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
+            HStack(spacing: 10) {
+                title
+                Spacer(minLength: 0)
+                HiveCost(honey: honey, seconds: seconds, isShort: isShort, size: 19)
+            }
         }
-        .buttonStyle(.borderedProminent)
-        .tint(Art.Resource.honey.color)
+        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.green, size: .large, isWide: true))
         .disabled(!isOn)
+        .accessibilityValue(Text("\(HiveFormat.whole(honey)) honey, \(HiveFormat.duration(seconds))"))
     }
 }

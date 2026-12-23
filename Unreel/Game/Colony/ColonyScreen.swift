@@ -4,92 +4,117 @@ import SwiftUI
 struct ColonyScreen: View {
     @EnvironmentObject private var game: GameStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var height
 
-    private let columns = [GridItem(.adaptive(minimum: 84), spacing: 10, alignment: .top)]
+    private let columns = [GridItem(.adaptive(minimum: 72), spacing: 10, alignment: .top)]
 
     var body: some View {
-        let roster = game.state.roster()
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    AgeStrip(ages: game.state.beeAges())
-                    LazyVGrid(columns: columns, spacing: 10) {
-                        ForEach(BeeRole.ladderOrder, id: \.self) { role in tile(role, roster) }
-                    }
+            VStack(spacing: 0) {
+                GameHeader(title: Text("Colony")) { dismiss() }
+                    .overlay(alignment: .leading) { guideButton.padding(.leading, 12) }
+                ScrollView {
+                    content.padding(16)
                 }
-                .padding(16)
             }
-            .navigationTitle(Text("Colony"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink {
-                        FieldGuideList()
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "book.fill")
-                            if !game.state.unreadGuideIDs.isEmpty { UnreadDot() }
-                        }
-                    }
-                    .accessibilityLabel(Text("Field guide"))
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
+            .background(GameUI.Palette.panel.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    /// Side by side on a phone held sideways, stacked when upright.
+    @ViewBuilder
+    private var content: some View {
+        let ages = game.state.beeAges()
+        if height == .compact {
+            HStack(alignment: .top, spacing: 14) {
+                AgeStrip(ages: ages, barHeight: 150).frame(width: 270)
+                tiles
+            }
+        } else {
+            VStack(spacing: 14) {
+                AgeStrip(ages: ages, barHeight: 60)
+                tiles
             }
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private var guideButton: some View {
+        NavigationLink {
+            FieldGuideScreen()
+                .toolbar(.hidden, for: .navigationBar)
+        } label: {
+            Image(systemName: "book.fill")
+        }
+        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey, size: .small))
+        .overlay(alignment: .topTrailing) {
+            if !game.state.unreadGuideIDs.isEmpty { UnreadDot().offset(x: 4, y: -4) }
+        }
+        .accessibilityLabel(Text("Field guide"))
+    }
+
+    private var tiles: some View {
+        let roster = game.state.roster()
+        return LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(BeeRole.ladderOrder, id: \.self) { role in tile(role, roster) }
+        }
     }
 
     @ViewBuilder
     private func tile(_ role: BeeRole, _ roster: Roster) -> some View {
-        let look = RoleTile(role: role, count: roster.count(role), room: roster.room(role),
-                            isOpen: roster.isOpen(role),
-                            isUnread: game.state.unreadGuideIDs.contains(role.guideID))
+        let isOpen = roster.isOpen(role)
+        let look = RoleTile(role: role, count: roster.count(role), room: roster.room(role), isOpen: isOpen)
         if game.state.hasDiscovered(role.guideID) {
             NavigationLink {
-                FieldGuideList(focus: role.guideID)
+                FieldGuideScreen(focus: role.guideID)
+                    .toolbar(.hidden, for: .navigationBar)
             } label: {
                 look
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TileStyle(color: GameUI.Palette.tile))
+            .opacity(isOpen ? 1 : 0.5)
+            .overlay(alignment: .topTrailing) {
+                if game.state.unreadGuideIDs.contains(role.guideID) { UnreadDot().offset(x: 3, y: -3) }
+            }
             .accessibilityHint(Text("Opens the field guide."))
         } else {
             look
+                .background { ChunkySlab(color: GameUI.Palette.tile, radius: 14, lip: 5) }
+                .padding(.bottom, 5)
+                .opacity(isOpen ? 1 : 0.5)
         }
     }
 }
 
 /// One job: its glyph, its name, and how many bees have it out of how many could.
+/// The slab behind it comes from the button.
 private struct RoleTile: View {
     let role: BeeRole
     let count: Int
     let room: Int?
     let isOpen: Bool
-    let isUnread: Bool
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 3) {
             RoleGlyph(role: role, size: 46)
             Text(verbatim: role.name)
-                .font(.caption.weight(.bold))
-            if isOpen {
-                Text(verbatim: amount)
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-            } else {
-                Image(systemName: "lock.fill").font(.subheadline)
+                .font(GameUI.font(12))
+            Group {
+                if isOpen {
+                    Text(verbatim: amount)
+                } else {
+                    Image(systemName: "lock.fill")
+                }
             }
+            .font(GameUI.font(17))
+            .frame(height: 21)
         }
+        .foregroundStyle(Art.ink)
         .lineLimit(1)
-        .minimumScaleFactor(0.7)
+        .minimumScaleFactor(0.6)
         .padding(.horizontal, 6)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
-        .opacity(isOpen ? 1 : 0.45)
-        .overlay(alignment: .topTrailing) {
-            if isUnread { UnreadDot().padding(8) }
-        }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: role.name))
@@ -111,6 +136,7 @@ private struct RoleTile: View {
 /// A worker's life from hatching to her last day, with the bees standing on it by age.
 private struct AgeStrip: View {
     let ages: [(age: Int, count: Int)]
+    let barHeight: CGFloat
 
     /// One step of the ladder, in days: from `from` up to but not including `to`.
     private struct Step: Identifiable {
@@ -139,7 +165,7 @@ private struct AgeStrip: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            histogram.frame(height: 40)
+            histogram.frame(height: barHeight)
             GeometryReader { proxy in
                 let day = proxy.size.width / CGFloat(Balance.lifespanDays)
                 HStack(spacing: 0) {
@@ -148,9 +174,7 @@ private struct AgeStrip: View {
             }
             .frame(height: 34)
         }
-        .padding(12)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .gamePanel(padding: 12)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Bees by age in days"))
         .accessibilityValue(Text(verbatim: spoken))
@@ -160,17 +184,17 @@ private struct AgeStrip: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 3) {
                 ForEach(step.roles, id: \.self) { role in
-                    Image(systemName: role.symbol).font(.system(size: 9, weight: .bold))
+                    Image(systemName: role.symbol).font(.system(size: 9, weight: .heavy))
                 }
             }
             .foregroundStyle(Art.ink)
             .frame(maxWidth: .infinity)
-            .frame(height: 16)
-            .background(step.tint, in: RoundedRectangle(cornerRadius: 4))
+            .frame(height: 18)
+            .background(step.tint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(GameUI.Palette.edge, lineWidth: 1.5))
             .padding(.trailing, 1)
             Text(verbatim: "\(step.from)")
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
+                .font(GameUI.font(11))
         }
         .frame(width: width, alignment: .leading)
     }
@@ -185,7 +209,9 @@ private struct AgeStrip: View {
                 for age in step.from..<step.to where counts[age] > 0 {
                     let height = max(4, area.height * CGFloat(counts[age]) / top)
                     let bar = CGRect(x: CGFloat(age) * day + 1, y: area.height - height, width: max(day - 2, 2), height: height)
-                    context.fill(Path(roundedRect: bar, cornerRadius: 2), with: .color(step.tint))
+                    let shape = Path(roundedRect: bar, cornerRadius: 2)
+                    context.fill(shape, with: .color(step.tint))
+                    context.stroke(shape, with: .color(GameUI.Palette.edge), lineWidth: 1)
                 }
             }
         }

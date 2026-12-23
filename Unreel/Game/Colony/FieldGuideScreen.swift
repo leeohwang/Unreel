@@ -1,65 +1,50 @@
 import SwiftUI
 
-/// The field guide as a sheet of its own.
+/// Every entry by category. A sheet of its own, or pushed from the colony; the cross
+/// closes the one and goes back from the other.
 struct FieldGuideScreen: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            FieldGuideList()
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
-                    }
-                }
-        }
-    }
-}
-
-/// Every entry by category. Goes inside a NavigationStack.
-struct FieldGuideList: View {
     /// The entry to scroll to and outline.
     let focus: String?
 
     @EnvironmentObject private var game: GameStore
+    @Environment(\.dismiss) private var dismiss
     /// Unread entries that came into view. They count as read when the guide closes, so
     /// their dots stay while the player is looking.
     @State private var seen: Set<String> = []
 
-    private let cards = [GridItem(.adaptive(minimum: 230), spacing: 10, alignment: .top)]
-    private let blanks = [GridItem(.adaptive(minimum: 40), spacing: 6)]
+    private let cards = [GridItem(.adaptive(minimum: 210), spacing: 10, alignment: .top)]
+    private let blanks = [GridItem(.adaptive(minimum: 44), spacing: 6)]
 
     init(focus: String? = nil) { self.focus = focus }
 
-    private var progress: String { "\(game.state.discoveredCount)/\(FieldGuide.all.count)" }
-
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    ForEach(FieldGuide.Category.allCases, id: \.self) { category in section(category) }
+        VStack(spacing: 0) {
+            GameHeader(title: Text("Field guide")) { dismiss() }
+                .overlay(alignment: .leading) { progress.padding(.leading, 12) }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        ForEach(FieldGuide.Category.allCases, id: \.self) { category in section(category) }
+                    }
+                    .padding(16)
                 }
-                .padding(16)
-            }
-            .onAppear {
-                if let focus { proxy.scrollTo(focus, anchor: .center) }
+                .onAppear {
+                    if let focus { proxy.scrollTo(focus, anchor: .center) }
+                }
             }
         }
-        .navigationTitle(Text("Field guide"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                HStack(spacing: 6) {
-                    Image(systemName: "book.fill")
-                    Text(verbatim: progress).monospacedDigit()
-                }
-                .font(.headline)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Field guide"))
-                .accessibilityValue(Text("\(game.state.discoveredCount) of \(FieldGuide.all.count)"))
-            }
-        }
+        .foregroundStyle(Art.ink)
+        .background(GameUI.Palette.panel.ignoresSafeArea())
         .onDisappear { game.markGuideRead(Array(seen)) }
+    }
+
+    private var progress: some View {
+        GameChip {
+            Image(systemName: "book.fill").foregroundStyle(GameUI.Palette.honey)
+            Text(verbatim: "\(game.state.discoveredCount)/\(FieldGuide.all.count)")
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(game.state.discoveredCount) of \(FieldGuide.all.count) discovered"))
     }
 
     private func section(_ category: FieldGuide.Category) -> some View {
@@ -68,7 +53,7 @@ struct FieldGuideList: View {
         let unknown = entries.count - known.count
         return VStack(alignment: .leading, spacing: 10) {
             Text(verbatim: category.title)
-                .font(.headline)
+                .font(GameUI.font(18))
                 .accessibilityAddTraits(.isHeader)
             if !known.isEmpty {
                 LazyVGrid(columns: cards, spacing: 10) {
@@ -89,19 +74,18 @@ struct FieldGuideList: View {
         let isUnread = game.state.unreadGuideIDs.contains(entry.id)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text(verbatim: entry.title).font(.subheadline.weight(.bold))
+                Text(verbatim: entry.title).font(GameUI.font(16))
                 Spacer(minLength: 0)
                 if isUnread { UnreadDot() }
             }
             Text(verbatim: entry.fact)
-                .font(.footnote)
+                .font(GameUI.font(13, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .multilineTextAlignment(.leading)
-        .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
-        .hiveSpotlight(entry.id == focus)
+        .gamePanel(padding: 12)
+        .hiveSpotlight(entry.id == focus, cornerRadius: 18)
         .accessibilityElement(children: .combine)
         .onChange(of: isUnread, initial: true) { _, unread in
             if unread { seen.insert(entry.id) }
@@ -110,9 +94,14 @@ struct FieldGuideList: View {
 
     private var blank: some View {
         Text(verbatim: "?")
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(.secondary)
-            .frame(width: 40, height: 36)
-            .background(Color.primary.opacity(0.08), in: HexShape())
+            .font(GameUI.font(17))
+            .opacity(0.6)
+            .frame(width: 44, height: 39)
+            .background {
+                ZStack {
+                    HexShape().fill(GameUI.Palette.tile)
+                    HexShape().stroke(GameUI.Palette.edge.opacity(0.6), lineWidth: 2)
+                }
+            }
     }
 }

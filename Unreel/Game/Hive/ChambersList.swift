@@ -15,60 +15,69 @@ struct ChambersList: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Button {
-                        guide.openBuildList()
-                    } label: {
-                        Label("Build something new", systemImage: "plus.hexagon.fill")
-                    }
-                    .disabled(!guide.allows(.buildButton))
-                }
-                Section {
-                    ForEach(structures) { structure in
-                        NavigationLink {
-                            StructureSheet(structureID: structure.id)
-                                .navigationBarTitleDisplayMode(.inline)
+            VStack(spacing: 0) {
+                GameHeader(title: Text("Chambers")) { dismiss() }
+                ScrollView {
+                    LazyVStack(spacing: 10) {
+                        Button {
+                            guide.openBuildList()
                         } label: {
-                            row(structure)
+                            HStack(spacing: 8) {
+                                Image(systemName: "hammer.fill")
+                                Text("Build")
+                            }
+                        }
+                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey, size: .large, isWide: true))
+                        .disabled(!guide.allows(.buildButton))
+                        .accessibilityLabel(Text("Build something new"))
+                        ForEach(structures) { structure in
+                            NavigationLink {
+                                StructureSheet(structureID: structure.id)
+                                    .toolbar(.hidden, for: .navigationBar)
+                            } label: {
+                                row(structure)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
+                    .padding(16)
                 }
             }
-            .navigationTitle(Text("Chambers"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .background(GameUI.Palette.panel.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
     private func row(_ structure: Structure) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: Art.symbol(structure.kind))
-                .foregroundStyle(Art.ink)
-                .frame(width: 36, height: 32)
-                .background(Art.color(structure.kind), in: HexShape())
+            StructureIcon(kind: structure.kind, level: structure.level, variant: structure.variant ?? 0)
+                .frame(width: 54, height: 54)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: HiveText.name(structure.kind, variant: structure.variant)).font(.headline)
-                if !structure.kind.isInstant {
-                    status(structure)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
+            Text(verbatim: HiveText.name(structure.kind, variant: structure.variant))
+                .font(GameUI.font(17))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            if !structure.kind.isInstant { status(structure) }
         }
+        .gamePanel(padding: 10)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text("Shows details."))
     }
 
-    private func status(_ structure: Structure) -> Text {
+    @ViewBuilder
+    private func status(_ structure: Structure) -> some View {
         if let build = game.state.build(for: structure.id) {
-            return Text("Builders are working on level \(build.toLevel).")
+            let left = game.state.projectedFinish(of: build).timeIntervalSinceNow
+            GameChip {
+                Image(systemName: "hammer.fill").foregroundStyle(GameUI.Palette.honey)
+                Text(verbatim: GameTime.short(left))
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Builders are working on level \(build.toLevel)."))
+        } else {
+            HiveLevelBadge(level: structure.level, size: 38)
         }
-        return Text("Level \(structure.level)")
     }
 }

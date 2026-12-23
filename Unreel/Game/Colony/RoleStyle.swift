@@ -42,10 +42,15 @@ struct RoleGlyph: View {
 
     var body: some View {
         Image(systemName: role.symbol)
-            .font(.system(size: size * 0.42, weight: .bold))
+            .font(.system(size: size * 0.42, weight: .heavy))
             .foregroundStyle(Art.ink)
             .frame(width: size, height: size * 0.88)
-            .background(role.tint, in: HexShape())
+            .background {
+                ZStack {
+                    HexShape().fill(role.tint)
+                    HexShape().stroke(GameUI.Palette.edge, lineWidth: max(1, size * 0.05))
+                }
+            }
             .accessibilityHidden(true)
     }
 }
@@ -54,8 +59,9 @@ struct RoleGlyph: View {
 struct UnreadDot: View {
     var body: some View {
         Circle()
-            .fill(.red)
-            .frame(width: 8, height: 8)
+            .fill(GameUI.Palette.red)
+            .frame(width: 12, height: 12)
+            .overlay(Circle().strokeBorder(.white, lineWidth: 2))
             .accessibilityHidden(true)
     }
 }
@@ -76,7 +82,7 @@ struct ColonyButton<Content: View>: View {
             } label: {
                 content
                     .overlay(alignment: .topTrailing) {
-                        if !game.state.unreadGuideIDs.isEmpty { UnreadDot() }
+                        if !game.state.unreadGuideIDs.isEmpty { UnreadDot().offset(x: 2, y: -3) }
                     }
                     .contentShape(Rectangle())
             }

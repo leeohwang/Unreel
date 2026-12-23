@@ -28,8 +28,37 @@ enum HiveText {
         }
     }
 
-    /// Why something can't be built, upgraded or cleared, in plain words.
+    /// Why something can't be built, upgraded or cleared, in a few words for a toast.
     static func reason(_ block: GameState.BuildBlock, for kind: StructureKind?) -> String {
+        switch block {
+        case .maxLevel: return String(localized: "Highest level")
+        case .building: return String(localized: "Already building")
+        case .noFreeBuilders: return String(localized: "Builders busy")
+        case .notEnoughHoney: return String(localized: "Not enough honey")
+        case .needsChamber(let level): return String(localized: "Queen's Chamber level \(level) first")
+        case .needs(let missing):
+            let list = StructureKind.allCases.compactMap { kind -> String? in
+                guard let level = missing[kind] else { return nil }
+                return "\(kind.name) \(level)"
+            }
+            let names = list.joined(separator: ", ")
+            return String(localized: "Needs \(names)")
+        case .atLimit(_, let nextAt):
+            guard let nextAt else { return String(localized: "Limit reached") }
+            return String(localized: "Queen's Chamber level \(nextAt) first")
+        case .doesNotFit: return String(localized: "Doesn't fit")
+        }
+    }
+
+    /// Whether honey is all that is missing, so the price is shown in red.
+    static func isShortOfHoney(_ block: GameState.BuildBlock?) -> Bool {
+        if case .notEnoughHoney? = block { return true }
+        return false
+    }
+
+    /// The same in full sentences. Only spoken by VoiceOver: on screen a red price or a
+    /// `HiveBlockBadge` says it.
+    static func explanation(_ block: GameState.BuildBlock, for kind: StructureKind?) -> String {
         switch block {
         case .maxLevel:
             return String(localized: "This chamber is at its highest level.")
@@ -67,22 +96,114 @@ enum HiveText {
 struct HiveCost: View {
     let honey: Double
     let seconds: TimeInterval
+    /// There is not enough honey: the price turns red.
+    var isShort = false
+    var size: CGFloat = 16
 
     var body: some View {
-        HStack(spacing: 14) {
-            HStack(spacing: 5) {
-                ResourceIcon(resource: .honey)
-                Text("\(HiveFormat.whole(honey)) honey")
+        HStack(spacing: size * 0.7) {
+            if isShort {
+                Amount(.honey, honey, isGain: false, size: size)
+                    .foregroundStyle(Color(red: 1, green: 0.48, blue: 0.42))
+            } else {
+                Amount(.honey, honey, isGain: false, size: size)
             }
-            if seconds > 0 {
-                Label {
-                    Text(verbatim: HiveFormat.duration(seconds))
-                } icon: {
-                    Image(systemName: "clock.fill").foregroundStyle(.secondary)
+            if seconds > 0 { HiveClock(seconds: seconds, size: size) }
+        }
+    }
+}
+
+/// A clock and a length of time: "5m".
+struct HiveClock: View {
+    let seconds: TimeInterval
+    var size: CGFloat = 16
+
+    var body: some View {
+        HStack(spacing: size * 0.2) {
+            Image(systemName: "clock.fill").font(.system(size: size * 0.85, weight: .bold))
+            Text(verbatim: GameTime.short(seconds)).font(GameUI.font(size))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Build time: \(HiveFormat.duration(seconds))"))
+    }
+}
+
+/// A level in a blue cell, like the hive's own badge at the top left of the screen.
+struct HiveLevelBadge: View {
+    let level: Int
+    var size: CGFloat = 34
+
+    var body: some View {
+        ZStack {
+            HexShape().fill(GameUI.Palette.blue)
+            HexShape().stroke(GameUI.Palette.edge, lineWidth: 2)
+            Text(verbatim: "\(level)")
+                .font(GameUI.font(size * 0.46))
+                .foregroundStyle(.white)
+                .gameOutline()
+        }
+        .frame(width: size, height: size * 0.95)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Level \(level)"))
+    }
+}
+
+/// What is in the way, in symbols: a lock with the chambers and levels needed, or busy
+/// builders. Missing honey has no badge; its price is red instead.
+struct HiveBlockBadge: View {
+    let block: GameState.BuildBlock
+    let kind: StructureKind?
+
+    var body: some View {
+        if !HiveText.isShortOfHoney(block) {
+            content
+                .font(GameUI.font(15))
+                .foregroundStyle(GameUI.Palette.edge)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: HiveText.explanation(block, for: kind)))
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch block {
+        case .maxLevel:
+            Text("Max")
+        case .building:
+            Image(systemName: "hammer.fill")
+        case .noFreeBuilders:
+            HStack(spacing: 4) {
+                Image(systemName: "hammer.fill")
+                Text(verbatim: "0")
+            }
+            .foregroundStyle(GameUI.Palette.red)
+        case .notEnoughHoney:
+            EmptyView()
+        case .needsChamber(let level):
+            locked([.queensChamber: level])
+        case .needs(let missing):
+            locked(missing)
+        case .atLimit(_, let nextAt):
+            if let nextAt {
+                locked([.queensChamber: nextAt])
+            } else {
+                Text("Max")
+            }
+        case .doesNotFit:
+            Image(systemName: "xmark")
+        }
+    }
+
+    private func locked(_ needs: [StructureKind: Int]) -> some View {
+        let kinds = StructureKind.allCases.filter { needs[$0] != nil }
+        return HStack(spacing: 8) {
+            Image(systemName: "lock.fill")
+            ForEach(kinds, id: \.self) { kind in
+                HStack(spacing: 1) {
+                    StructureIcon(kind: kind, level: needs[kind] ?? 1).frame(width: 32, height: 32)
+                    HiveLevelBadge(level: needs[kind] ?? 1, size: 26)
                 }
-                .accessibilityLabel(Text("Build time: \(HiveFormat.duration(seconds))"))
             }
         }
-        .font(.subheadline.weight(.semibold))
     }
 }

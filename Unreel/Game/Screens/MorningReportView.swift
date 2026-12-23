@@ -23,9 +23,10 @@ struct MorningReportView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 20) {
-                WakingComb(tilt: tilt, color: report.isFirstDay || !awake ? Art.Resource.honey.color : Art.color(vigor.level))
-                    .padding(.top, 32)
+            VStack(spacing: 14) {
+                title
+                    .padding(.top, 28)
+                WakingComb(tilt: tilt, color: report.isFirstDay || !awake ? GameUI.Palette.honey : Art.color(vigor.level))
                 if report.isFirstDay {
                     welcome
                 } else {
@@ -34,28 +35,40 @@ struct MorningReportView: View {
                         .offset(y: awake ? 0 : 12)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 20)
         }
         .safeAreaInset(edge: .bottom) {
             Button {
                 dismiss()
             } label: {
-                Text("Start the day")
-                    .font(.headline)
-                    .foregroundStyle(Art.ink)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+                closeLabel
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Art.Resource.nectar.color)
-            .padding(.horizontal, 20)
+            .buttonStyle(ChunkyButtonStyle(size: .large, isWide: true))
+            .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(.bar)
+            .background(GameBackdrop())
         }
-        .background { HiveBackdrop() }
+        .background(GameBackdrop())
         .task { await wakeUp() }
         .task { permission = await GameAlerts.status() }
+    }
+
+    private var title: some View {
+        (report.isFirstDay ? Text("Welcome!") : Text("Good morning!"))
+            .font(GameUI.font(36))
+            .foregroundStyle(.white)
+            .gameOutline(width: 1.5)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var closeLabel: Text {
+        if report.isFirstDay { return Text("Start") }
+        let tally = report.tally
+        let earned = tally.honeyRipened >= 1 || tally.pollenEarned >= 1 || tally.beesHatched > 0
+        return earned ? Text("Collect") : Text("OK")
     }
 
     /// The shake signal: a worker's quick buzz that wakes the comb, which then settles.
@@ -83,135 +96,141 @@ struct MorningReportView: View {
 
     @ViewBuilder
     private var morning: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 14) {
             vigorHeader
             if let sleep { sleepCard(sleep) }
-            if report.sleep == nil, HealthData.isAvailable { healthCard }
-            awayCard
-            ColonyReportCard(colony: report.colony)
+            tallyTiles
+            if report.sleep == nil, HealthData.isAvailable, !healthAsked { connectHealth }
         }
     }
 
     private var vigorHeader: some View {
-        VStack(spacing: 6) {
-            Text("Good morning")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Text(vigor.level.name)
-                .font(.system(.largeTitle, design: .rounded).bold())
-                .foregroundStyle(Art.color(vigor.level))
-            HStack(spacing: 12) {
-                Text("\(multiplier) vigor")
-                    .font(.headline)
-                if sleep != nil {
-                    Text("Score \(vigor.score) out of 100")
-                        .foregroundStyle(.secondary)
-                }
+        VStack(spacing: 4) {
+            Text(verbatim: vigor.level.name)
+                .font(GameUI.font(26))
+                .foregroundStyle(.white)
+                .gameOutline()
+            HStack(spacing: 6) {
+                Image(systemName: "bolt.fill").font(.system(size: 44, weight: .black))
+                Text(verbatim: multiplier).font(GameUI.font(64, weight: .black))
             }
-            Text(vigorLine)
-                .multilineTextAlignment(.center)
-                .padding(.top, 4)
+            .foregroundStyle(Art.color(vigor.level))
+            .gameOutline(width: 2)
+            if sleep != nil {
+                HStack(spacing: 10) {
+                    GameProgressBar(share: Double(vigor.score) / 100, color: Art.color(vigor.level), height: 20)
+                    Text(verbatim: "\(vigor.score)")
+                        .font(GameUI.font(22))
+                        .foregroundStyle(.white)
+                        .gameOutline()
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 6)
+            }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Vigor: \(vigor.level.name), \(multiplier) speed"))
+        .accessibilityValue(sleep == nil ? Text(verbatim: "") : Text("Score \(vigor.score) out of 100"))
     }
 
     private var multiplier: String {
         vigor.level.multiplier.formatted(.number.precision(.fractionLength(0...2))) + "x"
     }
 
-    private var vigorLine: LocalizedStringKey {
-        if vigor.level == .resting { return "Resting: the hive works at its normal pace today." }
-        return "Building, ripening and hatching all run at \(multiplier) speed today."
-    }
+    // MARK: Sleep
 
     private func sleepCard(_ sleep: SleepSummary) -> some View {
-        ReportCard(title: "Last night") {
-            ReportRow(value: duration(sleep.asleepSeconds)) {
-                Image(systemName: "moon.zzz.fill").foregroundStyle(.indigo)
-            } label: {
-                Text(sleep.source == .health ? "Time asleep" : "Time in bed")
-            }
-            ReportRow(value: sleep.bedtime.formatted(date: .omitted, time: .shortened)) {
-                Image(systemName: "bed.double.fill").foregroundStyle(.indigo)
-            } label: {
-                Text(sleep.source == .health ? "Fell asleep" : "Went to bed")
-            }
-            ReportRow(value: sleep.wake.formatted(date: .omitted, time: .shortened)) {
-                Image(systemName: "sunrise.fill").foregroundStyle(.orange)
-            } label: {
-                Text("Woke up")
-            }
-            Text(sleep.source == .health ? "From Apple Health." : "From when you put the hive to bed.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        let isTracked = sleep.source == .health
+        return HStack(spacing: 6) {
+            sleepFact("moon.zzz.fill", GameUI.Palette.blue, duration(sleep.asleepSeconds),
+                      isTracked ? Text("Time asleep") : Text("Time in bed"))
+            sleepFact("bed.double.fill", GameUI.Palette.header, sleep.bedtime.formatted(date: .omitted, time: .shortened),
+                      isTracked ? Text("Fell asleep") : Text("Went to bed"))
+            sleepFact("sunrise.fill", .orange, sleep.wake.formatted(date: .omitted, time: .shortened),
+                      Text("Woke up"))
         }
+        .gamePanel()
     }
 
+    private func sleepFact(_ symbol: String, _ color: Color, _ value: String, _ label: Text) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.system(size: 24, weight: .heavy))
+                .foregroundStyle(color)
+                .frame(height: 30)
+            Text(verbatim: value)
+                .font(GameUI.font(18))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(Text(verbatim: value))
+    }
+
+    /// To the nearest minute, such as "7h 40m".
     private func duration(_ seconds: TimeInterval) -> String {
-        let minutes = Int((seconds / 60).rounded())
-        return "\(minutes / 60) hr \(minutes % 60) min"
-    }
-
-    @ViewBuilder
-    private var healthCard: some View {
-        if !healthAsked {
-            ReportCard(title: "Let your sleep power the hive") {
-                connectHealth
-            }
-        } else if sleep == nil {
-            Text("Apple Health has no sleep to show for last night yet. If it arrives later today, it can still raise your vigor.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
+        GameTime.short((seconds / 60).rounded() * 60)
     }
 
     // MARK: While you were away
 
     @ViewBuilder
-    private var awayCard: some View {
+    private var tallyTiles: some View {
         let tally = report.tally
         let honey = Int(tally.honeyRipened)
         let pollen = Int(tally.pollenEarned)
         let reserves = Int(tally.reservesUsed)
-        ReportCard(title: "While you were away") {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             if honey > 0 {
-                ReportRow(value: "+\(honey)") { ResourceIcon(resource: .honey) } label: { Text("Honey ripened") }
+                ReportTile(value: "+\(GameUI.whole(tally.honeyRipened))", label: Text("Honey ripened")) {
+                    ResourceIcon(resource: .honey, size: 34)
+                }
             }
             if pollen > 0 {
-                ReportRow(value: "+\(pollen)") { ResourceIcon(resource: .pollen) } label: { Text("Pollen earned") }
+                ReportTile(value: "+\(GameUI.whole(tally.pollenEarned))", label: Text("Pollen earned")) {
+                    ResourceIcon(resource: .pollen, size: 34)
+                }
             }
             if tally.beesHatched > 0 {
-                ReportRow(value: "+\(tally.beesHatched)") { ResourceIcon(resource: .bees) } label: { Text("Bees hatched") }
-            }
-            if !tally.buildsFinished.isEmpty {
-                ReportRow(value: tally.buildsFinished.map(\.name).joined(separator: ", ")) {
-                    Image(systemName: "hammer.fill").foregroundStyle(.brown)
-                } label: {
-                    Text("Finished")
+                ReportTile(value: "+\(tally.beesHatched)", label: Text("Bees hatched")) {
+                    ResourceIcon(resource: .bees, size: 34)
                 }
             }
-            if report.nightShiftKept {
-                Text("You put the hive to bed on time, so the night shift worked at double speed.")
+            ColonyReportCard(colony: report.colony)
+            // Only when the colony's news has no time gained to show.
+            if report.nightShiftKept, (report.colony?.night?.extra ?? 0) < ColonyReportCard.leastExtra {
+                ReportTile(value: NightShiftBadge.multiplier, label: Text("Night shift, builders' speed")) {
+                    Image(systemName: "moon.stars.fill").foregroundStyle(GameUI.Palette.blue)
+                }
+            }
+            if report.streak > 0 || tally.streakLost {
+                ReportTile(value: "\(report.streak)", label: tally.streakLost ? Text("Streak ended. Current streak") : Text("Current streak")) {
+                    Image(systemName: "flame.fill")
+                        .foregroundStyle(tally.streakLost ? GameUI.Palette.gray : Color.orange)
+                }
             }
             if reserves > 0 {
-                Text("The hive used \(reserves) honey from its reserves to protect your streak.")
-            }
-            if tally.streakLost {
-                Text("Your streak came to an end, and that's all right. A new one starts with the next thing you finish.")
-            }
-            if report.streak > 0 {
-                ReportRow(value: report.streak == 1 ? "1 day" : "\(report.streak) days") {
-                    Image(systemName: "flame.fill").foregroundStyle(.orange)
-                } label: {
-                    Text("Current streak")
+                ReportTile(value: "-\(GameUI.whole(tally.reservesUsed))", label: Text("Honey used to protect your streak"),
+                           valueColor: GameUI.Palette.red) {
+                    ResourceIcon(resource: .honey, size: 34)
                 }
             }
-            if honey == 0, pollen == 0, reserves == 0, tally.beesHatched == 0, tally.buildsFinished.isEmpty,
-               !report.nightShiftKept, !tally.streakLost {
-                Text("All was calm in the hive.")
-                    .foregroundStyle(.secondary)
+        }
+        if !tally.buildsFinished.isEmpty {
+            HStack(spacing: 12) {
+                Image(systemName: "hammer.fill")
+                    .font(.system(size: 26, weight: .heavy))
+                    .foregroundStyle(GameUI.Palette.header)
+                    .accessibilityLabel(Text("Finished"))
+                Text(verbatim: tally.buildsFinished.map(\.name).joined(separator: ", "))
+                    .font(GameUI.font(16))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
             }
+            .gamePanel(padding: 12)
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -219,76 +238,51 @@ struct MorningReportView: View {
 
     @ViewBuilder
     private var welcome: some View {
-        Text("Welcome to your hive")
-            .font(.system(.largeTitle, design: .rounded).bold())
-            .multilineTextAlignment(.center)
-
-        ReportCard(title: "How it works") {
-            welcomeLine("checklist", .green, "Finish real tasks to send foragers out for nectar.")
-            welcomeLine("hexagon.fill", Art.Resource.honey.color, "Nectar ripens into honey, which builds your hive.")
-            welcomeLine("moon.zzz.fill", .indigo, "Sleep well and the hive works faster the next day.")
-            welcomeLine("lock.fill", Art.Resource.pollen.color, "Every hour Instagram stays locked helps raise new bees.")
-        }
-
-        ReportCard(title: "Your sleep targets") {
-            SleepTargetRows()
-        }
+        JournalCard { SleepTargetRows() }
+            .font(GameUI.font(16))
+            .tint(GameUI.Palette.header)
 
         if HealthData.isAvailable {
-            ReportCard(title: "Apple Health") {
-                if healthAsked {
-                    Label("Apple Health is set up", systemImage: "checkmark.circle.fill")
-                } else {
-                    connectHealth
+            if healthAsked {
+                JournalCard {
+                    GameFactRow(symbol: "heart.fill", color: GameUI.Palette.red, title: Text("Apple Health"),
+                                value: Text(Image(systemName: "checkmark")), spokenValue: Text("Set up"))
                 }
-            }
-        }
-
-        ReportCard(title: "Notifications") {
-            if permission == .authorized {
-                Label("Notifications are on", systemImage: "checkmark.circle.fill")
-            } else if permission == .denied {
-                Text("Notifications are off. You can turn them on for Nectar in the Settings app.")
             } else {
-                Button {
-                    Task {
-                        _ = await GameAlerts.requestPermission()
-                        permission = await GameAlerts.status()
-                    }
-                } label: {
-                    Label("Allow notifications", systemImage: "bell.fill")
-                }
-                .buttonStyle(.bordered)
+                connectHealth
             }
-            Text("Hear when a build is done or foragers return. At most three a day, and never after your bedtime.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        }
+
+        if permission == .authorized {
+            JournalCard {
+                GameFactRow(symbol: "bell.fill", color: GameUI.Palette.honey, title: Text("Notifications"),
+                            value: Text(Image(systemName: "checkmark")), spokenValue: Text("On"))
+            }
+        } else if permission == .denied {
+            JournalCard {
+                GameFactRow(symbol: "bell.slash.fill", color: GameUI.Palette.gray, title: Text("Notifications"),
+                            value: Text("Off"))
+            }
+        } else {
+            Button {
+                Task {
+                    _ = await GameAlerts.requestPermission()
+                    permission = await GameAlerts.status()
+                }
+            } label: {
+                Label("Allow notifications", systemImage: "bell.fill")
+            }
+            .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.blue, isWide: true))
+            .accessibilityHint(Text("At most three a day, and never after your bedtime."))
         }
     }
 
-    private func welcomeLine(_ symbol: String, _ color: Color, _ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: symbol)
-                .foregroundStyle(color)
-                .frame(width: 24)
-                .accessibilityHidden(true)
-            Text(text)
-        }
-    }
-
-    @ViewBuilder
     private var connectHealth: some View {
         HealthConnectButton {
             if !report.isFirstDay { lateSleep = await HealthData.lastNight(now: Date()) }
             healthAsked = HealthData.hasAsked
         }
-        .buttonStyle(.bordered)
-        Text("Sleep from Apple Watch, WHOOP, Garmin and others reaches Nectar through Apple Health. It stays on this phone.")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-        Text("No tracker? Put the hive to bed at night and wake it here in the morning. Your vigor can then reach Steady.")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.red, isWide: true))
     }
 }
 
@@ -313,6 +307,7 @@ private struct WakingComb: View {
             ForEach(0..<count, id: \.self) { i in
                 CombCell()
                     .fill(color)
+                    .overlay { CombCell().stroke(GameUI.Palette.edge, lineWidth: 3) }
                     .frame(width: 42, height: 48)
                     .rotationEffect(.degrees((i % 2 == 0) == flip ? tilt : -tilt))
             }
@@ -335,56 +330,42 @@ private struct CombCell: Shape {
     }
 }
 
-private struct HiveBackdrop: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        (scheme == .dark ? Art.combDark : Art.comb).ignoresSafeArea()
-    }
-}
-
-struct ReportCard<Content: View>: View {
-    let title: LocalizedStringKey
-    let content: Content
-
-    init(title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            content
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
-    }
-}
-
-struct ReportRow<Icon: View, Title: View>: View {
+/// One result: a big symbol and its number, with a name under it if the symbol needs one.
+struct ReportTile<Icon: View>: View {
     let value: String
+    let label: Text
+    let caption: String?
+    let valueColor: Color
     let icon: Icon
-    let label: Title
 
-    init(value: String, @ViewBuilder icon: () -> Icon, @ViewBuilder label: () -> Title) {
+    init(value: String, label: Text, caption: String? = nil, valueColor: Color = Art.ink, @ViewBuilder icon: () -> Icon) {
         self.value = value
+        self.label = label
+        self.caption = caption
+        self.valueColor = valueColor
         self.icon = icon()
-        self.label = label()
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            icon.frame(width: 24).accessibilityHidden(true)
-            label
-            Spacer(minLength: 12)
-            Text(value)
-                .fontWeight(.semibold)
-                .multilineTextAlignment(.trailing)
+        HStack(spacing: 10) {
+            icon
+                .font(.system(size: 28, weight: .heavy))
+                .frame(width: 38, height: 38)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: value)
+                    .font(GameUI.font(caption == nil ? 26 : 20))
+                    .foregroundStyle(valueColor)
+                if let caption {
+                    Text(verbatim: caption).font(GameUI.font(13))
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
+        .gamePanel(padding: 12)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(Text(verbatim: value))
     }
 }

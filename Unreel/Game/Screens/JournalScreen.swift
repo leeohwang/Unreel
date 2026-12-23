@@ -3,7 +3,6 @@ import SwiftUI
 /// The evening journal and the comb of days it has filled.
 struct JournalScreen: View {
     @EnvironmentObject var game: GameStore
-    @Environment(\.colorScheme) private var scheme
 
     @State private var sheet: SheetKind?
     @State private var monthsBack = 0
@@ -21,21 +20,17 @@ struct JournalScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            GameHeader(title: Text("Journal"))
             ScrollView {
-                VStack(spacing: 20) {
+                VStack(spacing: 14) {
                     tonight
                     comb
-                    Text("Your entries stay on this phone and in its own backup. They are never sent anywhere else.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                 }
-                .padding()
+                .padding(14)
             }
-            .background(TaskStyle.background(scheme).ignoresSafeArea())
-            .navigationTitle(Text("Journal"))
         }
+        .background(GameBackdrop())
         .sheet(item: $sheet) { kind in
             switch kind {
             case .flow(let step):
@@ -54,40 +49,49 @@ struct JournalScreen: View {
         JournalCard {
             if let entry = game.state.journalEntry(on: game.today) {
                 HStack {
-                    Text("Tonight's entry").font(.headline)
+                    Text("Tonight").font(GameUI.font(20))
                     Spacer()
                     Button("Edit") { sheet = .flow(.lookBack) }
+                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.blue, size: .small))
                 }
                 JournalAnswers(entry: entry)
-                Divider()
                 if inBed {
                     bedStatus
                 } else {
-                    Text("The hive is still awake.").foregroundStyle(.secondary)
-                    Button("Put the hive to bed") { sheet = .flow(.bed) }
-                        .buttonStyle(HoneyButtonStyle())
+                    Button("Go to bed") { sheet = .flow(.bed) }
+                        .buttonStyle(ChunkyButtonStyle(size: .large, isWide: true))
                 }
             } else {
-                Text("How was today?").font(.headline)
-                Text("Look back, plan tomorrow and put the hive to bed. It takes about two minutes and brings home around \(Int(Balance.nectar(for: .proven, plannedAhead: false))) nectar.")
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 14) {
+                    Image(systemName: "book.closed.fill")
+                        .font(.system(size: 40))
+                        .foregroundStyle(GameUI.Palette.header)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Write tonight's journal")
+                            .font(GameUI.font(20))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Amount(.nectar, Balance.nectar(for: .proven, plannedAhead: false), size: 24)
+                    }
+                }
                 if inBed { bedStatus }
-                Button("Write tonight's journal") { sheet = .flow(.lookBack) }
-                    .buttonStyle(HoneyButtonStyle())
+                Button("Write") { sheet = .flow(.lookBack) }
+                    .buttonStyle(ChunkyButtonStyle(size: .large, isWide: true))
             }
         }
     }
 
     private var bedStatus: some View {
-        Label {
-            if game.state.bedOnTime {
-                Text("The hive is in bed, and the night shift is on.")
-            } else {
-                Text("The hive is in bed. Sleep well.")
-            }
-        } icon: {
-            Image(systemName: "moon.stars.fill").foregroundStyle(TaskStyle.accent)
+        HStack(spacing: 10) {
+            Image(systemName: "moon.stars.fill")
+                .foregroundStyle(GameUI.Palette.blue)
+                .accessibilityHidden(true)
+            Text("In bed")
+            Spacer(minLength: 8)
+            if game.state.bedOnTime { NightShiftBadge(size: 18) }
         }
+        .font(GameUI.font(18))
     }
 
     // MARK: Comb
@@ -106,32 +110,31 @@ struct JournalScreen: View {
         let count = month.days.filter { sealed.contains($0) }.count
 
         return JournalCard {
-            Text("Journal Comb").font(.headline)
             HStack {
                 Button { monthsBack += 1 } label: {
-                    Image(systemName: "chevron.left").frame(width: 44, height: 44)
+                    Image(systemName: "chevron.left").font(.system(size: 16, weight: .black))
                 }
+                .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey, size: .small))
                 .disabled(month.key <= firstMonth)
                 .accessibilityLabel(Text("Earlier month"))
                 Spacer()
-                Text(month.title).font(.subheadline.weight(.semibold))
+                Text(verbatim: month.title).font(GameUI.font(18)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer()
                 Button { monthsBack = max(0, monthsBack - 1) } label: {
-                    Image(systemName: "chevron.right").frame(width: 44, height: 44)
+                    Image(systemName: "chevron.right").font(.system(size: 16, weight: .black))
                 }
+                .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey, size: .small))
                 .disabled(monthsBack == 0)
                 .accessibilityLabel(Text("Later month"))
             }
             JournalComb(days: month.days, sealed: sealed, today: today) { sheet = .day($0) }
-            Group {
-                switch count {
-                case 0: Text("Each evening you write fills one cell with honey.")
-                case 1: Text("1 cell filled this month.")
-                default: Text("\(count) cells filled this month.")
-                }
+            GameChip {
+                Image(systemName: "book.closed.fill").foregroundStyle(GameUI.Palette.honey)
+                Text(verbatim: "\(count)/\(month.days.count)")
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("\(count) of \(month.days.count) days written"))
         }
     }
 }

@@ -31,14 +31,17 @@ struct AppShell: View {
             TabView(selection: tabSelection) {
                 HiveScreen()
                     .toolbar(tabBar, for: .tabBar)
+                    .waxTabBar()
                     .tabItem { Label("Hive", systemImage: "hexagon.fill") }
                     .tag(Shell.Tab.hive)
                 TodayScreen()
                     .toolbar(tabBar, for: .tabBar)
+                    .waxTabBar()
                     .tabItem { Label("Today", systemImage: "checklist") }
                     .tag(Shell.Tab.today)
                 JournalScreen()
                     .toolbar(tabBar, for: .tabBar)
+                    .waxTabBar()
                     .tabItem { Label("Journal", systemImage: "book.closed.fill") }
                     .tag(Shell.Tab.journal)
                 Color.clear
@@ -62,6 +65,7 @@ struct AppShell: View {
         .animation(.easeInOut(duration: 0.2), value: shell.showInstagram)
         .onChange(of: shell.showInstagram) { _, showing in
             if showing { instagramLoaded = true }
+            Orientation.set(forInstagram: showing)
         }
         // A notification or the shield's button asked for a page on Instagram.
         .onChange(of: deepLink.pendingPath) { _, path in
@@ -69,6 +73,8 @@ struct AppShell: View {
         }
         .onAppear {
             if deepLink.pendingPath != nil { shell.showInstagram = true }
+            Orientation.set(forInstagram: shell.showInstagram)
+            Orientation.apply()
             intro.startIfNeeded()
         }
         // Only a debug reset turns this off again.
@@ -97,6 +103,16 @@ struct AppShell: View {
         Binding(get: { shell.tab }, set: { new in
             if new == .instagram { shell.showInstagram = true } else { shell.tab = new }
         })
+    }
+}
+
+private extension View {
+    /// Dark wax behind the tabs, so the honey tint stands out by day and by night.
+    func waxTabBar() -> some View {
+        self
+            .toolbarBackground(GameUI.Palette.edge, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+            .toolbarColorScheme(.dark, for: .tabBar)
     }
 }
 
