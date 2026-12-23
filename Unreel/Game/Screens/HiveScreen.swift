@@ -81,7 +81,7 @@ struct HiveScreen: View {
         GeometryReader { proxy in
             let metrics = HiveMetrics(size: proxy.size)
             ZStack {
-                SpriteView(scene: host.scene, isPaused: !isInFront, preferredFramesPerSecond: 30,
+                SpriteView(scene: host.scene, isPaused: false, preferredFramesPerSecond: 30,
                            options: [.allowsTransparency])
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -92,6 +92,9 @@ struct HiveScreen: View {
             }
             .onChange(of: proxy.size, initial: true) { _, size in host.scene.layOut(size: size) }
             .onChange(of: snapshot, initial: true) { _, new in host.scene.apply(new) }
+            // A SpriteView that starts paused never draws, so the view always runs
+            // and the scene itself is paused while the hive is hidden.
+            .onChange(of: isInFront) { _, front in host.scene.isPaused = !front }
         }
         .overlay(alignment: .top) { banners }
         .overlay(alignment: .bottom) { messages }

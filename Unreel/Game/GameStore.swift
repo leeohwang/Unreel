@@ -29,7 +29,7 @@ final class GameStore: ObservableObject {
     }
 
     /// In Application Support, which is part of the phone's own iCloud or computer backup.
-    static var defaultURL: URL {
+    nonisolated static var defaultURL: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("hive.json")
