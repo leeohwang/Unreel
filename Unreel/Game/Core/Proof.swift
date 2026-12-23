@@ -46,6 +46,8 @@ struct HabitSkip: Codable, Equatable {
     /// What the habit's `lastDoneDay` was before the skip carried its run over, to undo it.
     var lastDoneBefore: String?
     var carriedRun = false
+    /// The task as it was, so bringing it back changes neither its pay nor its wait.
+    var task: TaskItem?
 }
 
 /// A full month of the Journal Comb, kept as a frame.
@@ -296,6 +298,7 @@ extension GameState {
               let habitID = task.habitID, let h = habits.firstIndex(where: { $0.id == habitID }),
               !isSkipped(habitID, on: today), records?.focus?.taskID != taskID else { return false }
         var skip = HabitSkip(habitID: habitID, day: today, lastDoneBefore: habits[h].lastDoneDay)
+        skip.task = task
         if let last = habits[h].lastDoneDay, GameState.days(from: last, to: today, calendar: calendar) == 1 {
             habits[h].lastDoneDay = today
             skip.carriedRun = true
@@ -314,6 +317,10 @@ extension GameState {
         records?.skips?.removeAll { $0.habitID == habitID && $0.day == today }
         if skip.carriedRun, let h = habits.firstIndex(where: { $0.id == habitID }), habits[h].lastDoneDay == today {
             habits[h].lastDoneDay = skip.lastDoneBefore
+        }
+        if let task = skip.task, habits.contains(where: { $0.id == habitID }),
+           !tasks.contains(where: { $0.habitID == habitID && $0.day == today }) {
+            tasks.append(task)
         }
         prepareDay(now: now, calendar: calendar)
     }

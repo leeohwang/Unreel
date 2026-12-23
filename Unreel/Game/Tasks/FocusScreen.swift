@@ -70,7 +70,8 @@ struct FocusScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { GameBackdrop() }
-        .confirmationDialog(Text("Give up this session?"), isPresented: $givingUp, titleVisibility: .visible) {
+        // An alert, because a dialog in landscape shows no way to say no.
+        .alert(Text("Give up this session?"), isPresented: $givingUp) {
             Button("Give up", role: .destructive, action: giveUp)
             Button("Keep going", role: .cancel) {}
         }

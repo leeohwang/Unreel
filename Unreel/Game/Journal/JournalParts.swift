@@ -115,20 +115,23 @@ struct JournalDayView: View {
             GameHeader(title: Text(verbatim: JournalDates.title(day)), onClose: { dismiss() })
             ScrollView {
                 HStack(alignment: .top, spacing: 14) {
-                    if let entry = game.state.journalEntry(on: day) {
-                        JournalCard {
-                            JournalAnswers(entry: entry)
-                        }
-                    }
-                    if let record, record.vigor != nil || record.asleepSeconds != nil {
-                        JournalCard {
-                            if let vigor = record.vigor {
-                                GameFactRow(symbol: "bolt.fill", color: GameUI.Palette.honey,
-                                            title: Text("Vigor"), value: Text(verbatim: vigor.name))
+                    // Two columns, so the task names have room for whole words.
+                    VStack(spacing: 14) {
+                        if let entry = game.state.journalEntry(on: day) {
+                            JournalCard {
+                                JournalAnswers(entry: entry)
                             }
-                            if let seconds = record.asleepSeconds {
-                                GameFactRow(symbol: "bed.double.fill", color: GameUI.Palette.blue,
-                                            title: Text("Sleep"), value: Text(verbatim: GameTime.short(seconds)))
+                        }
+                        if let record, record.vigor != nil || record.asleepSeconds != nil {
+                            JournalCard {
+                                if let vigor = record.vigor {
+                                    GameFactRow(symbol: "bolt.fill", color: GameUI.Palette.honey,
+                                                title: Text("Vigor"), value: Text(verbatim: vigor.name))
+                                }
+                                if let seconds = record.asleepSeconds {
+                                    GameFactRow(symbol: "bed.double.fill", color: GameUI.Palette.blue,
+                                                title: Text("Sleep"), value: Text(verbatim: GameTime.short(seconds)))
+                                }
                             }
                         }
                     }

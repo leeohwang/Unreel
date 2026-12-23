@@ -39,7 +39,7 @@ struct ProofChoice: View {
             if kind == .focus {
                 HStack(spacing: 8) {
                     ForEach(Balance.focusMinuteChoices, id: \.self) { m in
-                        Button { minutes = m } label: { Text(verbatim: GameTime.short(Double(m) * 60)) }
+                        Button { minutes = m } label: { Text(verbatim: "\(m)m") }
                             .buttonStyle(ChunkyButtonStyle(color: minutes == m ? GameUI.Palette.green : GameUI.Palette.gray,
                                                            size: .small, isWide: true))
                             .accessibilityLabel(Text("\(m) minutes"))
@@ -52,9 +52,12 @@ struct ProofChoice: View {
 
     private func choice(_ value: ProofKind?, _ title: Text, _ symbol: String, pay: Double) -> some View {
         Button { kind = value } label: {
-            HStack(spacing: 5) {
-                Image(systemName: symbol)
-                title
+            // Two lines: in landscape the three buttons share half the screen.
+            VStack(spacing: 2) {
+                HStack(spacing: 5) {
+                    Image(systemName: symbol)
+                    title
+                }
                 Amount(.nectar, pay, size: 13)
             }
         }

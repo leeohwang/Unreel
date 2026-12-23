@@ -122,6 +122,16 @@ final class ProofTests: XCTestCase {
         XCTAssertEqual(s.habits[0].run, 7)
     }
 
+    func testSkippingAndBringingBackKeepsThePayAndTheWait() {
+        var s = GameState(now: at(6, 8))
+        let task = s.addTask(title: "Stretch", repeats: true, now: at(6, 9), calendar: cal)
+        XCTAssertTrue(s.skipHabit(taskID: task.id, now: at(6, 9), calendar: cal))
+        s.unskipHabit(s.habits[0].id, now: at(6, 9), calendar: cal)
+        XCTAssertEqual(s.tasks(on: task.day), [task])
+        XCTAssertEqual(s.tickBlock(s.tasks[0], now: at(6, 9), calendar: cal),
+                       .tooNew(until: at(6, 9).addingTimeInterval(Balance.minAgeBeforeTick)))
+    }
+
     func testUnskipBringsTheTaskBack() {
         var s = GameState(now: at(5, 8))
         s.bees = 0

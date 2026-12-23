@@ -167,15 +167,16 @@ struct JournalScreen: View {
         let earned = game.state.combFrames.contains { $0.month == month.key }
 
         return JournalCard {
-            HStack {
+            HStack(spacing: 6) {
                 Button { monthsBack += 1 } label: {
                     Image(systemName: "chevron.left").font(.system(size: 16, weight: .black))
                 }
                 .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey, size: .small))
                 .disabled(month.key <= firstMonth)
                 .accessibilityLabel(Text("Earlier month"))
-                Spacer()
-                Text(verbatim: month.title).font(GameUI.font(18)).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                Text(verbatim: JournalDates.shortMonthTitle(month.key)).font(GameUI.font(18)).lineLimit(1).minimumScaleFactor(0.7)
+                    .accessibilityLabel(Text(verbatim: month.title))
                 GameChip {
                     Text(verbatim: "\(count)/\(month.days.count)")
                     // What filling this month's comb pays, while it can still be filled.
@@ -186,9 +187,10 @@ struct JournalScreen: View {
                         Amount(.royalJelly, Double(Balance.combFrameRoyalJelly), size: 14)
                     }
                 }
+                    .fixedSize()
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("\(count) of \(month.days.count) days written"))
-                Spacer()
+                Spacer(minLength: 0)
                 Button { monthsBack = max(0, monthsBack - 1) } label: {
                     Image(systemName: "chevron.right").font(.system(size: 16, weight: .black))
                 }
