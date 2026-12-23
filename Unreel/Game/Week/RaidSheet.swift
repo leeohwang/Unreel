@@ -25,6 +25,10 @@ struct RaidSheet: View {
             }
         }
         .background(GameUI.Palette.panel.ignoresSafeArea())
+        // Once the wasps land there is nothing left to prepare for: make way for the raid.
+        .onChange(of: state.raidComing == nil) { _, landed in
+            if landed, outcome == nil { dismiss() }
+        }
     }
 
     private func title(_ state: GameState) -> Text {
@@ -100,6 +104,8 @@ struct RaidSheet: View {
     private func part(_ symbol: String, _ tint: Color, _ value: Int, _ label: Text) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol).font(.system(size: 20, weight: .black)).foregroundStyle(tint)
+                // Symbols differ in height; the three panels should not.
+                .frame(height: 24)
                 .accessibilityHidden(true)
             Text(verbatim: "+\(value)").font(GameUI.font(20)).monospacedDigit()
         }
