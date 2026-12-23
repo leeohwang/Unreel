@@ -20,7 +20,7 @@ struct HiveSnapshot: Equatable {
 }
 
 /// The cutaway of the hive. It only draws: taps are handled by SwiftUI buttons laid
-/// over it. All movement is SpriteKit actions, so nothing is computed per frame.
+/// over it. All movement is SpriteKit actions, so almost nothing is computed per frame.
 final class HiveScene: SKScene {
     private static let maxWanderers = 30
 
@@ -37,6 +37,11 @@ final class HiveScene: SKScene {
     private var metrics: HiveMetrics?
     /// Forager groups to fly in once the scene has a size.
     private var pendingArrivals = 0
+
+    /// Whether the hive is in front of the user. The bees stand still while it isn't.
+    var isShowing = false {
+        didSet { if isShowing { isPaused = false } }
+    }
 
     override init(size: CGSize) {
         super.init(size: size)
@@ -57,6 +62,12 @@ final class HiveScene: SKScene {
             layer.zPosition = CGFloat(i * 20)
             addChild(layer)
         }
+    }
+
+    /// Pausing happens here, and not when `isShowing` changes, because SpriteKit
+    /// unpauses the scene by itself whenever the app comes back to the foreground.
+    override func update(_ currentTime: TimeInterval) {
+        if !isShowing { isPaused = true }
     }
 
     // MARK: Input from SwiftUI

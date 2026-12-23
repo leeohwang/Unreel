@@ -94,7 +94,7 @@ struct HiveScreen: View {
             .onChange(of: snapshot, initial: true) { _, new in host.scene.apply(new) }
             // A SpriteView that starts paused never draws, so the view always runs
             // and the scene itself is paused while the hive is hidden.
-            .onChange(of: isInFront) { _, front in host.scene.isPaused = !front }
+            .onChange(of: isInFront, initial: true) { _, front in host.scene.isShowing = front }
         }
         .overlay(alignment: .top) { banners }
         .overlay(alignment: .bottom) { messages }
