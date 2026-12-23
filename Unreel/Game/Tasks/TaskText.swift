@@ -26,6 +26,7 @@ enum TaskText {
         case .tooNew(let until), .tooSoon(let until): return ready(at: until, now: now)
         case .hiveAsleep: return String(localized: "Counts again in the morning")
         case .needsMeasurement: return String(localized: "Your phone confirms this one")
+        case .needsProof: return nil
         case .notToday: return String(localized: "Planned for another day")
         case .alreadyDone, .sent: return nil
         }
@@ -42,6 +43,8 @@ enum TaskText {
             return String(localized: "This task belongs to another day.")
         case .needsMeasurement:
             return String(localized: "Your phone confirms this one, so there is nothing to tick.")
+        case .needsProof:
+            return String(localized: "This one is finished with its focus timer or photo.")
         case .hiveAsleep:
             return String(localized: "The hive is asleep. Ticks count again in the morning.")
         case .tooNew(let until):
