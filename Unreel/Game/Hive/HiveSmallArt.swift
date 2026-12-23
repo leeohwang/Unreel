@@ -55,6 +55,45 @@ struct HiveBeeArt {
         brush.fill(brush.oval(CGPoint(x: headX + 3.5, y: 19.5), 2.6, 3.4), HiveInk(0.08, 0.05, 0.03))
     }
 
+    /// A wasp: longer and darker than a bee, with a narrow waist, amber bands and a sting.
+    func wasp() {
+        let dark = HiveInk(0.16, 0.10, 0.09), band = HiveInk(0.98, 0.56, 0.12)
+        for x in [CGFloat(38), 43, 48] { brush.line(CGPoint(x: x, y: 25), CGPoint(x: x - 5, y: 35), dark, 1.6) }
+        // The tapering abdomen, ending in the sting.
+        let body = CGMutablePath()
+        body.move(to: CGPoint(x: 31, y: 20))
+        body.addCurve(to: CGPoint(x: 1, y: 30), control1: CGPoint(x: 24, y: 8), control2: CGPoint(x: 8, y: 15))
+        body.addCurve(to: CGPoint(x: 31, y: 20), control1: CGPoint(x: 12, y: 33), control2: CGPoint(x: 27, y: 31))
+        body.closeSubpath()
+        brush.shade(body, dark.lighter(0.12), dark)
+        brush.cg.saveGState()
+        brush.cg.addPath(body)
+        brush.cg.clip()
+        for x in [CGFloat(8), 15.5, 23] {
+            brush.line(CGPoint(x: x + 1, y: 8), CGPoint(x: x - 2, y: 34), band, 3)
+        }
+        brush.cg.restoreGState()
+        brush.stroke(body, dark, 1.5)
+        // The waist, the chest and the head.
+        brush.line(CGPoint(x: 30, y: 20), CGPoint(x: 37, y: 20), dark, 2.6)
+        let chest = brush.oval(CGPoint(x: 42, y: 20), 14, 12)
+        brush.shade(chest, dark.lighter(0.25), dark)
+        brush.line(CGPoint(x: 39, y: 15.5), CGPoint(x: 45, y: 15.5), band, 2)
+        for tip in [CGPoint(x: 59, y: 6), CGPoint(x: 62, y: 10)] {
+            let feeler = CGMutablePath()
+            feeler.move(to: CGPoint(x: 54, y: 15))
+            feeler.addQuadCurve(to: tip, control: CGPoint(x: 54, y: 8))
+            brush.stroke(feeler, dark, 1.4)
+        }
+        let head = brush.oval(CGPoint(x: 54, y: 20), 11, 12)
+        brush.fill(head, band)
+        brush.stroke(head, dark, 1.6)
+        // A slanted, cross eye.
+        brush.fill(brush.oval(CGPoint(x: 56, y: 19.5), 5, 6), HiveInk(1, 1, 1))
+        brush.fill(brush.oval(CGPoint(x: 57, y: 20.3), 2.6, 3.2), dark)
+        brush.line(CGPoint(x: 52, y: 15.5), CGPoint(x: 59, y: 18), dark, 1.8)
+    }
+
     func wing() {
         let path = CGMutablePath()
         path.move(to: CGPoint(x: 9, y: 23))

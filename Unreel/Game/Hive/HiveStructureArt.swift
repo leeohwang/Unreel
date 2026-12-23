@@ -1,36 +1,88 @@
 import UIKit
 
-/// Placeholder pictures of the six structures, the empty plot, the scaffolding and
-/// the gate. Every one is drawn on the same canvas (see `HiveTextures.canvas`).
+/// Placeholder pictures of everything that stands on the comb, and of the gate.
+///
+/// The origin is the middle of the cells the structure covers. The slab under it is
+/// drawn at world size. The buildings themselves are drawn as if they stood on the
+/// largest footprint (about 220 points wide, with the slab's top at z = 13) and are
+/// scaled down by `HiveLayout.artScale` for the smaller ones.
 struct HiveStructureArt {
     let brush: HiveBrush
 
-    /// The level 1 to 5 picture of a structure.
+    /// The level 1 to 5 picture of a chamber.
     func draw(_ kind: StructureKind, level: Int) {
         let level = min(max(level, 1), 5)
-        brush.prism(HiveLayout.baseRadius, topRadius: 104, from: 0, to: 13, .propolis, top: HiveInk(0.80, 0.60, 0.34))
-        switch kind {
-        case .queensChamber: queensChamber(level)
-        case .broodNursery: broodNursery(level)
-        case .nectarCells: nectarCells(level)
-        case .ripeningGallery: ripeningGallery(level)
-        case .honeyStores: honeyStores(level)
-        case .waxWorks: waxWorks(level)
+        slab(kind)
+        scaled(kind) {
+            switch kind {
+            case .queensChamber: queensChamber(level)
+            case .broodNursery: broodNursery(level)
+            case .nectarCells: nectarCells(level)
+            case .ripeningGallery: ripeningGallery(level)
+            case .honeyStores: honeyStores(level)
+            case .waxWorks: waxWorks(level)
+            case .pollenPantry: pollenPantry(level)
+            case .guardPost: guardPost(level)
+            // These have pictures of their own: `wall(joins:)` and `decoration(_:)`.
+            case .wall, .decoration: break
+            }
         }
     }
 
-    /// How far a structure rises above the middle of its base.
+    private func scaled(_ kind: StructureKind, _ body: () -> Void) {
+        let k = HiveLayout.artScale(kind)
+        brush.cg.saveGState()
+        brush.cg.scaleBy(x: k, y: k)
+        body()
+        brush.cg.restoreGState()
+    }
+
+    /// How far a structure rises above the middle of its base, in world points.
     static func height(_ kind: StructureKind, level: Int) -> CGFloat {
+        if kind == .wall { return 24 }
+        if kind == .decoration { return 62 }
         let l = CGFloat(min(max(level, 0), 5))
         guard l > 0 else { return 30 }
+        let tall: CGFloat
         switch kind {
-        case .queensChamber: return 80 + l * 24
-        case .broodNursery: return 84 + l * 9
-        case .nectarCells: return 56 + l * 9
-        case .ripeningGallery: return 82 + l * 15
-        case .honeyStores: return [70, 104, 110, 142, 150][Int(l) - 1]
-        case .waxWorks: return 84 + l * 15
+        case .queensChamber: tall = 80 + l * 24
+        case .broodNursery: tall = 84 + l * 9
+        case .nectarCells: tall = 56 + l * 9
+        case .ripeningGallery: tall = 82 + l * 15
+        case .honeyStores: tall = [70, 104, 110, 142, 150][Int(l) - 1]
+        case .waxWorks: tall = 84 + l * 15
+        case .pollenPantry: tall = [66, 72, 104, 112, 146][Int(l) - 1]
+        case .guardPost: tall = lookout(level: level) + 54
+        case .wall, .decoration: tall = 24
         }
+        return tall * HiveLayout.artScale(kind)
+    }
+
+    /// The height of a Guard Post's platform, where a guard stands (before scaling).
+    static func lookout(level: Int) -> CGFloat { 62 + CGFloat(min(max(level, 1), 5)) * 15 }
+
+    // MARK: The slab under a structure
+
+    /// A low plate of propolis in the shape of the cells the structure covers.
+    private func slab(_ kind: StructureKind, top: HiveInk = HiveInk(0.80, 0.60, 0.34)) {
+        let height = 13 * HiveLayout.artScale(kind)
+        let cells = slabCells(kind)
+        let radius = HiveLayout.cellRadius - 2
+        for cell in cells { brush.cellSkirt(radius, x: cell.x, y: cell.y, z: height, depth: height, .propolis) }
+        for cell in cells {
+            let tile = brush.polygon(brush.cellCorners(radius + 1.6, x: cell.x, y: cell.y, z: height))
+            brush.fill(tile, top)
+            brush.stroke(tile, top.lighter(0.4).alpha(0.7), 1.4)
+        }
+    }
+
+    /// The middles of the covered cells on the ground (y towards the viewer), back to front.
+    private func slabCells(_ kind: StructureKind) -> [(x: CGFloat, y: CGFloat)] {
+        let middle = HiveLayout.middle(of: kind)
+        return Balance.footprint(kind).map { cell -> (x: CGFloat, y: CGFloat) in
+            let p = HiveLayout.point(cell)
+            return (p.x - middle.x, (middle.y - p.y) / HiveLayout.tilt)
+        }.sorted { $0.y < $1.y }
     }
 
     // MARK: Queen's Chamber: a tiered wax mound that opens into a crocus bloom
@@ -189,12 +241,7 @@ struct HiveStructureArt {
             (0, 0, 10, 1), (-49, 28, 4, 1), (49, 28, -2, 5), (0, 56, -8, 1),
         ]
         let base = 30 + CGFloat(level) * 7
-        for well in wells {
-            guard level >= well.from else {
-                // Only the outline of a well still to come.
-                brush.stroke(brush.polygon(brush.corners(26, x: well.x, y: well.y, z: 13)), .propolis.darker(0.1).alpha(0.7), 2)
-                continue
-            }
+        for well in wells where level >= well.from {
             let top = base + well.rise
             brush.prism(32, topRadius: 31, x: well.x, y: well.y, from: 13, to: top, .wax)
             let rim = brush.corners(25, x: well.x, y: well.y, z: top)
@@ -348,49 +395,236 @@ struct HiveStructureArt {
         brush.stroke(flake, .propolis, 1.5)
     }
 
-    // MARK: Plot, scaffolding and gate
+    // MARK: Pollen Pantry: baskets heaped with pollen of every color
 
-    /// A marked-out plot: "build here".
-    func plot() {
-        let rim = brush.polygon(brush.corners(106, z: 0))
-        brush.fill(rim, HiveInk(0.55, 0.38, 0.20, 0.55))
-        brush.stroke(rim, HiveInk(0.36, 0.22, 0.10, 0.5), 3)
-        let inner = brush.polygon(brush.corners(92, z: 0))
-        brush.cg.setLineDash(phase: 0, lengths: [11, 10])
-        brush.stroke(inner, .paleWax.alpha(0.95), 3.5)
-        brush.cg.setLineDash(phase: 0, lengths: [])
-        for p in brush.corners(106, z: 0) {
-            brush.beam(CGPoint(x: p.x, y: p.y + 2), CGPoint(x: p.x, y: p.y - 13), HiveInk.bark.lighter(0.25), 6)
+    private func pollenPantry(_ level: Int) {
+        let colors = [HiveInk(1.00, 0.80, 0.22), HiveInk(0.97, 0.58, 0.20), HiveInk(0.93, 0.46, 0.44),
+                      HiveInk(0.74, 0.60, 0.92), HiveInk(0.72, 0.84, 0.42), HiveInk(1.00, 0.92, 0.62)]
+        // Back to front and bottom to top.
+        let baskets: [(x: CGFloat, y: CGFloat, z: CGFloat, from: Int)] = [
+            (-46, -34, 13, 1), (46, -34, 13, 1), (0, -40, 13, 2),
+            (-24, -36, 49, 3), (24, -36, 49, 4), (0, -36, 85, 5),
+            (0, 26, 13, 1), (-42, 14, 13, 4), (42, 14, 13, 3),
+        ]
+        for (i, basket) in baskets.enumerated() where level >= basket.from {
+            pollenBasket(x: basket.x, y: basket.y, z: basket.z, color: colors[i % colors.count])
         }
     }
 
-    /// The little sign that stands on an empty plot.
-    func plusSign() {
-        brush.beam(brush.at(0, 0, 0), brush.at(0, 0, 26), HiveInk.bark.lighter(0.2), 6)
-        let plate = HiveLayout.hexPath(center: brush.at(0, 0, 44), radius: 25)
-        brush.shade(plate, .paleWax.lighter(0.3), .wax)
-        brush.stroke(plate, .propolis, 3)
-        let middle = brush.at(0, 0, 44)
-        brush.line(CGPoint(x: middle.x - 10, y: middle.y), CGPoint(x: middle.x + 10, y: middle.y), .leaf.darker(0.25), 6)
-        brush.line(CGPoint(x: middle.x, y: middle.y - 10), CGPoint(x: middle.x, y: middle.y + 10), .leaf.darker(0.25), 6)
+    private func pollenBasket(x: CGFloat, y: CGFloat, z: CGFloat, color: HiveInk) {
+        brush.prism(26, topRadius: 33, x: x, y: y, from: z, to: z + 28, HiveInk(0.80, 0.58, 0.32), top: HiveInk(0.52, 0.34, 0.18))
+        // Woven bands on the two front sides.
+        for up in [CGFloat(9), 18] {
+            let r = 26 + 7 * up / 28
+            let band = brush.corners(r, x: x, y: y, z: z + up)
+            let path = CGMutablePath()
+            path.addLines(between: [band[0], band[1], band[2], band[3]])
+            brush.stroke(path, HiveInk.bark.darker(0.2).alpha(0.6), 2)
+        }
+        let middle = brush.at(x, y, z + 28)
+        let heap = CGMutablePath()
+        heap.move(to: CGPoint(x: middle.x - 27, y: middle.y))
+        heap.addQuadCurve(to: CGPoint(x: middle.x + 27, y: middle.y), control: CGPoint(x: middle.x, y: middle.y - 44))
+        heap.addQuadCurve(to: CGPoint(x: middle.x - 27, y: middle.y), control: CGPoint(x: middle.x, y: middle.y + 26))
+        heap.closeSubpath()
+        brush.shade(heap, color.lighter(0.3), color.darker(0.12))
+        brush.stroke(heap, color.darker(0.45), 1.6)
+        for (dx, dy) in [(-13.0, -3.0), (-2.0, -13.0), (9.0, -5.0), (1.0, 3.0), (17.0, 1.0), (-8.0, 5.0)] {
+            let grain = brush.oval(CGPoint(x: middle.x + CGFloat(dx), y: middle.y + CGFloat(dy)), 8, 7)
+            brush.fill(grain, color.lighter(0.45))
+            brush.stroke(grain, color.darker(0.3).alpha(0.7), 1)
+        }
     }
 
-    /// Stalks and wax lattice around a structure being worked on.
-    func scaffold(height: CGFloat) {
-        let stalk = HiveInk(0.78, 0.66, 0.34)
-        let feet = brush.corners(104, z: 0)
-        func up(_ i: Int, _ z: CGFloat) -> CGPoint { CGPoint(x: feet[i].x, y: feet[i].y - z) }
-        let floors = max(1, Int(height / 44))
-        let step = height / CGFloat(floors)
-        for (a, b) in [(2, 3), (0, 1), (1, 2)] {
-            for floor in 0..<floors {
-                let z = CGFloat(floor) * step
-                brush.line(up(a, z), up(b, z + step), HiveInk.paleWax.alpha(0.9), 3)
-                brush.line(up(b, z), up(a, z + step), HiveInk.paleWax.alpha(0.9), 3)
-                brush.beam(up(a, z + step), up(b, z + step), stalk, 5)
+    // MARK: Guard Post: a raised wax lookout with a petal for a flag
+
+    private func guardPost(_ level: Int) {
+        let platform = HiveStructureArt.lookout(level: level)
+        let wax = HiveInk(0.97, 0.78, 0.42)
+        brush.prism(66, topRadius: 48, from: 13, to: 34, .propolis.lighter(0.12))
+        // Propolis buttresses from level 3.
+        if level >= 3 {
+            for side in [CGFloat(-1), CGFloat(1)] {
+                brush.prism(20, topRadius: 9, x: side * 56, y: 8, from: 13, to: 58 + CGFloat(level) * 5, .propolis)
             }
         }
-        for i in 0...3 { brush.beam(up(i, -2), up(i, height + 9), stalk, 7) }
+        brush.prism(38, topRadius: 28, from: 34, to: platform - 10, wax)
+        // Slits to look out of, one more for each level.
+        for i in 0..<level {
+            let up = 46 + CGFloat(i) * (platform - 66) / CGFloat(max(level, 1))
+            let spot = brush.at(i % 2 == 0 ? -7 : 8, 30, up)
+            brush.fill(brush.oval(spot, 6, 10), HiveInk(0.30, 0.17, 0.08))
+        }
+        // The platform, open at the front, with a rim of little teeth.
+        brush.prism(44, topRadius: 50, from: platform - 10, to: platform, wax, top: HiveInk(0.88, 0.66, 0.34))
+        for (i, corner) in brush.corners(46, z: platform).enumerated() where i != 1 && i != 2 {
+            brush.fill(HiveLayout.hexPath(center: CGPoint(x: corner.x, y: corner.y - 4), radius: 7), wax.lighter(0.3))
+            brush.stroke(HiveLayout.hexPath(center: CGPoint(x: corner.x, y: corner.y - 4), radius: 7), .propolis, 1.5)
+        }
+        // A petal on a stalk.
+        let foot = brush.at(-30, -20, platform)
+        let tip = CGPoint(x: foot.x, y: foot.y - 46)
+        brush.beam(foot, tip, .leaf, 4)
+        let flag = CGMutablePath()
+        flag.move(to: CGPoint(x: tip.x, y: tip.y))
+        flag.addQuadCurve(to: CGPoint(x: tip.x + 34, y: tip.y + 13), control: CGPoint(x: tip.x + 20, y: tip.y - 8))
+        flag.addQuadCurve(to: CGPoint(x: tip.x, y: tip.y + 20), control: CGPoint(x: tip.x + 18, y: tip.y + 25))
+        flag.closeSubpath()
+        brush.shade(flag, HiveInk(1.00, 0.58, 0.50), HiveInk(0.90, 0.34, 0.36))
+        brush.stroke(flag, HiveInk(0.50, 0.14, 0.16), 1.6)
+    }
+
+    // MARK: Propolis Wall
+
+    /// One piece of a ridge. Bit `i` of `joins` is set when the cell in direction
+    /// `Hex.neighbors[i]` also has a wall, and the ridge then runs up to its edge.
+    func wall(joins: Int) {
+        let arms = Hex.neighbors.enumerated().filter { joins & (1 << $0.offset) != 0 }.map { item -> CGPoint in
+            let p = HiveLayout.point(item.element)
+            // A little past the edge, so two pieces leave no gap.
+            return CGPoint(x: p.x * 0.53, y: -p.y * 0.53)
+        }
+        let height: CGFloat = 17
+        brush.fill(brush.oval(CGPoint(x: 2, y: 4), 48, 28), HiveInk(0.18, 0.10, 0.04, 0.35))
+        for arm in arms where arm.y < -1 { ridge(to: arm, height: height) }
+        let knob = HiveInk(0.66, 0.37, 0.13)
+        brush.prism(19, topRadius: 15, from: 0, to: height + 5, knob, top: knob.lighter(0.3))
+        brush.fill(brush.oval(CGPoint(x: -4, y: -height - 7), 11, 4), HiveInk(1, 0.86, 0.55, 0.75))
+        for arm in arms where arm.y >= -1 { ridge(to: arm, height: height) }
+    }
+
+    private func ridge(to end: CGPoint, height: CGFloat) {
+        let color = HiveInk(0.62, 0.34, 0.12)
+        // Stacked strokes make a solid ridge from any direction.
+        for up in stride(from: CGFloat(0), through: height, by: 2) {
+            let t = up / height
+            brush.line(CGPoint(x: 0, y: -up), CGPoint(x: end.x, y: end.y - up), color.darker(0.45 * (1 - t)), 17 - 5 * t)
+        }
+        brush.line(CGPoint(x: -2, y: -height - 1), CGPoint(x: end.x - 2, y: end.y - height - 1), HiveInk(0.94, 0.66, 0.30, 0.9), 4)
+    }
+
+    // MARK: Decorations
+
+    func decoration(_ variant: Int) {
+        slab(.decoration, top: HiveInk(0.66, 0.76, 0.40))
+        let cg = brush.cg
+        cg.saveGState()
+        cg.translateBy(x: 0, y: -2)
+        cg.scaleBy(x: 0.55, y: 0.55)
+        let plants = HivePlantArt(brush: brush)
+        switch variant {
+        // Daisy, poppy and cornflower.
+        case 0...2: plants.draw(variant)
+        case 3: plants.draw(3)
+        // Bluebells.
+        case 4: plants.draw(6)
+        case 5: dewBowl()
+        case 6: cairn()
+        default: honeyLantern()
+        }
+        cg.restoreGState()
+    }
+
+    /// A wax bowl with a drop of dew.
+    private func dewBowl() {
+        brush.prism(24, topRadius: 40, from: 0, to: 34, .paleWax, top: .wax)
+        brush.shade(brush.polygon(brush.corners(33, z: 34)), HiveInk(0.52, 0.78, 0.94), HiveInk(0.80, 0.94, 1))
+        brush.fill(brush.oval(CGPoint(x: -9, y: -39), 18, 6), HiveInk(1, 1, 1, 0.8))
+        brush.fill(brush.oval(CGPoint(x: 12, y: -31), 7, 3), HiveInk(1, 1, 1, 0.7))
+    }
+
+    /// Four pebbles, one on the other.
+    private func cairn() {
+        for (x, y, w) in [(0.0, -11.0, 58.0), (3.0, -33.0, 44.0), (-2.0, -51.0, 32.0), (2.0, -66.0, 20.0)] {
+            let stone = brush.oval(CGPoint(x: CGFloat(x), y: CGFloat(y)), CGFloat(w), CGFloat(w) * 0.5)
+            brush.shade(stone, HiveInk(0.90, 0.88, 0.83), HiveInk(0.60, 0.57, 0.55))
+            brush.stroke(stone, HiveInk(0.36, 0.32, 0.30), 2)
+        }
+    }
+
+    /// A drop of honey glowing on a bent stalk.
+    private func honeyLantern() {
+        let stalk = CGMutablePath()
+        stalk.move(to: CGPoint(x: -14, y: 0))
+        stalk.addCurve(to: CGPoint(x: 16, y: -80), control1: CGPoint(x: -22, y: -60), control2: CGPoint(x: -4, y: -104))
+        brush.stroke(stalk, HiveInk.leaf.darker(0.4), 7)
+        brush.stroke(stalk, .leaf, 4)
+        brush.glow(CGRect(x: -22, y: -100, width: 76, height: 76), HiveInk(1, 0.82, 0.35, 0.65))
+        let drop = CGMutablePath()
+        drop.move(to: CGPoint(x: 16, y: -82))
+        drop.addCurve(to: CGPoint(x: 16, y: -40), control1: CGPoint(x: 18, y: -68), control2: CGPoint(x: 46, y: -42))
+        drop.addCurve(to: CGPoint(x: 16, y: -82), control1: CGPoint(x: -14, y: -42), control2: CGPoint(x: 14, y: -68))
+        drop.closeSubpath()
+        brush.shade(drop, .nectar.lighter(0.4), .honey)
+        brush.stroke(drop, .honey.darker(0.55), 2)
+        brush.fill(brush.oval(CGPoint(x: 10, y: -54), 5, 9), HiveInk(1, 1, 1, 0.8))
+    }
+
+    // MARK: Things to clear away
+
+    /// 0 twig, 1 pebble, 2 leaf.
+    func obstacle(_ look: Int) {
+        brush.fill(brush.oval(CGPoint(x: 3, y: 3), 52, 22), HiveInk(0.18, 0.10, 0.04, 0.32))
+        switch look {
+        case 0:
+            brush.beam(CGPoint(x: -25, y: 5), CGPoint(x: 25, y: -11), .bark, 8)
+            brush.beam(CGPoint(x: -3, y: -3), CGPoint(x: -14, y: -19), .bark, 5)
+            brush.beam(CGPoint(x: 9, y: -6), CGPoint(x: 20, y: 5), .bark, 4)
+        case 1:
+            for (x, y, w) in [(7.0, -10.0, 40.0), (-13.0, -4.0, 28.0)] {
+                let stone = brush.oval(CGPoint(x: CGFloat(x), y: CGFloat(y)), CGFloat(w), CGFloat(w) * 0.68)
+                brush.shade(stone, HiveInk(0.88, 0.86, 0.80), HiveInk(0.58, 0.54, 0.50))
+                brush.stroke(stone, HiveInk(0.36, 0.31, 0.27), 1.6)
+                brush.fill(brush.oval(CGPoint(x: CGFloat(x) - CGFloat(w) * 0.16, y: CGFloat(y) - CGFloat(w) * 0.16), CGFloat(w) * 0.3, CGFloat(w) * 0.12), HiveInk(1, 1, 1, 0.5))
+            }
+        default:
+            let leaf = CGMutablePath()
+            leaf.move(to: CGPoint(x: -29, y: 4))
+            leaf.addQuadCurve(to: CGPoint(x: 29, y: -10), control: CGPoint(x: -8, y: -32))
+            leaf.addQuadCurve(to: CGPoint(x: -29, y: 4), control: CGPoint(x: 12, y: 18))
+            leaf.closeSubpath()
+            brush.shade(leaf, HiveInk(0.92, 0.62, 0.26), HiveInk(0.72, 0.36, 0.16))
+            brush.stroke(leaf, HiveInk(0.42, 0.20, 0.08), 1.6)
+            brush.line(CGPoint(x: -27, y: 3), CGPoint(x: 24, y: -8), HiveInk(0.42, 0.20, 0.08, 0.7), 1.6)
+            for x in [CGFloat(-12), 0, 12] {
+                brush.line(CGPoint(x: x, y: -x * 0.2 - 2), CGPoint(x: x + 7, y: -x * 0.2 - 12), HiveInk(0.42, 0.20, 0.08, 0.5), 1.2)
+            }
+        }
+    }
+
+    // MARK: Building site, scaffolding and gate
+
+    /// Bare foundations with the first blocks of wax, for a structure that isn't there yet.
+    func site(_ kind: StructureKind) {
+        slab(kind, top: HiveInk(0.66, 0.48, 0.27))
+        scaled(kind) {
+            for x in [CGFloat(-34), 34] {
+                brush.prism(24, topRadius: 22, x: x, y: -14, from: 13, to: 33, .wax)
+            }
+            brush.prism(24, topRadius: 22, x: -2, y: 18, from: 13, to: 29, .paleWax)
+            brush.prism(20, topRadius: 18, x: -34, y: -14, from: 33, to: 49, .paleWax)
+        }
+    }
+
+    /// Stalks and wax lattice around a structure being worked on. `height` is in world points.
+    func scaffold(_ kind: StructureKind, height worldHeight: CGFloat) {
+        let height = worldHeight / HiveLayout.artScale(kind)
+        scaled(kind) {
+            let stalk = HiveInk(0.78, 0.66, 0.34)
+            let feet = brush.corners(kind == .queensChamber ? 100 : 88, z: 0)
+            func up(_ i: Int, _ z: CGFloat) -> CGPoint { CGPoint(x: feet[i].x, y: feet[i].y - z) }
+            let floors = max(1, Int(height / 44))
+            let step = height / CGFloat(floors)
+            for (a, b) in [(2, 3), (0, 1), (1, 2)] {
+                for floor in 0..<floors {
+                    let z = CGFloat(floor) * step
+                    brush.line(up(a, z), up(b, z + step), HiveInk.paleWax.alpha(0.9), 3)
+                    brush.line(up(b, z), up(a, z + step), HiveInk.paleWax.alpha(0.9), 3)
+                    brush.beam(up(a, z + step), up(b, z + step), stalk, 5)
+                }
+            }
+            for i in 0...3 { brush.beam(up(i, -2), up(i, height + 9), stalk, 7) }
+        }
     }
 
     /// The gate: a ring of comb standing at the edge, and a landing board in front of it.

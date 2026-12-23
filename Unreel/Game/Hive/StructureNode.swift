@@ -1,14 +1,17 @@
 import SpriteKit
 import UIKit
 
-/// One structure on the ground: an empty plot, or the building, with scaffolding while work goes on.
+/// The picture of one structure: the building, or its foundations, with scaffolding while work goes on.
 final class StructureNode: SKNode {
     let kind: StructureKind
+    /// Which decoration it is, or which neighbors a wall piece joins.
+    private(set) var variant: Int
     private(set) var level = -1
     private(set) var isWorkedOn = false
 
-    init(kind: StructureKind) {
+    init(kind: StructureKind, variant: Int = 0) {
         self.kind = kind
+        self.variant = variant
         super.init()
     }
 
@@ -20,25 +23,21 @@ final class StructureNode: SKNode {
         return isWorkedOn ? max(own, scaffoldHeight + 10) : own
     }
 
-    private var scaffoldHeight: CGFloat { max(70, HiveStructureArt.height(kind, level: max(level, 1)) * 0.62) }
+    private var scaffoldHeight: CGFloat {
+        max(70 * HiveLayout.artScale(kind), HiveStructureArt.height(kind, level: max(level, 1)) * 0.62)
+    }
 
-    func show(level newLevel: Int, isWorkedOn newWork: Bool) {
-        guard newLevel != level || newWork != isWorkedOn else { return }
+    func show(level newLevel: Int, isWorkedOn newWork: Bool, variant newVariant: Int) {
+        guard newLevel != level || newWork != isWorkedOn || newVariant != variant else { return }
         level = newLevel
         isWorkedOn = newWork
+        variant = newVariant
         removeAllChildren()
-        if level > 0 {
-            addChild(StructureNode.sprite(HiveTextures.structure(kind, level: level)))
-        } else {
-            addChild(StructureNode.sprite(HiveTextures.plot))
-            if !isWorkedOn {
-                let sign = StructureNode.sprite(HiveTextures.plusSign)
-                sign.zPosition = 0.01
-                addChild(sign)
-            }
-        }
+        let canvas = HiveTextures.canvas(kind)
+        let texture = level > 0 ? HiveTextures.structure(kind, level: level, variant: variant) : HiveTextures.site(kind)
+        addChild(StructureNode.sprite(texture, on: canvas))
         if isWorkedOn {
-            let scaffold = StructureNode.sprite(HiveTextures.scaffold(height: scaffoldHeight))
+            let scaffold = StructureNode.sprite(HiveTextures.scaffold(kind, height: scaffoldHeight), on: canvas)
             scaffold.zPosition = 0.02
             addChild(scaffold)
         }
@@ -56,15 +55,117 @@ final class StructureNode: SKNode {
         run(SKAction.sequence([grow, back, rest]))
     }
 
-    /// A picture on the shared canvas, standing on the middle of its base. Final art
-    /// in another size is fitted to the canvas width.
-    static func sprite(_ texture: SKTexture) -> SKSpriteNode {
+    /// A picture standing on the middle of its base. Final art in another size is
+    /// fitted to the canvas width.
+    static func sprite(_ texture: SKTexture, on canvas: HiveTextures.Canvas) -> SKSpriteNode {
         let sprite = SKSpriteNode(texture: texture)
         let size = texture.size()
-        let width = HiveTextures.canvas.width
+        let width = canvas.size.width
         sprite.size = CGSize(width: width, height: width * size.height / max(size.width, 1))
-        sprite.anchorPoint = HiveTextures.anchor
+        sprite.anchorPoint = canvas.anchor
         return sprite
+    }
+}
+
+/// A structure in the world with everything that belongs to it on other layers.
+@MainActor
+final class StructureFigure {
+    let kind: StructureKind
+    let node: StructureNode
+    let shade: SKSpriteNode
+    /// Chambers have a level badge and a light at night; walls and decorations have neither.
+    let tag: StructureTag?
+    let light: SKSpriteNode?
+    var bar: BuildBar?
+    var at: Hex
+
+    init(kind: StructureKind, node: StructureNode, shade: SKSpriteNode, tag: StructureTag?, light: SKSpriteNode?, at: Hex) {
+        self.kind = kind
+        self.node = node
+        self.shade = shade
+        self.tag = tag
+        self.light = light
+        self.at = at
+    }
+
+    /// The middle of its base.
+    var middle: CGPoint { node.position }
+
+    func stand(at hex: Hex) {
+        at = hex
+        let p = HiveLayout.point(kind, at: hex)
+        node.position = p
+        node.zPosition = HiveLayout.depth(p.y)
+        shade.position = CGPoint(x: p.x + 9, y: p.y - 6)
+        tag?.position = CGPoint(x: p.x, y: p.y - HiveLayout.front(kind))
+        light?.position = CGPoint(x: p.x, y: p.y + 14)
+        placeBar()
+    }
+
+    func placeBar() {
+        bar?.position = CGPoint(x: node.position.x, y: node.position.y + node.topHeight + 26)
+    }
+
+    /// Out of sight while the player carries it to another place.
+    var isLifted = false {
+        didSet {
+            for part in [node, shade, tag, light, bar] as [SKNode?] { part?.isHidden = isLifted }
+        }
+    }
+
+    func remove() {
+        for part in [shade, tag, light, bar] as [SKNode?] { part?.removeFromParent() }
+        node.removeAllActions()
+        node.run(SKAction.sequence([SKAction.fadeOut(withDuration: 0.25), SKAction.removeFromParent()]))
+    }
+}
+
+/// A twig, pebble or leaf, and its progress bar while builders clear it.
+@MainActor
+final class TwigFigure {
+    let node: SKSpriteNode
+    var bar: BuildBar?
+    let at: Hex
+
+    init(node: SKSpriteNode, at: Hex) {
+        self.node = node
+        self.at = at
+    }
+
+    func remove() {
+        bar?.removeFromParent()
+        node.run(SKAction.sequence([
+            SKAction.group([SKAction.fadeOut(withDuration: 0.3), SKAction.scale(to: 0.4, duration: 0.3)]),
+            SKAction.removeFromParent(),
+        ]))
+    }
+}
+
+/// The cells a structure covers, lit up: gold when it is selected, green or red while it is being placed.
+final class FootprintMark: SKNode {
+    private let cells: [SKSpriteNode]
+
+    override init() {
+        cells = (0..<7).map { _ in SKSpriteNode(texture: HiveTextures.cellMark, size: HiveTextures.cellMarkSize) }
+        super.init()
+        for cell in cells {
+            cell.colorBlendFactor = 1
+            addChild(cell)
+        }
+        isHidden = true
+    }
+
+    required init?(coder aDecoder: NSCoder) { fatalError("FootprintMark is only made in code") }
+
+    func show(_ kind: StructureKind, at hex: Hex, color: UIColor) {
+        let covered = Balance.footprint(kind)
+        for (i, cell) in cells.enumerated() {
+            cell.isHidden = i >= covered.count
+            guard i < covered.count else { continue }
+            cell.position = HiveLayout.point(covered[i] + hex)
+            cell.color = color
+        }
+        isHidden = false
     }
 }
 

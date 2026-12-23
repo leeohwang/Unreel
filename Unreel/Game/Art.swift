@@ -53,6 +53,10 @@ enum Art {
         case .ripeningGallery: return "wind"
         case .honeyStores: return "hexagon.fill"
         case .waxWorks: return "hammer.fill"
+        case .pollenPantry: return "basket.fill"
+        case .guardPost: return "shield.fill"
+        case .wall: return "rectangle.split.3x1.fill"
+        case .decoration: return "leaf.fill"
         }
     }
 
@@ -64,6 +68,10 @@ enum Art {
         case .ripeningGallery: return Color(red: 0.95, green: 0.70, blue: 0.25)
         case .honeyStores: return Color(red: 0.93, green: 0.60, blue: 0.10)
         case .waxWorks: return Color(red: 0.85, green: 0.78, blue: 0.55)
+        case .pollenPantry: return Color(red: 0.97, green: 0.72, blue: 0.45)
+        case .guardPost: return Color(red: 0.93, green: 0.52, blue: 0.48)
+        case .wall: return Color(red: 0.78, green: 0.52, blue: 0.28)
+        case .decoration: return Color(red: 0.62, green: 0.80, blue: 0.48)
         }
     }
 

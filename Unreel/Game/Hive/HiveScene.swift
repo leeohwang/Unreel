@@ -1,34 +1,13 @@
 import SpriteKit
 import UIKit
 
-/// Everything the scene needs to draw, copied out of the game state by SwiftUI.
-struct HiveSnapshot: Equatable {
-    struct Cell: Equatable {
-        var level: Int
-        /// 0...1 while being built or upgraded, otherwise nil.
-        var progress: Double?
-        /// The countdown over the building, such as "3:20:05".
-        var timeLeft = ""
-    }
-
-    var cells: [StructureKind: Cell]
-    var bees: Int
-    var trips: [UUID]
-    var hasNectar: Bool
-    var foragersWaiting: Bool
-    var isAsleep: Bool
-    /// How fast the bees go about their work; 1 is normal.
-    var pace: Double
-    var reduceMotion: Bool
-
-    func level(_ kind: StructureKind) -> Int { cells[kind]?.level ?? 0 }
-}
-
-/// The hive's world: a meadow clearing the player can pan and zoom around in, with
-/// the six structures and the bees at work. It only draws and reports taps; the
-/// game itself lives in `GameStore`, which the scene never reads.
+/// The hive's world: a honeycomb in a meadow that the player can pan and zoom around
+/// in, with the structures where the player put them and the bees at work. It only
+/// draws and reports taps and drags; the game itself lives in `GameStore`, which the
+/// scene never reads. SwiftUI talks to it through `HiveGuide`.
 ///
-/// This file has the picture. The camera is in HiveCamera.swift, the bees in HiveBees.swift.
+/// This file has the picture. The camera and gestures are in HiveCamera.swift, the bees
+/// in HiveBees.swift, placing things in HivePlacing.swift and the wasps in HiveRaid.swift.
 final class HiveScene: SKScene {
     // Layers of the world, from the ground up.
     let ground = SKNode()
@@ -37,21 +16,43 @@ final class HiveScene: SKScene {
     let stage = SKNode()
     let night = SKSpriteNode(color: UIColor(red: 0.04, green: 0.07, blue: 0.24, alpha: 1), size: HiveLayout.worldSize)
     let glows = SKNode()
+    /// The structure in the player's hand, over everything but the labels.
+    let hand = SKNode()
     let tags = SKNode()
 
-    var structures: [StructureKind: StructureNode] = [:]
-    private var labels: [StructureKind: StructureTag] = [:]
-    private var bars: [StructureKind: BuildBar] = [:]
-    private var lights: [StructureKind: SKSpriteNode] = [:]
-    private var shades: [StructureKind: SKSpriteNode] = [:]
+    /// Everything on the comb, by the structure's or obstacle's id.
+    var figures: [UUID: StructureFigure] = [:]
+    var twigs: [UUID: TwigFigure] = [:]
+    /// What stands where, as of the latest snapshot.
+    var map = HiveMap()
     private var clouds: [SKSpriteNode] = []
-    private var isBuilt = false
+    private(set) var isBuilt = false
 
     var snapshot: HiveSnapshot?
-    private(set) var selected: StructureKind?
+    private(set) var selected: UUID?
+    private let selection = FootprintMark()
 
-    /// Called on the main actor when a structure is tapped.
-    var onTap: (@MainActor (StructureKind) -> Void)?
+    // Called on the main thread.
+    var onTap: ((HiveTarget) -> Void)?
+    /// The player holds a finger on a structure, or taps one while rearranging.
+    var onPickUp: ((UUID) -> Void)?
+    /// The thing being placed moved to another cell, or can or can't stand there any more.
+    var onPlacement: ((HivePlacement) -> Void)?
+    /// The camera or the thing being placed moved, so overlays must follow. At most once a frame.
+    var onViewChange: (() -> Void)?
+    var viewChanged = false
+
+    // Placing (HivePlacing.swift).
+    var placement: HivePlacement?
+    var ghost: StructureNode?
+    let ghostMark = FootprintMark()
+    var gridSprite: SKSpriteNode?
+    /// From the finger to the middle of the ghost, while it is dragged.
+    var ghostGrip: CGVector?
+    var fingerSpot = CGPoint.zero
+    var isRearranging = false {
+        didSet { showGrid(isRearranging || placement != nil) }
+    }
 
     // Bees (HiveBees.swift).
     var bees: [BeeNode] = []
@@ -63,7 +64,13 @@ final class HiveScene: SKScene {
     var pendingDepartures = 0
     var pendingArrivals: [Double] = []
     var pendingHatchlings = 0
-    var pendingCelebrations: [StructureKind] = []
+    var pendingCelebrations: [UUID] = []
+
+    // Wasps (HiveRaid.swift).
+    var wasps: [WaspNode] = []
+    var raidEndings: [() -> Void] = []
+    var waitingRaid: Int?
+    let raidClock = SKNode()
 
     // Camera (HiveCamera.swift).
     let eye = SKCameraNode()
@@ -75,6 +82,8 @@ final class HiveScene: SKScene {
     var pinchAnchor: CGPoint?
     var pinchStartScale: CGFloat = 1
     var isDragging = false
+    /// Off while a tutorial wants the player to look at one thing.
+    var allowsCamera = true
     private var lastTime: TimeInterval = 0
 
     /// Whether the hive is in front of the user. The bees stand still while it isn't.
@@ -95,11 +104,12 @@ final class HiveScene: SKScene {
     private func setUp() {
         scaleMode = .resizeFill
         backgroundColor = HiveTextures.meadowInk.ui
-        for (layer, z) in [(ground, -1000), (shadows, -500), (stage, 0), (night, 500), (glows, 600), (tags, 800)] as [(SKNode, CGFloat)] {
+        for (layer, z) in [(ground, -1000), (shadows, -500), (stage, 0), (night, 500), (glows, 600), (hand, 700), (tags, 800)] as [(SKNode, CGFloat)] {
             layer.zPosition = z
             addChild(layer)
         }
         night.alpha = 0
+        addChild(raidClock)
         addChild(eye)
         camera = eye
     }
@@ -110,6 +120,10 @@ final class HiveScene: SKScene {
             isBuilt = true
             buildWorld()
             if let snapshot { show(snapshot, before: nil) }
+            if let waitingRaid {
+                self.waitingRaid = nil
+                startRaid(waitingRaid)
+            }
         }
         addGestures(to: view)
         cameraLimitsChanged()
@@ -137,12 +151,16 @@ final class HiveScene: SKScene {
         lastTime = currentTime
         moveCamera(dt)
         updateBees()
+        if viewChanged {
+            viewChanged = false
+            onViewChange?()
+        }
     }
 
     /// A finger on the screen stops the camera where it is.
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
-        stopCamera()
+        if allowsCamera { stopCamera() }
     }
 
     // MARK: Input from SwiftUI
@@ -154,21 +172,38 @@ final class HiveScene: SKScene {
         if isBuilt { show(new, before: old) }
     }
 
-    /// Shows the name of the structure whose sheet is open, and brings it into view above the sheet.
-    func highlight(_ kind: StructureKind?) {
-        guard kind != selected else { return }
-        selected = kind
+    /// Lights up the cells of the structure whose sheet is open, shows its name, and
+    /// brings it into view above the sheet.
+    func highlight(_ id: UUID?) {
+        guard id != selected else { return }
+        selected = id
         updateTags(animated: true)
-        guard isBuilt, let kind else { return }
-        if snapshot?.reduceMotion != true { structures[kind]?.bounce(big: false) }
-        reveal(kind)
+        showSelection()
+        guard isBuilt, let id, let figure = figures[id] else { return }
+        if snapshot?.reduceMotion != true { figure.node.bounce(big: false) }
+        reveal(figure.middle)
+    }
+
+    private func showSelection() {
+        guard let selected, let figure = figures[selected], placement == nil else {
+            selection.isHidden = true
+            return
+        }
+        selection.show(figure.kind, at: figure.at, color: UIColor(red: 1, green: 0.86, blue: 0.35, alpha: 1))
     }
 
     private func show(_ new: HiveSnapshot, before old: HiveSnapshot?) {
-        for kind in StructureKind.allCases {
-            let cell = new.cells[kind] ?? HiveSnapshot.Cell(level: 0, progress: nil)
-            if old == nil || old?.cells[kind] != cell { show(cell, for: kind) }
-            if let old, new.level(kind) > old.level(kind) { pendingCelebrations.append(kind) }
+        let hasMoved = old.map { !new.hasSamePlaces(as: $0) } ?? true
+        if hasMoved {
+            map = HiveMap(blocks: new.items.map { HiveMap.Block(id: $0.id, kind: $0.kind, at: $0.at) },
+                          obstacles: new.twigs.map(\.at))
+        }
+        let moved = showItems(new, before: old, hasMoved: hasMoved)
+        showTwigs(new, before: old)
+        if hasMoved {
+            layoutChanged(moved)
+            showSelection()
+            refreshPlacement()
         }
         if let old {
             let started = Set(new.trips).subtracting(old.trips).count
@@ -183,28 +218,127 @@ final class HiveScene: SKScene {
         }
         showQueen()
         needsRoster = true
+        // Now it is known where the chambers are.
+        if old == nil { cameraLimitsChanged() }
     }
 
-    private func show(_ cell: HiveSnapshot.Cell, for kind: StructureKind) {
-        guard let node = structures[kind] else { return }
-        node.show(level: cell.level, isWorkedOn: cell.progress != nil)
-        labels[kind]?.show(level: cell.level)
-        shades[kind]?.isHidden = cell.level == 0
-        lights[kind]?.isHidden = cell.level == 0 && cell.progress == nil
-        guard let progress = cell.progress else {
-            bars.removeValue(forKey: kind)?.removeFromParent()
-            return
+    /// Brings the structures up to date and returns the ones that are new or have moved.
+    private func showItems(_ new: HiveSnapshot, before old: HiveSnapshot?, hasMoved: Bool) -> Set<UUID> {
+        var before: [UUID: HiveSnapshot.Item] = [:]
+        for item in old?.items ?? [] { before[item.id] = item }
+        var walls = Set<Hex>()
+        if hasMoved { for item in new.items where item.kind == .wall { walls.insert(item.at) } }
+        var moved = Set<UUID>()
+
+        for item in new.items {
+            let known = before.removeValue(forKey: item.id)
+            let figure: StructureFigure
+            if let ready = figures[item.id] {
+                figure = ready
+                if figure.at != item.at || known?.at != item.at {
+                    if figure.at != item.at { figure.stand(at: item.at) }
+                    moved.insert(item.id)
+                }
+            } else {
+                figure = makeFigure(item, isAsleep: new.isAsleep)
+                figures[item.id] = figure
+                moved.insert(item.id)
+                if old != nil, !new.reduceMotion { figure.node.bounce(big: false) }
+            }
+            if item.kind == .wall {
+                if hasMoved { figure.node.show(level: 1, isWorkedOn: false, variant: joins(of: item.at, among: walls)) }
+            } else if known != item || figure.node.level < 0 {
+                show(item, on: figure)
+            }
+            if let known, item.level > known.level { pendingCelebrations.append(item.id) }
         }
-        let bar: BuildBar
-        if let ready = bars[kind] {
-            bar = ready
+        for id in before.keys { figures.removeValue(forKey: id)?.remove() }
+        return moved
+    }
+
+    /// Which of the six neighbors of a wall piece are walls too, one bit each.
+    private func joins(of hex: Hex, among walls: Set<Hex>) -> Int {
+        var bits = 0
+        for (i, step) in Hex.neighbors.enumerated() where walls.contains(hex + step) { bits |= 1 << i }
+        return bits
+    }
+
+    private func makeFigure(_ item: HiveSnapshot.Item, isAsleep: Bool) -> StructureFigure {
+        let node = StructureNode(kind: item.kind, variant: item.variant)
+        stage.addChild(node)
+        let width = HiveLayout.halfWidth(item.kind) * 2.6
+        let shade = SKSpriteNode(texture: HiveTextures.shadow, size: CGSize(width: width, height: width * 0.62))
+        shadows.addChild(shade)
+        var tag: StructureTag?
+        var light: SKSpriteNode?
+        if !item.kind.isInstant {
+            let plate = StructureTag(name: item.kind.name)
+            plate.setScale(tagScale)
+            plate.setShowsName(showsNames || item.id == selected, animated: false)
+            tags.addChild(plate)
+            tag = plate
+
+            let lamp = SKSpriteNode(texture: HiveTextures.glow, size: CGSize(width: width * 1.15, height: width * 0.9))
+            lamp.color = UIColor(red: 1, green: 0.72, blue: 0.30, alpha: 1)
+            lamp.colorBlendFactor = 1
+            lamp.blendMode = .add
+            lamp.alpha = isAsleep ? HiveScene.lampAlpha : 0
+            glows.addChild(lamp)
+            light = lamp
+        }
+        let figure = StructureFigure(kind: item.kind, node: node, shade: shade, tag: tag, light: light, at: item.at)
+        figure.stand(at: item.at)
+        return figure
+    }
+
+    private func show(_ item: HiveSnapshot.Item, on figure: StructureFigure) {
+        figure.node.show(level: item.level, isWorkedOn: item.progress != nil, variant: item.variant)
+        figure.tag?.show(level: item.level)
+        if let progress = item.progress {
+            let bar = figure.bar ?? makeBar()
+            bar.isHidden = figure.isLifted
+            figure.bar = bar
+            bar.show(progress: progress, timeLeft: item.timeLeft)
         } else {
-            bar = BuildBar(scale: tagScale)
-            tags.addChild(bar)
-            bars[kind] = bar
+            figure.bar?.removeFromParent()
+            figure.bar = nil
         }
-        bar.position = CGPoint(x: node.position.x, y: node.position.y + node.topHeight + 26)
-        bar.show(progress: progress, timeLeft: cell.timeLeft)
+        figure.placeBar()
+    }
+
+    private func makeBar() -> BuildBar {
+        let bar = BuildBar(scale: tagScale)
+        tags.addChild(bar)
+        return bar
+    }
+
+    private func showTwigs(_ new: HiveSnapshot, before old: HiveSnapshot?) {
+        guard old?.twigs != new.twigs else { return }
+        var gone = Set(twigs.keys)
+        for twig in new.twigs {
+            gone.remove(twig.id)
+            let figure: TwigFigure
+            if let ready = twigs[twig.id] {
+                figure = ready
+            } else {
+                let sprite = StructureNode.sprite(HiveTextures.obstacle(twig.look), on: HiveTextures.smallCanvas)
+                sprite.position = HiveLayout.point(twig.at)
+                sprite.zPosition = HiveLayout.depth(sprite.position.y)
+                stage.addChild(sprite)
+                figure = TwigFigure(node: sprite, at: twig.at)
+                twigs[twig.id] = figure
+            }
+            if let progress = twig.progress {
+                let bar = figure.bar ?? makeBar()
+                figure.bar = bar
+                bar.position = CGPoint(x: figure.node.position.x, y: figure.node.position.y + 62)
+                bar.show(progress: progress, timeLeft: twig.timeLeft)
+            } else {
+                figure.bar?.removeFromParent()
+                figure.bar = nil
+            }
+        }
+        for id in gone { twigs.removeValue(forKey: id)?.remove() }
     }
 
     // MARK: Building the world
@@ -213,46 +347,22 @@ final class HiveScene: SKScene {
         drawGround()
         plantMeadow()
 
-        let gate = StructureNode.sprite(HiveTextures.gate)
-        gate.position = HiveLayout.entrance
+        let gate = StructureNode.sprite(HiveTextures.gate, on: HiveTextures.largeCanvas)
+        gate.position = gatePoint
         gate.zPosition = HiveLayout.depth(gate.position.y)
         stage.addChild(gate)
-        addShadow(at: gate.position, width: 220)
+        let shade = SKSpriteNode(texture: HiveTextures.shadow, size: CGSize(width: 220, height: 123))
+        shade.position = CGPoint(x: gatePoint.x + 14, y: gatePoint.y - 8)
+        shadows.addChild(shade)
 
-        for kind in StructureKind.allCases {
-            let point = HiveLayout.point(kind)
-            let node = StructureNode(kind: kind)
-            node.position = point
-            node.zPosition = HiveLayout.depth(point.y)
-            stage.addChild(node)
-            structures[kind] = node
-            shades[kind] = addShadow(at: point, width: 290)
-
-            let tag = StructureTag(name: kind.name)
-            tag.position = CGPoint(x: point.x, y: point.y - 66)
-            tags.addChild(tag)
-            labels[kind] = tag
-
-            let light = SKSpriteNode(texture: HiveTextures.glow, size: CGSize(width: 330, height: 260))
-            light.position = CGPoint(x: point.x, y: point.y + 20)
-            light.color = UIColor(red: 1, green: 0.72, blue: 0.30, alpha: 1)
-            light.colorBlendFactor = 1
-            light.blendMode = .add
-            light.alpha = 0
-            glows.addChild(light)
-            lights[kind] = light
-        }
-        // The camera may already have been set, before there were labels to size.
-        updateTags(animated: false)
+        selection.zPosition = -400
+        addChild(selection)
+        ghostMark.zPosition = -1
+        hand.addChild(ghostMark)
     }
 
-    @discardableResult
-    private func addShadow(at point: CGPoint, width: CGFloat) -> SKSpriteNode {
-        let shadow = SKSpriteNode(texture: HiveTextures.shadow, size: CGSize(width: width, height: width * 0.56))
-        shadow.position = CGPoint(x: point.x + 14, y: point.y - 8)
-        shadows.addChild(shadow)
-        return shadow
-    }
+    /// The middle of the gate, where foragers leave and return.
+    var gatePoint: CGPoint { HiveLayout.point(Balance.gate) }
 
     private func drawGround() {
         if let image = HiveTextures.backgroundImage {
@@ -260,22 +370,32 @@ final class HiveScene: SKScene {
             return
         }
         ground.addChild(SKSpriteNode(texture: HiveTextures.meadow, size: HiveLayout.worldSize))
-        var random = HiveRandom(21)
-        for q in -5...5 {
-            for r in -14...14 {
-                let point = HiveLayout.point(HexSlot(q: q, r: r))
-                let far = hypot(point.x / 440, (point.y - 10) / 555) + random.between(-0.06, 0.06)
-                // A round clearing, and a trail from the gate out into the meadow.
-                guard far < 1 || (abs(q) < 1 && point.y < 0) else { continue }
-                let tile = SKSpriteNode(texture: HiveTextures.tile(Int(random.between(0, 3.99))))
-                tile.size = CGSize(width: 124, height: 78)
-                // The hexagon's middle sits a little above the middle of the picture.
-                tile.anchorPoint = CGPoint(x: 0.5, y: 42.0 / 78.0)
-                tile.position = point
-                tile.zPosition = 1
-                ground.addChild(tile)
+        if let image = HiveTextures.combImage {
+            let comb = SKSpriteNode(texture: image, size: HiveGround.area.size)
+            comb.zPosition = 1
+            ground.addChild(comb)
+            return
+        }
+        // The cells are drawn while the hive already shows.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            for index in 0..<(HiveGround.columns * HiveGround.rows) {
+                let image = HiveGround.picture(index)
+                DispatchQueue.main.async { [weak self] in self?.layComb(image, index) }
             }
         }
+    }
+
+    private func layComb(_ image: UIImage, _ index: Int) {
+        let texture = SKTexture(image: image)
+        texture.usesMipmaps = true
+        let side = HiveGround.side + HiveGround.overlap * 2
+        let sprite = SKSpriteNode(texture: texture, size: CGSize(width: side, height: side))
+        sprite.position = HiveGround.middle(of: index)
+        sprite.zPosition = 1
+        ground.addChild(sprite)
+        guard snapshot?.reduceMotion != true else { return }
+        sprite.alpha = 0
+        sprite.run(SKAction.fadeIn(withDuration: 0.25))
     }
 
     private func plantMeadow() {
@@ -283,27 +403,29 @@ final class HiveScene: SKScene {
         var random = HiveRandom(5)
         let area = HiveLayout.worldRect.insetBy(dx: 20, dy: 40)
         var taken: [CGPoint] = []
-        for _ in 0..<420 where taken.count < 95 {
+        for _ in 0..<700 where taken.count < 150 {
             let p = CGPoint(x: random.between(area.minX, area.maxX), y: random.between(area.minY, area.maxY))
-            let far = hypot(p.x / 455, (p.y - 5) / 590)
-            let blocksTrail = abs(p.x) < 100 && p.y < 0
-            guard far > 1, !blocksTrail, !taken.contains(where: { hypot($0.x - p.x, $0.y - p.y) < 72 }) else { continue }
+            let ring = HiveLayout.ring(of: p)
+            let blocksTrail = abs(p.x) < 150 && p.y < 0 && p.y > -900
+            // Low plants next to the comb, tall flowers further out.
+            let isNear = ring < 15
+            let room: CGFloat = isNear ? 74 : 145
+            guard ring > 13.3, !blocksTrail, !taken.contains(where: { hypot($0.x - p.x, $0.y - p.y) < room }) else { continue }
             taken.append(p)
-            // Low plants next to the clearing, tall flowers further out.
-            let variant = far < 1.12 ? 3 + Int(random.between(0, 4.99)) % 5 : Int(random.between(0, CGFloat(HiveTextures.plantCount) - 0.01))
+            let variant = isNear ? 3 + Int(random.between(0, 4.99)) % 5 : Int(random.between(0, CGFloat(HiveTextures.plantCount) - 0.01))
             let plant = SKSpriteNode(texture: HiveTextures.plant(variant), size: CGSize(width: 100, height: 150))
             plant.anchorPoint = CGPoint(x: 0.5, y: 6.0 / 150.0)
-            plant.setScale(random.between(0.85, 1.25))
+            plant.setScale(isNear ? random.between(0.8, 1.15) : random.between(1.3, 2.1))
             plant.position = p
             plant.zPosition = HiveLayout.depth(p.y)
-            plant.name = "plant"
+            plant.name = isNear ? "plant" : "far plant"
             stage.addChild(plant)
         }
     }
 
     // MARK: Weather and night
 
-    /// Soft cloud shadows drift over the meadow and the flowers sway.
+    /// Soft cloud shadows drift over the meadow and the flowers at the comb's edge sway.
     private func moveClouds(_ moving: Bool) {
         for cloud in clouds { cloud.removeFromParent() }
         clouds = []
@@ -342,10 +464,14 @@ final class HiveScene: SKScene {
         }
     }
 
+    private static let lampAlpha: CGFloat = 0.34
+
     private func showNight(_ asleep: Bool, animated: Bool) {
         let duration = animated ? 1.2 : 0
         fade(night, to: asleep ? 0.62 : 0, duration)
-        for light in lights.values { fade(light, to: asleep ? 0.34 : 0, duration) }
+        for figure in figures.values {
+            if let light = figure.light { fade(light, to: asleep ? HiveScene.lampAlpha : 0, duration) }
+        }
     }
 
     private func fade(_ node: SKNode, to alpha: CGFloat, _ duration: TimeInterval) {
@@ -355,37 +481,62 @@ final class HiveScene: SKScene {
 
     // MARK: Labels
 
-    /// Labels grow with the visible area, so they stay the same size on screen.
-    var tagScale: CGFloat { min(max(eye.xScale, 0.8), 2.4) }
+    /// Labels grow with the visible area, so they stay about the same size on screen.
+    var tagScale: CGFloat { min(max(eye.xScale, 0.8), 2.6) }
+    /// From close up every chamber shows its name.
+    private var showsNames: Bool { eye.xScale < 1.6 }
 
     /// Called whenever the zoom or the selection changes.
     func updateTags(animated: Bool) {
         let scale = tagScale
-        let isClose = eye.xScale < 1.45
-        for (kind, tag) in labels {
-            tag.setScale(scale)
-            tag.setShowsName(isClose || kind == selected, animated: animated)
+        let names = showsNames
+        for (id, figure) in figures {
+            figure.tag?.setScale(scale)
+            figure.tag?.setShowsName(names || id == selected, animated: animated)
+            figure.bar?.setScale(scale)
         }
-        for bar in bars.values { bar.setScale(scale) }
+        for twig in twigs.values { twig.bar?.setScale(scale) }
     }
 
     // MARK: Taps
 
     /// The structure drawn at a point of the world, the nearest one first.
-    func structure(at p: CGPoint) -> StructureKind? {
-        let nearestFirst = structures.values.sorted { $0.position.y < $1.position.y }
-        for node in nearestFirst {
-            let dx = abs(p.x - node.position.x), dy = p.y - node.position.y
-            let onBase = dx < 112 && abs(dy) < 66
-            let onWalls = dx < 86 && dy >= 0 && dy < node.topHeight + 12
-            let onLabel = dx < 60 && dy < 0 && dy > -66 - 14 * tagScale
-            if onBase || onWalls || onLabel { return node.kind }
+    func structure(at p: CGPoint) -> UUID? {
+        let onGround = map.structure(on: HiveLayout.hex(at: p))
+        var best: (id: UUID, y: CGFloat)?
+        for (id, figure) in figures {
+            let middle = figure.middle
+            let dx = abs(p.x - middle.x), dy = p.y - middle.y
+            let onWalls = dx < HiveLayout.halfWidth(figure.kind) * 0.8 && dy >= 0 && dy < figure.node.topHeight + 10
+            let onLabel = figure.tag != nil && dx < 14 * tagScale && dy < 0 && dy > -HiveLayout.front(figure.kind) - 13 * tagScale
+            guard id == onGround || onWalls || onLabel else { continue }
+            if best == nil || middle.y < (best?.y ?? 0) { best = (id, middle.y) }
         }
-        return nil
+        return best?.id
+    }
+
+    private func twig(at p: CGPoint) -> UUID? {
+        let hex = HiveLayout.hex(at: p)
+        return twigs.first { $0.value.at == hex }?.key
     }
 
     func tapped(at p: CGPoint) {
-        guard let kind = structure(at: p), let onTap else { return }
-        Task { @MainActor in onTap(kind) }
+        if let placement {
+            // A tap beside the thing being placed moves it there, for those who can't drag.
+            let hex = HiveLayout.hex(at: p)
+            if !Balance.footprint(placement.kind).contains(where: { $0 + placement.at == hex }) { moveGhost(toward: p) }
+        } else if let id = structure(at: p) {
+            if isRearranging { onPickUp?(id) } else { onTap?(.structure(id)) }
+        } else if !isRearranging, let id = twig(at: p) {
+            onTap?(.obstacle(id))
+        }
+    }
+
+    // MARK: For overlays
+
+    /// The top of a structure's picture, in world points.
+    func top(of id: UUID) -> CGPoint? {
+        guard let figure = figures[id] else { return nil }
+        return CGPoint(x: figure.middle.x, y: figure.middle.y + figure.node.topHeight)
     }
 }

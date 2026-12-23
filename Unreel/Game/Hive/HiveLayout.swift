@@ -1,133 +1,130 @@
-import SwiftUI
+import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
-/// A tile of the honeycomb ground, in axial coordinates (flat-topped hexagons).
-/// `q` counts columns to the right, `r` counts rows towards the viewer.
-struct HexSlot: Hashable {
-    var q: Int
-    var r: Int
-}
-
-/// Where everything stands in the hive's world. This is the only place that knows:
-/// to let the player place chambers later, replace `slots` with positions from the
-/// saved game (and work out `lanes`, the paths walking bees keep to, from them).
+/// Where cells of the comb are in the hive's world. This is the only place that knows.
 ///
-/// World points have their origin in the middle of the colony, with y pointing up.
-/// The ground is seen from about 3/4 above: distances into the picture are
-/// shortened by `tilt`, heights are drawn straight up.
+/// World points have their origin in the middle of the comb, with y pointing up.
+/// Cells are pointy-topped hexagons in rows. The ground is seen from about 3/4
+/// above: distances into the picture are shortened by `tilt`, heights are drawn
+/// straight up. (What stands where is in HiveMap.swift.)
 enum HiveLayout {
-    static let slots: [StructureKind: HexSlot] = [
-        .honeyStores: HexSlot(q: 0, r: -6),
-        .broodNursery: HexSlot(q: -3, r: -1),
-        .ripeningGallery: HexSlot(q: 3, r: -4),
-        .queensChamber: HexSlot(q: 0, r: 0),
-        .waxWorks: HexSlot(q: -3, r: 4),
-        .nectarCells: HexSlot(q: 3, r: 1),
-    ]
-    /// The gate and landing board, where foragers leave and return.
-    static let entranceSlot = HexSlot(q: 0, r: 6)
-
     static let tilt: CGFloat = 0.62
-    /// Centre to corner of one ground tile.
-    static let tileRadius: CGFloat = 60
-    /// Centre to corner of the ground a structure covers: 220 points wide, 118 deep.
-    static let baseRadius: CGFloat = 110
+    /// From one cell to the next in a row.
+    static let cellWidth: CGFloat = 72
+    /// Centre to corner of a cell, before the tilt.
+    static let cellRadius: CGFloat = cellWidth / 1.7320508
+    /// From one row to the next along the ground, before the tilt.
+    static let rowStep: CGFloat = cellRadius * 1.5
 
-    static let worldSize = CGSize(width: 1400, height: 1960)
+    /// The meadow around the comb is tall, because a portrait screen that shows the
+    /// whole width of the comb also shows a lot of ground above and below it.
+    static let worldSize = CGSize(width: 2200, height: 4400)
     static var worldRect: CGRect {
         CGRect(x: -worldSize.width / 2, y: -worldSize.height / 2, width: worldSize.width, height: worldSize.height)
     }
-    /// What the camera shows when it is reset: every structure, with a little air around them.
-    static let homeRect = CGRect(x: -395, y: -470, width: 790, height: 1050)
-
-    static func slot(_ kind: StructureKind) -> HexSlot { slots[kind] ?? HexSlot(q: 0, r: 0) }
-
-    /// The middle of a ground tile in the world.
-    static func point(_ slot: HexSlot) -> CGPoint {
-        CGPoint(x: tileRadius * 1.5 * CGFloat(slot.q),
-                y: -tileRadius * 1.732 * tilt * (CGFloat(slot.r) + CGFloat(slot.q) / 2))
+    /// The comb itself.
+    static var combRect: CGRect {
+        let halfWidth = cellWidth * (CGFloat(Balance.combRadius) + 0.5)
+        let halfHeight = (rowStep * CGFloat(Balance.combRadius) + cellRadius) * tilt
+        return CGRect(x: -halfWidth, y: -halfHeight, width: halfWidth * 2, height: halfHeight * 2)
     }
 
-    /// The middle of a structure's base.
-    static func point(_ kind: StructureKind) -> CGPoint { point(slot(kind)) }
-    static var entrance: CGPoint { point(entranceSlot) }
+    /// How many cells fit across the screen: at the usual zoom, as far out and as close as it goes.
+    static let cellsAcrossAtHome: CGFloat = 16
+    static let cellsAcrossFar: CGFloat = 27
+    static let cellsAcrossNear: CGFloat = 5.5
 
-    /// Just in front of a structure's base, where its door is.
-    static func door(_ kind: StructureKind) -> CGPoint {
-        let p = point(kind)
-        return CGPoint(x: p.x, y: p.y - 66)
+    // MARK: Cells and points
+
+    /// The middle of a cell in the world.
+    static func point(_ hex: Hex) -> CGPoint {
+        CGPoint(x: cellWidth * (CGFloat(hex.q) + CGFloat(hex.r) / 2), y: -rowStep * tilt * CGFloat(hex.r))
+    }
+
+    /// The cell under a point of the world (which may lie outside the comb).
+    static func hex(at p: CGPoint) -> Hex {
+        let (q, r) = fraction(p)
+        return rounded(q, r)
+    }
+
+    /// Steps from the middle to a point, in cells.
+    static func ring(of p: CGPoint) -> CGFloat {
+        let (q, r) = fraction(p)
+        return max(abs(q), abs(r), abs(q + r))
+    }
+
+    private static func fraction(_ p: CGPoint) -> (CGFloat, CGFloat) {
+        let r = -p.y / (rowStep * tilt)
+        return (p.x / cellWidth - r / 2, r)
+    }
+
+    private static func rounded(_ q: CGFloat, _ r: CGFloat) -> Hex {
+        let s = -q - r
+        var a = q.rounded(), b = r.rounded()
+        let c = s.rounded()
+        let da = abs(a - q), db = abs(b - r), dc = abs(c - s)
+        if da > db && da > dc { a = -b - c } else if db > dc { b = -a - c }
+        return Hex(Int(a), Int(b))
+    }
+
+    /// The nearest cell that is on the comb.
+    static func onComb(_ hex: Hex) -> Hex {
+        let far = hex.distance(to: .zero)
+        guard far > Balance.combRadius else { return hex }
+        let t = CGFloat(Balance.combRadius) / CGFloat(far)
+        var near = rounded(CGFloat(hex.q) * t, CGFloat(hex.r) * t)
+        while near.distance(to: .zero) > Balance.combRadius {
+            guard let step = Hex.neighbors.map({ near + $0 }).min(by: { $0.distance(to: .zero) < $1.distance(to: .zero) }) else { break }
+            near = step
+        }
+        return near
+    }
+
+    // MARK: Structures
+
+    /// The middle of a footprint, measured from its anchor cell.
+    static func middle(of kind: StructureKind) -> CGPoint {
+        let points = Balance.footprint(kind).map { point($0) }
+        let n = CGFloat(max(points.count, 1))
+        return CGPoint(x: points.reduce(0) { $0 + $1.x } / n, y: points.reduce(0) { $0 + $1.y } / n)
+    }
+
+    /// Where a structure's picture stands: the middle of the cells it covers.
+    static func point(_ kind: StructureKind, at hex: Hex) -> CGPoint {
+        let p = point(hex), m = middle(of: kind)
+        return CGPoint(x: p.x + m.x, y: p.y + m.y)
+    }
+
+    /// The anchor cell that puts the middle of a structure closest to `p`.
+    static func anchor(_ kind: StructureKind, centeredAt p: CGPoint) -> Hex {
+        let m = middle(of: kind)
+        return hex(at: CGPoint(x: p.x - m.x, y: p.y - m.y))
+    }
+
+    /// From the middle of a structure to its left or right edge.
+    static func halfWidth(_ kind: StructureKind) -> CGFloat {
+        let m = middle(of: kind)
+        return (Balance.footprint(kind).map { abs(point($0).x - m.x) }.max() ?? 0) + cellWidth / 2
+    }
+
+    /// From the middle of a structure to its nearest edge, towards the viewer.
+    static func front(_ kind: StructureKind) -> CGFloat {
+        let m = middle(of: kind)
+        return (Balance.footprint(kind).map { m.y - point($0).y }.max() ?? 0) + cellRadius * tilt
+    }
+
+    /// The placeholder pictures are all drawn for the largest footprint and made smaller for the others.
+    static func artScale(_ kind: StructureKind) -> CGFloat {
+        switch Balance.footprint(kind).count {
+        case 7: return 1
+        case 4: return 0.74
+        case 3: return 0.64
+        default: return 0.36
+        }
     }
 
     /// Things lower on the screen are nearer, so they draw in front.
     static func depth(_ y: CGFloat) -> CGFloat { (worldSize.height / 2 - y) * 0.1 }
-
-    // MARK: Paths
-
-    /// Crossings of the paths between the structures. Walking bees only move
-    /// along `lanes`, so they never walk through a building.
-    static let crossings: [CGPoint] = [
-        CGPoint(x: 0, y: -200), CGPoint(x: -140, y: -95), CGPoint(x: 140, y: -95),
-        CGPoint(x: -140, y: 95), CGPoint(x: 140, y: 95), CGPoint(x: 0, y: 235),
-        CGPoint(x: -290, y: 0), CGPoint(x: 290, y: 0), CGPoint(x: -170, y: -300),
-        CGPoint(x: 170, y: -300), CGPoint(x: -170, y: 305), CGPoint(x: 170, y: 305),
-        CGPoint(x: 0, y: -310),
-    ]
-    /// For each crossing, the crossings a bee can walk to from there.
-    static let lanes: [[Int]] = [
-        [1, 2, 8, 9, 12], [0, 3, 6], [0, 4, 7],
-        [1, 5, 6], [2, 5, 7], [3, 4, 10, 11],
-        [1, 3], [2, 4], [0, 12],
-        [0, 12], [5], [5],
-        [0, 8, 9],
-    ]
-
-    /// Where bees sleep: on the open floor before and behind the Queen's Chamber, clear of
-    /// the level badges, with room for each bee. The nearest spots come first.
-    static let sleepingSpots: [CGPoint] = {
-        let middle = point(.queensChamber)
-        var spots: [CGPoint] = []
-        for start in [CGFloat(-160), 226] {
-            for row in 0..<4 {
-                let columns = row % 2 == 0 ? 5 : 4
-                let line = (0..<columns).map { column -> CGPoint in
-                    let i = CGFloat(column) - CGFloat(columns - 1) / 2
-                    // A little out of line, so they don't look parked.
-                    let shift = CGFloat((column * 7 + row * 5) % 5 - 2)
-                    return CGPoint(x: middle.x + i * 58 + shift * 2.5, y: middle.y + start - CGFloat(row) * 32 + shift * 1.5)
-                }
-                spots += line.sorted { abs($0.x - middle.x) < abs($1.x - middle.x) }
-            }
-        }
-        return spots
-    }()
-
-    static func nearestCrossing(to p: CGPoint) -> Int {
-        var best = 0
-        var bestDistance = CGFloat.greatestFiniteMagnitude
-        for (i, c) in crossings.enumerated() {
-            let d = hypot(c.x - p.x, c.y - p.y)
-            if d < bestDistance { (best, bestDistance) = (i, d) }
-        }
-        return best
-    }
-
-    // MARK: Hexagons
-
-    /// A flat-topped hexagon. It looks the same whether y points up or down.
-    static func hexPath(center: CGPoint = .zero, radius: CGFloat, tilt: CGFloat = 1) -> CGPath {
-        let path = CGMutablePath()
-        for i in 0..<6 {
-            let angle = CGFloat(i) * .pi / 3
-            let point = CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle) * tilt)
-            if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
-        }
-        path.closeSubpath()
-        return path
-    }
-}
-
-/// A flat hexagon for SwiftUI views.
-struct HexShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path(HiveLayout.hexPath(center: CGPoint(x: rect.midX, y: rect.midY), radius: rect.width / 2))
-    }
 }

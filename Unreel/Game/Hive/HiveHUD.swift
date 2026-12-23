@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Vigor, streak and builders on one line, the resources below.
+/// Vigor, streak and builders on one line, then the resources, then the hive's name.
 struct HiveHUD<MenuButton: View>: View {
     @EnvironmentObject private var game: GameStore
+    @ObservedObject private var guide = HiveGuide.shared
     private let menu: MenuButton
 
     init(@ViewBuilder menu: () -> MenuButton) { self.menu = menu() }
@@ -13,31 +14,47 @@ struct HiveHUD<MenuButton: View>: View {
     }
 
     var body: some View {
-        let state = game.state
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
-                chips
+                if guide.shows(.resources) { chips }
                 Spacer(minLength: 0)
-                menu
+                if guide.shows(.gear) { menu }
             }
-            HStack(spacing: 4) {
-                ResourceCell(resource: .nectar, value: state.nectar, cap: state.nectarCap)
-                ResourceCell(resource: .honey, value: state.honey, cap: state.honeyCap)
-                ResourceCell(resource: .pollen, value: state.pollen, cap: state.pollenCap)
-                ResourceCell(resource: .royalJelly, value: Double(state.royalJelly), cap: nil)
-                ResourceCell(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap))
+            if guide.shows(.resources) { resources }
+        }
+        // The hive below needs the room, so text here grows only so far.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    @ViewBuilder
+    private var resources: some View {
+        let state = game.state
+        HStack(spacing: 4) {
+            ResourceCell(resource: .nectar, value: state.nectar, cap: state.nectarCap)
+            ResourceCell(resource: .honey, value: state.honey, cap: state.honeyCap)
+            ResourceCell(resource: .pollen, value: state.pollen, cap: state.pollenCap)
+            ResourceCell(resource: .royalJelly, value: Double(state.royalJelly), cap: nil)
+            ResourceCell(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap))
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(.regularMaterial, in: Capsule())
+        HStack(spacing: 6) {
+            if let name = state.hiveName {
+                Text(verbatim: name)
+                    .font(.caption2.weight(.bold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3)
+                    .background(.regularMaterial, in: Capsule())
+                    .accessibilityLabel(Text("Your hive: \(name)"))
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(.regularMaterial, in: Capsule())
             Text("Ripening \(HiveFormat.number(state.ripenPerHourBase * vigor.multiplier)) nectar per hour")
                 .font(.caption2.weight(.medium))
                 .padding(.horizontal, 9)
                 .padding(.vertical, 3)
                 .background(.regularMaterial, in: Capsule())
         }
-        // The hive below needs the room, so text here grows only so far.
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     @ViewBuilder

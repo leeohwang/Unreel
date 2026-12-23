@@ -1,62 +1,102 @@
 import SwiftUI
 
-/// Details of one structure, with its upgrade.
+/// Details of one structure on the comb: its level, its upgrade, and moving it.
 struct StructureSheet: View {
     @EnvironmentObject private var game: GameStore
-    let kind: StructureKind
+    @ObservedObject private var guide = HiveGuide.shared
+    @Environment(\.dismiss) private var dismiss
+    let structureID: UUID
 
-    private var level: Int { game.state.level(kind) }
-    private var next: Int { level + 1 }
+    private var structure: Structure? { game.state.structure(structureID) }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                Text(kind.blurb)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let build = game.state.builds.first(where: { $0.kind == kind }) {
-                    gains(title: Text("What level \(build.toLevel) gives"), from: level, to: build.toLevel)
-                    progress(build)
-                } else if level < Balance.maxLevel {
-                    gains(title: Text("What level \(next) gives"), from: level, to: next)
-                    upgrade
-                } else {
-                    Text("This chamber is at its highest level.")
-                        .font(.headline)
-                }
+            if let structure {
+                details(structure)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                    .padding(.top, 8)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-            .padding(.top, 8)
+        }
+        // It was taken away while the sheet was open.
+        .onChange(of: structure == nil) { _, isGone in if isGone { dismiss() } }
+    }
+
+    private func details(_ structure: Structure) -> some View {
+        let kind = structure.kind
+        return VStack(alignment: .leading, spacing: 18) {
+            header(structure)
+            Text(verbatim: kind.blurb)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if kind.isInstant {
+                EmptyView()
+            } else if let build = game.state.build(for: structure.id) {
+                gains(title: Text("What level \(build.toLevel) gives"), kind, from: structure.level, to: build.toLevel)
+                progress(build, of: structure)
+            } else if structure.level < Balance.maxLevel(kind) {
+                gains(title: Text("What level \(structure.level + 1) gives"), kind, from: structure.level, to: structure.level + 1)
+                upgrade(structure)
+            } else {
+                Text("This chamber is at its highest level.")
+                    .font(.headline)
+            }
+            placeButtons(structure)
         }
     }
 
-    private var header: some View {
+    private func header(_ structure: Structure) -> some View {
         HStack(spacing: 14) {
-            icon
-                .frame(width: 60, height: 54)
+            StructureIcon(kind: structure.kind, level: structure.level, variant: structure.variant ?? 0)
+                .frame(width: 72, height: 72)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(kind.name).font(.title2.bold())
-                (level == 0 ? Text("Not built yet") : Text("Level \(level) of \(Balance.maxLevel)"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Text(verbatim: HiveText.name(structure.kind, variant: structure.variant)).font(.title2.bold())
+                if !structure.kind.isInstant {
+                    (structure.level == 0 ? Text("Being built") : Text("Level \(structure.level) of \(Balance.maxLevel(structure.kind))"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
-    private var icon: some View {
-        if Art.hasImage(Art.imageName(kind)) {
-            Image(Art.imageName(kind)).resizable().scaledToFit()
-        } else {
-            ZStack {
-                HexShape().fill(Art.color(kind))
-                Image(systemName: Art.symbol(kind))
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(Art.ink)
+    // MARK: Moving and removing
+
+    private func placeButtons(_ structure: Structure) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Button {
+                    guide.startMoving(structure.id)
+                } label: {
+                    Label("Move", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
+                        .frame(maxWidth: .infinity)
+                }
+                .disabled(!guide.allows(.move(structure.id)))
+                .hiveSpotlight(guide.isSpotlit(.move(structure.id)), cornerRadius: 10)
+                if structure.kind.isInstant {
+                    Button(role: .destructive) {
+                        guard game.remove(structure) else { return }
+                        guide.events.send(.removed(structure.kind))
+                        dismiss()
+                    } label: {
+                        Label("Remove", systemImage: "trash")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(!guide.allows(.remove(structure.id)))
+                }
+            }
+            .buttonStyle(.bordered)
+            if structure.kind.isInstant {
+                let back = Balance.cost(structure.kind, toLevel: 1).honey / 2
+                Text("Removing it gives back \(HiveFormat.number(back)) honey.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Moving is free, also while builders are at work.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -70,11 +110,18 @@ struct StructureSheet: View {
         let next: String
     }
 
-    private func gainRows(from a: Int, to b: Int) -> [Gain] {
+    private func gainRows(_ kind: StructureKind, from a: Int, to b: Int) -> [Gain] {
         func whole(_ value: Double) -> String { HiveFormat.whole(value) }
         switch kind {
         case .queensChamber:
-            return [Gain(id: 0, label: Text("Highest level for other chambers"), now: "\(a)", next: "\(b)")]
+            var rows = [Gain(id: 0, label: Text("Highest level for other chambers"), now: "\(a)", next: "\(b)")]
+            for (i, other) in StructureKind.allCases.enumerated() {
+                let before = Balance.maxCount(other, chamberLevel: a), after = Balance.maxCount(other, chamberLevel: b)
+                if after > before {
+                    rows.append(Gain(id: i + 1, label: Text("\(other.name) allowed"), now: "\(before)", next: "\(after)"))
+                }
+            }
+            return rows
         case .broodNursery:
             return [
                 Gain(id: 0, label: Text("Room for bees"), now: "\(Balance.beeCap(nurseryLevel: a))",
@@ -99,13 +146,20 @@ struct StructureSheet: View {
         case .waxWorks:
             return [Gain(id: 0, label: Text("Builder teams"), now: "\(Balance.builderTeams(waxWorksLevel: a))",
                          next: "\(Balance.builderTeams(waxWorksLevel: b))")]
+        case .pollenPantry:
+            return [Gain(id: 0, label: Text("Extra room for pollen"), now: whole(Balance.pantryPollen(level: a)),
+                         next: whole(Balance.pantryPollen(level: b)))]
+        case .guardPost:
+            return [Gain(id: 0, label: Text("Guard strength"), now: "\(a)", next: "\(b)")]
+        case .wall, .decoration:
+            return []
         }
     }
 
-    private func gains(title: Text, from a: Int, to b: Int) -> some View {
+    private func gains(title: Text, _ kind: StructureKind, from a: Int, to b: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             title.font(.headline)
-            ForEach(gainRows(from: a, to: b)) { gain in
+            ForEach(gainRows(kind, from: a, to: b)) { gain in
                 HStack {
                     gain.label
                     Spacer()
@@ -126,79 +180,39 @@ struct StructureSheet: View {
 
     // MARK: Building
 
-    private var upgrade: some View {
-        let cost = Balance.cost(kind, toLevel: next)
-        let block = game.state.buildBlock(kind)
+    private func upgrade(_ structure: Structure) -> some View {
+        let next = structure.level + 1
+        let cost = Balance.cost(structure.kind, toLevel: next)
+        let block = game.state.upgradeBlock(structure.id)
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 20) {
-                HStack(spacing: 6) {
-                    ResourceIcon(resource: .honey)
-                    Text("\(HiveFormat.whole(cost.honey)) honey")
-                }
-                Label {
-                    Text(verbatim: HiveFormat.duration(cost.seconds))
-                } icon: {
-                    Image(systemName: "clock.fill").foregroundStyle(.secondary)
-                }
-                .accessibilityLabel(Text("Build time: \(HiveFormat.duration(cost.seconds))"))
-            }
-            .font(.subheadline.weight(.semibold))
-
-            if let faster = fasterTime(cost.seconds) {
+            HiveCost(honey: cost.honey, seconds: cost.seconds)
+            if let faster = fasterTime(structure.kind, toLevel: next, cost.seconds) {
                 Text("At the hive's current speed it will take about \(HiveFormat.duration(faster)).")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
             if let block {
-                explanation(block)
+                Text(verbatim: HiveText.reason(block, for: structure.kind))
                     .font(.footnote)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button {
-                game.startBuild(kind)
-            } label: {
-                (level == 0 ? Text("Build") : Text("Upgrade to level \(next)"))
-                    .font(.headline)
-                    .foregroundStyle(block == nil ? Art.ink : Color.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+            HiveBigButton(title: Text("Upgrade to level \(next)"), isOn: block == nil && guide.allows(.upgrade(structure.id))) {
+                guard game.upgrade(structure) == nil else { return }
+                guide.events.send(.upgradeStarted(structure.id))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Art.Resource.honey.color)
-            .disabled(block != nil)
+            .hiveSpotlight(guide.isSpotlit(.upgrade(structure.id)))
         }
     }
 
     /// The real time a build started now would take, when vigor or the night shift shortens it.
-    private func fasterTime(_ seconds: TimeInterval) -> TimeInterval? {
-        let trial = Build(kind: kind, toLevel: next, startedAt: game.state.clock,
+    private func fasterTime(_ kind: StructureKind, toLevel level: Int, _ seconds: TimeInterval) -> TimeInterval? {
+        let trial = Build(kind: kind, toLevel: level, startedAt: game.state.clock,
                           totalWork: seconds, remainingWork: seconds)
         let real = game.state.projectedFinish(of: trial).timeIntervalSince(game.state.clock)
         return real < seconds * 0.97 ? real : nil
     }
 
-    private func explanation(_ block: GameState.BuildBlock) -> Text {
-        switch block {
-        case .maxLevel:
-            return Text("This chamber is at its highest level.")
-        case .building:
-            return Text("Builders are already working here.")
-        case .noFreeBuilders:
-            return Text("All your builders are busy. You can start when a team is free.")
-        case .notEnoughHoney(let short):
-            return Text("You need \(Int(short.rounded(.up)).formatted()) more honey.")
-        case .needsChamber(let level):
-            return Text("The Queen's Chamber must reach level \(level) first.")
-        case .needs(let missing):
-            let list = StructureKind.allCases.compactMap { kind -> String? in
-                guard let level = missing[kind] else { return nil }
-                return String(localized: "\(kind.name) level \(level)")
-            }
-            return Text("The Queen's Chamber needs these first: \(list.formatted(.list(type: .and))).")
-        }
-    }
-
-    private func progress(_ build: Build) -> some View {
+    private func progress(_ build: Build, of structure: Structure) -> some View {
         let finish = game.state.projectedFinish(of: build)
         let done = 1 - build.remainingWork / max(build.totalWork, 1)
         return VStack(alignment: .leading, spacing: 12) {
@@ -212,13 +226,13 @@ struct StructureSheet: View {
                 Text("Time left: \(HiveFormat.timeLeft(until: finish))")
                     .font(.subheadline.monospacedDigit())
             }
-            if game.state.royalJelly > 0 {
+            if game.state.royalJelly > 0 || guide.finishesForFree {
                 Button {
-                    game.finishNow(build)
+                    game.finishNow(build, free: guide.finishesForFree)
                 } label: {
                     HStack(spacing: 6) {
                         ResourceIcon(resource: .royalJelly)
-                        Text("Finish now (1 royal jelly)")
+                        guide.finishesForFree ? Text("Finish now (free)") : Text("Finish now (1 royal jelly)")
                     }
                     .font(.headline)
                     .frame(maxWidth: .infinity)
@@ -226,6 +240,8 @@ struct StructureSheet: View {
                 }
                 .buttonStyle(.bordered)
                 .tint(Art.Resource.royalJelly.color)
+                .disabled(!guide.allows(.finishNow(structure.id)))
+                .hiveSpotlight(guide.isSpotlit(.finishNow(structure.id)), cornerRadius: 10)
             }
         }
     }

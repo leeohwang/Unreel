@@ -128,6 +128,22 @@ struct HiveBrush {
         }
     }
 
+    /// The six corners of a comb cell (pointy-topped) lying at height `z`: lower right first, then clockwise on screen.
+    func cellCorners(_ radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0, z: CGFloat = 0) -> [CGPoint] {
+        (0..<6).map { i in
+            let angle = (CGFloat(i) * 60 + 30) * .pi / 180
+            return at(x + radius * cos(angle), y + radius * sin(angle), z)
+        }
+    }
+
+    /// The two sides of a comb cell that face the viewer, from its top at `z` down by `depth`.
+    func cellSkirt(_ radius: CGFloat, x: CGFloat, y: CGFloat, z: CGFloat, depth: CGFloat, _ color: HiveInk) {
+        let top = cellCorners(radius, x: x, y: y, z: z)
+        let low = cellCorners(radius, x: x, y: y, z: z - depth)
+        fill(polygon([top[0], top[1], low[1], low[0]]), color.darker(0.38))
+        fill(polygon([top[1], top[2], low[2], low[1]]), color.darker(0.18))
+    }
+
     /// A hexagonal block with a light top and three visible sides.
     /// `topRadius` makes it taper.
     func prism(_ radius: CGFloat, topRadius: CGFloat? = nil, x: CGFloat = 0, y: CGFloat = 0,

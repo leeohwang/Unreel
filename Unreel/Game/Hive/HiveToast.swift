@@ -11,7 +11,8 @@ struct HiveToast: Identifiable, Equatable {
     static func make(from events: [GameEvent]) -> [HiveToast] {
         var toasts: [HiveToast] = []
         var teams = 0, bees = 0
-        var nectar = 0.0, reserves = 0.0
+        var nectar = 0.0, reserves = 0.0, pollen = 0.0
+        var cleared = 0
         var lastScout = ""
 
         for event in events {
@@ -30,6 +31,9 @@ struct HiveToast: Identifiable, Equatable {
                 reserves += honey
             case .streakLost(let was):
                 toasts.append(HiveToast(symbol: "flame", text: String(localized: "Your streak of \(was) days has ended. A new one starts with your next task.")))
+            case .cleared(let amount):
+                cleared += 1
+                pollen += amount
             case .milestone(let days):
                 toasts.append(HiveToast(symbol: "crown.fill", text: String(localized: "You reached a streak of \(days) days.")))
             }
@@ -44,6 +48,11 @@ struct HiveToast: Identifiable, Equatable {
             toasts.append(HiveToast(symbol: "sparkles", text: String(localized: "A new bee hatched.")))
         } else if bees > 1 {
             toasts.append(HiveToast(symbol: "sparkles", text: String(localized: "\(bees) new bees hatched.")))
+        }
+        if cleared > 0 {
+            toasts.append(HiveToast(symbol: "sparkles", text: pollen >= 1
+                ? String(localized: "The ground is clear. You got \(HiveFormat.whole(pollen)) pollen.")
+                : String(localized: "The ground is clear.")))
         }
         if reserves > 0 {
             toasts.append(HiveToast(symbol: "flame.fill", text: String(localized: "Your honey reserves protected your streak. It cost \(HiveFormat.whole(reserves)) honey.")))
