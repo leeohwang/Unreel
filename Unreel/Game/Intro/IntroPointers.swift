@@ -42,7 +42,7 @@ struct IntroPointerLayer: View {
 
     /// Below the bars at the top of the hive, as far as they show.
     private var lineTop: CGFloat {
-        let bars: CGFloat = director.step.rawValue >= IntroStep.foragers.rawValue ? 122 : 12
+        let bars: CGFloat = director.step.rawValue >= IntroStep.foragers.rawValue ? 150 : 12
         return bars + (game.isAsleep ? 44 : 0)
     }
 
@@ -51,7 +51,7 @@ struct IntroPointerLayer: View {
         let guide = HiveGuide.shared
         switch pointer {
         case .buildButton:
-            return top(of: .buildButton) ?? CGPoint(x: 48, y: screen.height - bottom - 80)
+            return top(of: .buildButton) ?? CGPoint(x: screen.width - 49, y: screen.height - bottom - 100)
         case .confirm:
             return top(of: .confirmPlacement) ?? CGPoint(x: screen.width / 2, y: screen.height / 2)
         case .structure(let id, _):
