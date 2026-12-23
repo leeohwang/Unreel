@@ -68,7 +68,11 @@ final class GameStore: ObservableObject {
     func startBuild(_ kind: StructureKind) -> GameState.BuildBlock? { act { $0.startBuild(kind, now: $1) } }
 
     @discardableResult
-    func finishNow(_ build: Build) -> Bool { act { s, _ in s.finishNow(build.id) } }
+    func finishNow(_ build: Build) -> Bool {
+        let done = act { s, _ in s.finishNow(build.id) }
+        if done { events.append(.buildFinished(build.kind, level: build.toLevel)) }
+        return done
+    }
 
     @discardableResult
     func addTask(_ title: String, forTomorrow: Bool = false, repeats: Bool = false, measure: Measure? = nil) -> TaskItem {
@@ -117,6 +121,13 @@ final class GameStore: ObservableObject {
             // Sleep that synced after the report can still raise today's vigor.
             act(now: now) { $0.setVigor(from: sleep, now: $1) }
         }
+        await confirmMeasuredTasks(now: now)
+    }
+
+    /// Checks right away whether the phone can already confirm a measured task (after adding one).
+    func checkMeasuredTasks() async {
+        let now = Date()
+        if let sleep = await HealthData.lastNight(now: now) { act(now: now) { $0.setVigor(from: sleep, now: $1) } }
         await confirmMeasuredTasks(now: now)
     }
 

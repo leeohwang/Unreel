@@ -1,0 +1,169 @@
+import SwiftUI
+
+/// Vigor, streak and builders on one line, the resources below.
+struct HiveHUD<MenuButton: View>: View {
+    @EnvironmentObject private var game: GameStore
+    private let menu: MenuButton
+
+    init(@ViewBuilder menu: () -> MenuButton) { self.menu = menu() }
+
+    private var vigor: VigorLevel {
+        guard let vigor = game.state.vigor, vigor.day == game.today else { return .resting }
+        return vigor.level
+    }
+
+    var body: some View {
+        let state = game.state
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                chips
+                Spacer(minLength: 0)
+                menu
+            }
+            HStack(alignment: .top, spacing: 4) {
+                ResourceCell(resource: .nectar, value: state.nectar, cap: state.nectarCap)
+                ResourceCell(resource: .honey, value: state.honey, cap: state.honeyCap)
+                ResourceCell(resource: .pollen, value: state.pollen, cap: state.pollenCap)
+                ResourceCell(resource: .royalJelly, value: Double(state.royalJelly), cap: nil)
+                ResourceCell(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap))
+            }
+            .padding(8)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+            Text("Ripening \(HiveFormat.number(state.ripenPerHourBase * vigor.multiplier)) nectar per hour")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 8)
+        }
+        // The hive below needs the room, so text here grows only so far.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    @ViewBuilder
+    private var chips: some View {
+        let state = game.state
+        HiveChip(symbol: "bolt.fill", tint: Art.color(vigor)) {
+            Text(verbatim: "\(vigor.name) \(HiveFormat.number(vigor.multiplier, digits: 2))x")
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Vigor: \(vigor.name), \(HiveFormat.number(vigor.multiplier, digits: 2)) times speed"))
+
+        HiveChip(symbol: "flame.fill", tint: .orange) { Text(verbatim: "\(state.streak.count)") }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Streak: \(state.streak.count) days"))
+
+        HiveChip(symbol: "hammer.fill", tint: Art.color(.waxWorks)) {
+            Text("\(state.freeBuilderTeams)/\(state.builderTeams) free")
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Builder teams: \(state.freeBuilderTeams) of \(state.builderTeams) free"))
+    }
+}
+
+private struct ResourceCell: View {
+    let resource: Art.Resource
+    let value: Double
+    let cap: Double?
+
+    var body: some View {
+        VStack(spacing: 2) {
+            ResourceIcon(resource: resource, size: 16)
+                .padding(4)
+                // Keeps the dark bee icon readable in dark mode.
+                .background(Art.comb, in: Circle())
+            Text(verbatim: HiveFormat.whole(value))
+                .font(.footnote.weight(.bold).monospacedDigit())
+            if let cap {
+                Text(verbatim: "/ \(HiveFormat.whole(cap))")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(resource.name))
+        .accessibilityValue(amount)
+    }
+
+    private var amount: Text {
+        guard let cap else { return Text(verbatim: HiveFormat.whole(value)) }
+        return Text("\(HiveFormat.whole(value)) of \(HiveFormat.whole(cap))")
+    }
+}
+
+private struct HiveChip<Content: View>: View {
+    let symbol: String
+    let tint: Color
+    private let content: Content
+
+    init(symbol: String, tint: Color, @ViewBuilder content: () -> Content) {
+        self.symbol = symbol
+        self.tint = tint
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).foregroundStyle(tint)
+            content
+        }
+        .font(.caption.weight(.semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(tint.opacity(0.6), lineWidth: 1))
+    }
+}
+
+/// A short message on a rounded strip, used for banners, toasts and hints.
+struct HiveBanner<Content: View>: View {
+    let symbol: String
+    private let content: Content
+
+    init(symbol: String, @ViewBuilder content: () -> Content) {
+        self.symbol = symbol
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .foregroundStyle(Art.Resource.honey.color)
+                .accessibilityHidden(true)
+            content
+        }
+        .font(.footnote.weight(.semibold))
+        .multilineTextAlignment(.leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+}
+
+/// How numbers and times are written on the hive screen.
+enum HiveFormat {
+    /// Rounded down, so a price never looks affordable before it is.
+    static func whole(_ value: Double) -> String { Int(value.rounded(.down)).formatted() }
+
+    static func number(_ value: Double, digits: Int = 1) -> String {
+        value.formatted(.number.precision(.fractionLength(0...digits)))
+    }
+
+    /// A length of time in at most two units, such as "3 hr, 20 min".
+    static func duration(_ seconds: TimeInterval) -> String {
+        Duration.seconds(Int(seconds.rounded(.up)))
+            .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2))
+    }
+
+    /// A countdown clock, such as "3:20:05".
+    static func timeLeft(until date: Date) -> String {
+        let seconds = Int(max(0, date.timeIntervalSinceNow).rounded(.up))
+        return seconds >= 3600
+            ? Duration.seconds(seconds).formatted(.time(pattern: .hourMinuteSecond))
+            : Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))
+    }
+}

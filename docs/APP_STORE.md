@@ -51,6 +51,17 @@ Lead with **free** everywhere: most competitors charge $5 to $10 a month, and "f
 - Usage Data > Product Interaction. Used for: Analytics. Linked to user: **No**. Used for tracking: **No**
 - (If you ship without a TelemetryDeck ID: "Data Not Collected")
 
+## Apple Health
+
+- Turn on **HealthKit** for the app's bundle ID (com.leeohwang.unreelapp) in the developer portal. The entitlement is set in `project.yml`. The extensions don't need it.
+- Purpose string: `NSHealthShareUsageDescription` in `project.yml`. There is no update string because the app never writes to Health.
+- Privacy label: do **not** declare Health or Fitness data. Apple counts data as collected only when it leaves the device, and this data never does. Keep it out of TelemetryDeck, or this answer changes.
+- Guideline 5.1.3 forbids storing personal health information in iCloud. The saved game (`hive.json`) holds the daily vigor score worked out from sleep, but no Health readings, and it is part of the phone's own backup. Before submitting, decide whether to leave it in the backup.
+- Mention Apple Health in the App Store description, so that the feature is clearly identified.
+- Add to the review notes:
+
+> Apple Health (optional): on the first day's welcome screen, or in the hive's settings, tap "Connect Apple Health". Nectar reads sleep analysis, heart rate variability, resting heart rate, steps and workouts to set the hive's daily vigor and confirm goals. It never writes to Health, and Health data never leaves the device or is used for advertising. Without Health data the game is still playable: put the hive to bed in the evening and open the app in the morning.
+
 ## Review notes (paste into App Review Information)
 
 > Unreel is a free digital-wellbeing app. It loads Instagram's public mobile website (instagram.com) in a WKWebView and hides the Reels and Explore sections, so people can message friends and post without endless short videos. The user logs in on Instagram's own web page; the app never sees or stores credentials, and has no accounts, servers or in-app purchases of its own. It uses no private API and does not scrape data. Unreel is not affiliated with Instagram or Meta, and uses neither name nor logo in its icon or title.

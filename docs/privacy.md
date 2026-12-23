@@ -4,13 +4,17 @@ title: Unreel privacy policy
 
 # Unreel privacy policy
 
-*Last updated: November 21, 2026*
+*Last updated: December 23, 2026*
 
 Unreel is a free app that shows the Instagram website with Reels and Explore blocked.
 
 **Your Instagram account.** You log in to Instagram directly on Instagram's own website inside the app. Unreel never sees, stores or sends your password, messages, posts or anything else from your account. Your login session is kept by iOS in the app's web view on your device, and you can clear it with Settings > Log out of Instagram.
 
 **Message alerts (optional, off by default).** If you turn on message alerts, Unreel opens your Instagram inbox page in the background on your iPhone, reads which chats are unread, and shows a notification with the sender's name and the start of their latest message. This happens only on your device. Unreel keeps a short list of the chats it has already alerted you about on your iPhone, so it doesn't alert twice, and sends none of it anywhere.
+
+**Apple Health (optional).** The app's home screen is Nectar, a game about a bee hive. If you connect Apple Health, Nectar reads your sleep, heart rate variability, resting heart rate, steps and workouts to set your hive's daily vigor and confirm your goals. It only reads this data and never writes to Apple Health. The readings are used only on your iPhone. They are never sent to us or anyone else, never included in the anonymous statistics below, and never used for advertising. Nectar saves the daily vigor score it works out from them, but not the readings themselves. You can turn access off at any time in the iPhone's Settings > Health > Data Access & Devices.
+
+**Your hive and journal.** Your game progress, tasks, sleep targets and journal entries are stored only on your iPhone and in your own device backup, if you make one. We cannot see them.
 
 **Stats on your device.** Unreel counts how many times it blocked Reels or Explore and how long you use the app each day. These counts are stored only on your iPhone.
 

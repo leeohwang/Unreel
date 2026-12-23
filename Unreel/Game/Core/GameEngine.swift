@@ -493,6 +493,9 @@ extension GameState {
             if first { vigor = Vigor(level: .resting, day: today, score: 0); thrivingRun = 0 }
             return
         }
+        if sleep.asleepSeconds >= targets.goalHours * 3600 * 0.98 {
+            confirmMeasured(.sleepGoal, now: now, calendar: calendar)
+        }
         let score = VigorScore.score(sleep, targets: targets, calendar: calendar)
         var level = VigorScore.level(score: score, source: sleep.source)
         let runBefore = first ? thrivingRun : max(0, thrivingRun - ((vigor?.level ?? .resting) >= .thriving ? 1 : 0))
@@ -500,8 +503,5 @@ extension GameState {
         if !first, let current = vigor, current.level >= level, current.score >= score { return }
         thrivingRun = level >= .thriving ? runBefore + 1 : 0
         vigor = Vigor(level: level, day: today, score: score)
-        if sleep.asleepSeconds >= targets.goalHours * 3600 * 0.98 {
-            confirmMeasured(.sleepGoal, now: now, calendar: calendar)
-        }
     }
 }
