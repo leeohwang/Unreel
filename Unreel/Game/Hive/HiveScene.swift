@@ -366,9 +366,9 @@ final class HiveScene: SKScene {
         selection.cellScale = 1.3
         selection.zPosition = -400
         addChild(selection)
-        // Over the base of what is in the player's hand, so green and red are plain to see.
-        ghostMark.alpha = 0.7
-        ghostMark.zPosition = 1
+        // Under what is in the player's hand, which is held a little above it.
+        ghostMark.cellScale = 1.12
+        ghostMark.zPosition = -1
         hand.addChild(ghostMark)
     }
 

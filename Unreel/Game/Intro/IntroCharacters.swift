@@ -204,7 +204,7 @@ enum IntroDrawing {
             turned(pen, 132, 112, degrees: 80) { shape($0, oval(0, -20, 11, 24), smoke, outline: 3) }
             turned(pen, 170, 106, degrees: 165) { shape($0, oval(0, -14, 9, 18), smoke, outline: 3) }
         } else {
-            turned(pen, 132, 112, degrees: 76) { shape($0, oval(0, -36, 11, 40), smoke, outline: 3) }
+            turned(pen, 132, 112, degrees: 76) { shape($0, oval(0, -31, 11, 34), smoke, outline: 3) }
         }
 
         // Legs.

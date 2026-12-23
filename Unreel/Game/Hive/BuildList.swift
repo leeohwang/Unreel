@@ -13,12 +13,13 @@ struct BuildList: View {
         var id: StructureKind { kind }
     }
 
-    /// What can be built now comes first.
+    /// What a tutorial points at comes first, then what can be built now.
     private var offers: [Offer] {
         // There is only ever one Queen's Chamber, and it is there from the start.
         let kinds = StructureKind.chambers.filter { $0 != .queensChamber } + [.wall, .decoration]
         let all = kinds.map { Offer(kind: $0, block: game.state.placeBlock($0)) }
-        return all.filter { $0.block == nil } + all.filter { $0.block != nil }
+        let sorted = all.filter { $0.block == nil } + all.filter { $0.block != nil }
+        return sorted.filter { guide.isSpotlit(.buildItem($0.kind)) } + sorted.filter { !guide.isSpotlit(.buildItem($0.kind)) }
     }
 
     var body: some View {
@@ -61,6 +62,7 @@ struct BuildList: View {
         .padding(12)
         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
         .hiveSpotlight(guide.isSpotlit(.buildItem(kind)))
+        .hiveFrame(.buildItem(kind), inSheet: true)
         .opacity(isOpen ? 1 : 0.62)
     }
 

@@ -112,7 +112,7 @@ private struct IntroReading: View {
             }
         }
         .padding(18)
-        .background(Art.comb, in: RoundedRectangle(cornerRadius: 24))
+        .background { RoundedRectangle(cornerRadius: 24).fill(Art.comb).shadow(color: .black.opacity(0.3), radius: 8, y: 3) }
         .overlay(alignment: isOnRight ? .bottomTrailing : .bottomLeading) {
             IntroBubbleTail()
                 .fill(Art.comb)
@@ -120,7 +120,6 @@ private struct IntroReading: View {
                 .offset(x: isOnRight ? -70 : 70, y: 17)
         }
         .padding(.bottom, 20)
-        .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
         // Taps on the bubble itself count too; its buttons still come first.
         .onTapGesture { tapped() }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)

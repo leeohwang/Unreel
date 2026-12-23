@@ -88,6 +88,7 @@ enum IntroScript {
 
     static let foragersOut = IntroLine(.huneeCalm, "There they go! They'll be back with nectar in a moment.")
     static let foragersHome = IntroLine(.huneeCalm, "Fresh nectar, straight from your good deed.")
+    static let buildGallery = IntroLine(.huneeCalm, "All that nectar needs a Ripening Gallery. Tap Build.")
     static let buildNursery = IntroLine(.huneeCalm, "Now a Brood Nursery, for the babies.")
     static let upgradeQueen = IntroLine(.huneeCalm, "The Queen would like a bigger room. Tap her chamber.")
     static let tapUpgrade = IntroLine(.huneeCalm, "Tap Upgrade. Bow a little if you like.")

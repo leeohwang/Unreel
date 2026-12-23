@@ -55,7 +55,9 @@ struct IntroPointerLayer: View {
         case .confirm:
             return top(of: .confirmPlacement) ?? CGPoint(x: screen.width / 2, y: screen.height / 2)
         case .structure(let id, _):
-            return guide.screenPoint(for: id) ?? CGPoint(x: screen.width / 2, y: screen.height / 2)
+            guard let top = guide.screenPoint(for: id) else { return CGPoint(x: screen.width / 2, y: screen.height / 2) }
+            // Above the countdown while builders are at work.
+            return game.state.build(for: id) == nil ? top : CGPoint(x: top.x, y: top.y - 24)
         case .todayTab:
             // The second of four tabs.
             return CGPoint(x: screen.width * 0.375, y: screen.height - bottom - 52)
@@ -80,7 +82,8 @@ struct IntroPointerLayer: View {
         guard let frame = HiveGuide.shared.frames[control], frame.width > 1 else {
             return CGPoint(x: screen.width / 2, y: screen.height * 0.5 + 16)
         }
-        return CGPoint(x: frame.midX, y: min(max(frame.minY + 6, 120), screen.height - 30))
+        // To the right, where it covers no text.
+        return CGPoint(x: frame.minX + frame.width * 0.84, y: min(max(frame.minY + 6, 120), screen.height - 30))
     }
 }
 
@@ -194,9 +197,8 @@ private struct IntroSmallLine: View {
         .padding(.leading, 6)
         .padding(.trailing, 14)
         .padding(.vertical, 6)
-        .background(Art.comb, in: RoundedRectangle(cornerRadius: 20))
+        .background { RoundedRectangle(cornerRadius: 20).fill(Art.comb).shadow(color: .black.opacity(0.25), radius: 5, y: 2) }
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Art.Resource.honey.color, lineWidth: 2))
-        .shadow(color: .black.opacity(0.25), radius: 5, y: 2)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }

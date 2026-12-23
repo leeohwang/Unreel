@@ -50,8 +50,7 @@ struct IntroCardView: View {
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(14)
-                .background(Art.comb, in: RoundedRectangle(cornerRadius: 18))
-                .shadow(color: .black.opacity(0.25), radius: 5, y: 2)
+                .background { RoundedRectangle(cornerRadius: 18).fill(Art.comb).shadow(color: .black.opacity(0.25), radius: 5, y: 2) }
                 .padding(.bottom, 26)
                 .accessibilityLabel(Text(verbatim: "\(line.speaker.name): \(line.text)"))
             Spacer(minLength: 0)
@@ -250,6 +249,7 @@ private struct IntroSleepCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 HealthConnectButton { offersHealth = false }
                     .font(.headline)
+                    .buttonStyle(.bordered)
                     .tint(IntroCardStyle.link)
                 reason(IntroScript.healthReason)
             }
@@ -260,6 +260,7 @@ private struct IntroSleepCard: View {
                     Label { Text(verbatim: IntroScript.alertsButton) } icon: { Image(systemName: "bell.fill") }
                 }
                 .font(.headline)
+                .buttonStyle(.bordered)
                 .tint(IntroCardStyle.link)
                 .disabled(isAsking)
                 reason(IntroScript.alertsReason)

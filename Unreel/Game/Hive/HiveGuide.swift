@@ -374,12 +374,14 @@ struct HiveOverlay<Content: View>: View {
 
 extension View {
     /// Tells the guide where a control is, so that a tutorial can point at it.
-    func hiveFrame(_ control: HiveControl) -> some View {
+    /// Things in a sheet are forgotten when they go away, so an arrow never points at an old place.
+    func hiveFrame(_ control: HiveControl, inSheet: Bool = false) -> some View {
         background(GeometryReader { proxy in
             Color.clear.onChange(of: proxy.frame(in: .global), initial: true) { _, frame in
                 let tracker = HiveGuide.shared.tracker
                 if tracker.frames[control] != frame { tracker.frames[control] = frame }
             }
+            .onDisappear { if inSheet { HiveGuide.shared.tracker.frames[control] = nil } }
         })
     }
 

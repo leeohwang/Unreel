@@ -10,16 +10,30 @@ struct StructureSheet: View {
     private var structure: Structure? { game.state.structure(structureID) }
 
     var body: some View {
-        ScrollView {
-            if let structure {
-                details(structure)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
-                    .padding(.top, 8)
+        ScrollViewReader { scroller in
+            ScrollView {
+                if let structure {
+                    details(structure)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(20)
+                        .padding(.top, 8)
+                }
+            }
+            // A tutorial's button may be below the fold.
+            .task(id: spotlit) {
+                guard let spotlit else { return }
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard !Task.isCancelled else { return }
+                withAnimation { scroller.scrollTo(spotlit, anchor: .bottom) }
             }
         }
         // It was taken away while the sheet was open.
         .onChange(of: structure == nil) { _, isGone in if isGone { dismiss() } }
+    }
+
+    /// The button a tutorial points at.
+    private var spotlit: HiveControl? {
+        [.finishNow(structureID), .upgrade(structureID)].first { guide.isSpotlit($0) }
     }
 
     private func details(_ structure: Structure) -> some View {
@@ -201,6 +215,8 @@ struct StructureSheet: View {
                 guide.events.send(.upgradeStarted(structure.id))
             }
             .hiveSpotlight(guide.isSpotlit(.upgrade(structure.id)))
+            .hiveFrame(.upgrade(structure.id), inSheet: true)
+            .id(HiveControl.upgrade(structure.id))
         }
     }
 
@@ -235,6 +251,7 @@ struct StructureSheet: View {
                         guide.finishesForFree ? Text("Finish now (free)") : Text("Finish now (1 royal jelly)")
                     }
                     .font(.headline)
+                    .foregroundStyle(Color.primary)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
                 }
@@ -242,6 +259,8 @@ struct StructureSheet: View {
                 .tint(Art.Resource.royalJelly.color)
                 .disabled(!guide.allows(.finishNow(structure.id)))
                 .hiveSpotlight(guide.isSpotlit(.finishNow(structure.id)), cornerRadius: 10)
+                .hiveFrame(.finishNow(structure.id), inSheet: true)
+                .id(HiveControl.finishNow(structure.id))
             }
         }
     }

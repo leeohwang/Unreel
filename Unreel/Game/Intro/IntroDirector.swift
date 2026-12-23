@@ -66,7 +66,11 @@ final class IntroDirector: ObservableObject {
     /// Whether this step has opened a sheet by itself already. It does that once.
     private var hasOpenedSheet = false
     private var hasStartedRaid = false
+    /// Whether the camera has moved to what the bubbles of this step are about.
+    private var hasAimed = false
     private var hasShownHand = false
+    /// Where the thing being placed was at first.
+    private var pickedUpAt: Hex?
 
     private static let storySteps: [IntroStep] = [.welcome, .taunt, .attack, .raid, .relief]
 
@@ -109,6 +113,7 @@ final class IntroDirector: ObservableObject {
     private func sayGoodbye() {
         run += 1
         mode = .farewell
+        guide.focus(on: queen?.at ?? .zero, zoom: 1)
         guide.allowed = nil
         guide.hidden = []
         guide.finishesForFree = false
@@ -121,6 +126,8 @@ final class IntroDirector: ObservableObject {
 
     private func end() {
         guard mode != .off else { return }
+        // The bubbles left it off center.
+        if mode == .story { guide.focus(on: queen?.at ?? .zero, zoom: 1) }
         run += 1
         watching = []
         mode = .off
@@ -178,11 +185,12 @@ final class IntroDirector: ObservableObject {
         beat = 0
         hasOpenedSheet = false
         hasStartedRaid = false
+        hasAimed = false
         step = new
         save()
         switch new {
         case .foragers: guide.focus(on: Balance.gate, zoom: 1.3)
-        case .attack, .relief, .gallery, .nursery, .upgradeQueen: guide.focus(on: queen?.at ?? .zero, zoom: 1)
+        case .alarm, .gallery, .nursery, .upgradeQueen: guide.focus(on: queen?.at ?? .zero, zoom: 1)
         default: break
         }
         evaluate()
@@ -321,8 +329,24 @@ final class IntroDirector: ObservableObject {
     private func read() {
         closeSheet()
         allow([])
+        aim()
         let lines = IntroScript.read(step)
         if beat < lines.count { show(.read(lines[beat])) } else { goOn() }
+    }
+
+    /// Brings what the bubble is about into the free space above it.
+    private func aim() {
+        guard !hasAimed, guide.hasDrawn else { return }
+        hasAimed = true
+        let subject: StructureKind
+        switch step {
+        case .gallery: subject = .ripeningGallery
+        case .nursery: subject = .broodNursery
+        default: subject = .queensChamber
+        }
+        let at = game.state.structures.first { $0.kind == subject }?.at ?? .zero
+        // Straight down, so that it ends up higher on the screen.
+        guide.focus(on: at + Hex(-4, 8), zoom: 1)
     }
 
     /// The player has read the bubble.
@@ -364,6 +388,9 @@ final class IntroDirector: ObservableObject {
             }
             enter("placing")
             if isGuard { note(.placeGuard) }
+            // Whoever has dragged it needn't be shown how.
+            if let pickedUpAt, pickedUpAt != placement.at { hasShownHand = true }
+            pickedUpAt = pickedUpAt ?? placement.at
             allow([.confirmPlacement])
             if !placement.fits {
                 act(IntroScript.doesNotFit)
@@ -372,6 +399,7 @@ final class IntroDirector: ObservableObject {
             }
             return
         }
+        pickedUpAt = nil
         if phase == "placing", isGuard { hasShownHand = true }
 
         topUp(for: Balance.cost(kind, toLevel: 1).honey)
@@ -395,7 +423,8 @@ final class IntroDirector: ObservableObject {
         closeSheet()
         if isGuard { note(.alarm) }
         allow([.buildButton])
-        let line: IntroLine? = isGuard ? IntroScript.tapBuild : (kind == .broodNursery ? IntroScript.buildNursery : nil)
+        let line: IntroLine? = isGuard ? IntroScript.tapBuild
+            : (kind == .broodNursery ? IntroScript.buildNursery : IntroScript.buildGallery)
         act(line, [.buildButton])
     }
 
@@ -502,7 +531,8 @@ final class IntroDirector: ObservableObject {
         act(nil)
         if !hasStartedRaid {
             hasStartedRaid = true
-            guide.focus(on: queen?.at ?? .zero, zoom: 1)
+            // Closer than usual: this is the big scene.
+            guide.focus(on: queen?.at ?? .zero, zoom: 1.25)
             let now = run
             later(0.7) { [weak self] in
                 self?.guide.playRaid(wasps: 3) { [weak self] in
@@ -522,8 +552,8 @@ final class IntroDirector: ObservableObject {
             act(IntroScript.foragersOut)
         } else {
             act(IntroScript.foragersHome)
-            // They still have to land.
-            if hasSettled(3) { goOn() }
+            // They still have to fly in and carry it to the cells.
+            if hasSettled(6) { goOn() }
         }
     }
 

@@ -6,6 +6,8 @@ import UIKit
 /// player says yes or no is decided in HiveGuide.swift.
 extension HiveScene {
 
+    static let lift: CGFloat = 16
+
     /// Puts `new` in the player's hand and brings it into view.
     func beginPlacing(_ new: HivePlacement, level: Int) {
         endPlacing()
@@ -17,6 +19,8 @@ extension HiveScene {
 
         let node = StructureNode(kind: new.kind, variant: new.variant)
         node.show(level: max(level, 1), isWorkedOn: false, variant: new.kind == .wall ? 0 : new.variant)
+        // Held a little above the comb, so the lit cells under it are plain to see.
+        for part in node.children { part.position.y += HiveScene.lift }
         hand.addChild(node)
         ghost = node
         showGrid(true)
@@ -86,7 +90,7 @@ extension HiveScene {
     /// The top of the picture in the player's hand, in world points.
     var ghostTop: CGPoint? {
         guard placement != nil, let ghost else { return nil }
-        return CGPoint(x: ghost.position.x, y: ghost.position.y + ghost.topHeight)
+        return CGPoint(x: ghost.position.x, y: ghost.position.y + ghost.topHeight + HiveScene.lift)
     }
 
     // MARK: Dragging
