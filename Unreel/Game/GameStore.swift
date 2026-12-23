@@ -44,10 +44,11 @@ final class GameStore: ObservableObject {
         let before = state
         let new = state.advance(to: now, lockOnSince: LockStore.lockedSince)
         state.prepareDay(now: now)
+        state.keepRecords(now: now)
         if !new.isEmpty { events.append(contentsOf: new) }
         if events.count > 20 { events.removeFirst(events.count - 20) }
         // Saving every second would be wasteful: save when something countable changed.
-        if !new.isEmpty || state.tasks != before.tasks || now.timeIntervalSince(lastSave) > 60 { save() }
+        if !new.isEmpty || state.tasks != before.tasks || state.records != before.records || now.timeIntervalSince(lastSave) > 60 { save() }
         if !new.isEmpty { GameAlerts.sync(state.plannedAlerts(now: now)) }
     }
 
@@ -148,7 +149,12 @@ final class GameStore: ObservableObject {
     /// Seals today's journal entry (pays once a day; later calls just update the text).
     @discardableResult
     func sealJournal(wentWell: String, gotInTheWay: String) -> ForagerTrip? {
-        act { $0.sealJournal(wentWell: wentWell, gotInTheWay: gotInTheWay, now: $1) }
+        act {
+            let trip = $0.sealJournal(wentWell: wentWell, gotInTheWay: gotInTheWay, now: $1)
+            // A month with every cell sealed earns its comb frame.
+            $0.awardCombFrames(now: $1)
+            return trip
+        }
     }
 
     /// Returns whether bedtime was on time (the night shift started).
@@ -175,12 +181,18 @@ final class GameStore: ObservableObject {
         let now = Date()
         let sleep = await HealthData.lastNight(now: now)
         if state.morningReportDue(now: now) {
-            let new = act(now: now) { $0.wake(now: $1, sleep: sleep) }
+            let new = act(now: now) { s, t -> MorningReport? in
+                let report = s.wake(now: t, sleep: sleep)
+                // The Journal Comb remembers each day's sleep.
+                s.noteNight(report?.sleep, now: t)
+                return report
+            }
+            ProofPhotos.prune(keeping: state.photosInUse)
             // A hive that had the intro was already welcomed (`intro` is nil in older saves).
             report = new?.isFirstDay == true && state.intro != nil ? nil : new
         } else if let sleep {
             // Sleep that synced after the report can still raise today's vigor.
-            act(now: now) { $0.setVigor(from: sleep, now: $1) }
+            act(now: now) { $0.setVigor(from: sleep, now: $1); $0.noteNight(sleep, now: $1) }
         }
         await confirmMeasuredTasks(now: now)
     }

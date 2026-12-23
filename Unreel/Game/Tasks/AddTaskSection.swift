@@ -6,6 +6,9 @@ struct AddTaskSection: View {
     @Environment(\.colorScheme) private var scheme
     @State private var title = ""
     @State private var repeats = false
+    /// Nil is a plain tick.
+    @State private var proofKind: ProofKind?
+    @State private var focusMinutes = 25
     @FocusState private var focused: Bool
     private let onAddMeasured: () -> Void
 
@@ -30,6 +33,7 @@ struct AddTaskSection: View {
                 .disabled(trimmed.isEmpty)
                 .accessibilityLabel(Text("Add task"))
             }
+            ProofChoice(kind: $proofKind, minutes: $focusMinutes)
             Toggle("Repeat every day", isOn: $repeats)
                 .tint(TaskStyle.accent)
             Button(action: onAddMeasured) {
@@ -46,9 +50,15 @@ struct AddTaskSection: View {
 
     private func add() {
         guard !trimmed.isEmpty else { return }
-        game.addTask(trimmed, repeats: repeats)
+        switch proofKind {
+        case .focus?: game.addProvenTask(trimmed, proof: .focus(minutes: focusMinutes), repeats: repeats)
+        case .photo?: game.addProvenTask(trimmed, proof: .photo, repeats: repeats)
+        case nil: game.addTask(trimmed, repeats: repeats)
+        }
         title = ""
         repeats = false
+        proofKind = nil
+        focusMinutes = 25
         focused = false
     }
 }

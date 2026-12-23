@@ -437,6 +437,7 @@ extension GameState {
     mutating func removeTask(_ id: UUID, stopRepeating: Bool = false) {
         guard let task = tasks.first(where: { $0.id == id }), !task.isDone else { return }
         tasks.removeAll { $0.id == id }
+        if records?.focus?.taskID == id { records?.focus = nil }
         if stopRepeating, let habitID = task.habitID { habits.removeAll { $0.id == habitID } }
     }
 

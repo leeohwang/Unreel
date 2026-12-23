@@ -4,7 +4,10 @@ import SwiftUI
 struct JournalScreen: View {
     @EnvironmentObject var game: GameStore
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.scenePhase) private var phase
 
+    @AppStorage("journal.locked") private var locked = false
+    @State private var unlocked = false
     @State private var sheet: SheetKind?
     @State private var monthsBack = 0
 
@@ -22,19 +25,22 @@ struct JournalScreen: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    tonight
-                    comb
-                    Text("Your entries stay on this phone and in its own backup. They are never sent anywhere else.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .padding()
+            Group {
+                if isShut { shut } else { page }
             }
             .background(TaskStyle.background(scheme).ignoresSafeArea())
             .navigationTitle(Text("Journal"))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if !isShut { lockButton }
+                }
+            }
+        }
+        .onChange(of: phase) { _, now in
+            guard now != .active else { return }
+            unlocked = false
+            // A day being read is put away. A journal being written stays open, so no words are lost.
+            if locked, case .some(.day) = sheet { sheet = nil }
         }
         .sheet(item: $sheet) { kind in
             switch kind {
@@ -45,6 +51,66 @@ struct JournalScreen: View {
                 JournalDayView(day: day).environmentObject(game)
             }
         }
+    }
+
+    private var page: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                if let frame = game.state.combFrames.first(where: { !$0.seen }) {
+                    NewFrameBanner(frame: frame)
+                }
+                tonight
+                comb
+                CombShelf(firstMonth: firstMonth) { month in
+                    monthsBack = JournalDates.monthsBetween(month, String(game.today.prefix(7)))
+                }
+                Text("Your entries stay on this phone and in its own backup. They are never sent anywhere else.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding()
+        }
+    }
+
+    // MARK: Lock
+
+    private var isShut: Bool { locked && !unlocked }
+
+    /// What stands in for the whole screen while it is locked.
+    private var shut: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 44))
+                .foregroundStyle(TaskStyle.accent)
+                .accessibilityHidden(true)
+            Button("Unlock") {
+                Task { @MainActor in
+                    if await JournalLock.authenticate() { unlocked = true }
+                }
+            }
+            .buttonStyle(HoneyButtonStyle())
+            .frame(width: 220)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Turns the lock on, or off once the owner has confirmed it is them.
+    private var lockButton: some View {
+        Button {
+            if locked {
+                Task { @MainActor in
+                    if await JournalLock.authenticate() { locked = false }
+                }
+            } else {
+                // Stays open until the app is left.
+                unlocked = true
+                locked = true
+            }
+        } label: {
+            Image(systemName: locked ? "lock" : "lock.open")
+        }
+        .accessibilityLabel(locked ? Text("Turn off journal lock") : Text("Lock journal"))
     }
 
     // MARK: Tonight
@@ -103,7 +169,8 @@ struct JournalScreen: View {
         let today = game.today
         let month = JournalMonth(of: today, monthsBack: monthsBack)
         let sealed = Set(game.state.journal.map(\.day))
-        let count = month.days.filter { sealed.contains($0) }.count
+        let progress = game.state.combProgress(month: month.key)
+        let earned = game.state.combFrames.contains { $0.month == month.key }
 
         return JournalCard {
             Text("Journal Comb").font(.headline)
@@ -123,11 +190,27 @@ struct JournalScreen: View {
                 .accessibilityLabel(Text("Later month"))
             }
             JournalComb(days: month.days, sealed: sealed, today: today) { sheet = .day($0) }
-            Group {
-                switch count {
-                case 0: Text("Each evening you write fills one cell with honey.")
-                case 1: Text("1 cell filled this month.")
-                default: Text("\(count) cells filled this month.")
+            HStack(spacing: 4) {
+                if progress.sealed == 0 {
+                    Text("Each evening you write fills one cell with honey.")
+                } else {
+                    Text(verbatim: "\(progress.sealed)/\(progress.needed)")
+                        .monospacedDigit()
+                        .accessibilityLabel(Text("\(progress.sealed) of \(progress.needed) cells"))
+                }
+                if earned {
+                    Image(systemName: "checkmark.seal.fill")
+                        .foregroundStyle(TaskStyle.accent)
+                        .accessibilityLabel(Text("Frame earned"))
+                } else if monthsBack == 0 && progress.canEarn && !progress.isFull {
+                    // Only this month's comb can still be filled.
+                    HStack(spacing: 2) {
+                        Text(verbatim: "+\(Balance.combFrameRoyalJelly)")
+                        ResourceIcon(resource: .royalJelly, size: 13)
+                    }
+                    .padding(.leading, 6)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("+\(Balance.combFrameRoyalJelly) \(Art.Resource.royalJelly.name)"))
                 }
             }
             .font(.caption)

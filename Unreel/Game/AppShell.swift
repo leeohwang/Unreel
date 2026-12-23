@@ -82,6 +82,8 @@ struct AppShell: View {
             if scenePhase == .active { await game.appBecameActive() }
         }
         .onChange(of: scenePhase) { _, phase in
+            // A focus timer without the lock needs Nectar on screen.
+            if phase == .background { game.focusScene(active: false) } else if phase == .active { game.focusScene(active: true) }
             if phase != .active { game.save() }
         }
         .sheet(item: $game.report) { report in
