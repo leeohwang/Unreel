@@ -43,7 +43,7 @@ enum FieldGuide {
         e("role-fanner", .role, "Fanner", "Fanners line up and beat their wings to pull air through the hive. It cools the brood and dries nectar into honey."),
         e("role-guard", .role, "Guard", "Guards stand at the entrance and check arriving bees by smell. Only a small share of workers ever take the job."),
         e("role-undertaker", .role, "Undertaker", "Undertaker bees carry the dead out of the hive and drop them well away from it."),
-        e("role-forager", .role, "Forager", "A forager makes about ten trips a day, usually within three kilometres of home."),
+        e("role-forager", .role, "Forager", "A forager makes about ten trips a day, usually within three kilometers of home."),
         e("role-scout", .role, "Scout", "Scouts search for new flowers on their own instead of following a dance. Only a minority of foragers scout."),
         e("role-drone", .role, "Drone", "Drones are the hive's males. They have no sting, gather no food, and their huge eyes are for spotting a queen in flight."),
 
@@ -84,7 +84,7 @@ enum FieldGuide {
         e("behavior-royal-jelly", .behavior, "Royal jelly", "Every larva gets royal jelly for about three days. A larva fed on it the whole time becomes a queen."),
         e("behavior-water", .behavior, "Air conditioning", "On hot days foragers bring water home. Bees spread it over the comb and fan, and the hive cools as it evaporates."),
         e("behavior-stores", .behavior, "Living on stores", "A colony gets through winter on the honey it stored in summer."),
-        e("behavior-memory", .behavior, "A good memory", "Bees learn colours and scents, and even the time of day a flower offers its nectar."),
+        e("behavior-memory", .behavior, "A good memory", "Bees learn colors and scents, and even the time of day a flower offers its nectar."),
         e("behavior-guarding", .behavior, "Checking at the door", "Guards let home bees in and turn strangers away. When nectar is scarce they get much stricter."),
         e("behavior-raid", .behavior, "Wasp raids", "Wasps raid hives for honey and brood in late summer, when their own colonies are at their largest."),
         e("behavior-robbing", .behavior, "Robber bees", "When flowers are scarce, bees from a strong hive will rob a weak one of its honey."),
