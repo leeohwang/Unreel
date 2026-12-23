@@ -144,6 +144,10 @@ final class TwigFigure {
 /// The cells a structure covers, lit up: gold when it is selected, green or red while it is being placed.
 final class FootprintMark: SKNode {
     private let cells: [SKSpriteNode]
+    /// Larger than 1 makes the cells run together into a glow around the structure.
+    var cellScale: CGFloat = 1 {
+        didSet { for cell in cells { cell.setScale(cellScale) } }
+    }
 
     override init() {
         cells = (0..<7).map { _ in SKSpriteNode(texture: HiveTextures.cellMark, size: HiveTextures.cellMarkSize) }

@@ -32,7 +32,7 @@ enum HiveLayout {
     }
 
     /// How many cells fit across the screen: at the usual zoom, as far out and as close as it goes.
-    static let cellsAcrossAtHome: CGFloat = 16
+    static let cellsAcrossAtHome: CGFloat = 12
     static let cellsAcrossFar: CGFloat = 27
     static let cellsAcrossNear: CGFloat = 5.5
 

@@ -15,7 +15,9 @@ struct BuildList: View {
 
     /// What can be built now comes first.
     private var offers: [Offer] {
-        let all = (StructureKind.chambers + [.wall, .decoration]).map { Offer(kind: $0, block: game.state.placeBlock($0)) }
+        // There is only ever one Queen's Chamber, and it is there from the start.
+        let kinds = StructureKind.chambers.filter { $0 != .queensChamber } + [.wall, .decoration]
+        let all = kinds.map { Offer(kind: $0, block: game.state.placeBlock($0)) }
         return all.filter { $0.block == nil } + all.filter { $0.block != nil }
     }
 

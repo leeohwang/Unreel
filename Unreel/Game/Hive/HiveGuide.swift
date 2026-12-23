@@ -134,6 +134,8 @@ final class HiveGuide: ObservableObject {
     @Published private(set) var isRearranging = false
     /// Something to tell the player, shown as a toast by the screen, which then clears it.
     @Published var notice: String?
+    /// The world has been drawn. Until then the screen shows the meadow's color.
+    @Published private(set) var hasDrawn = false
 
     // MARK: What a tutorial may set
 
@@ -162,6 +164,7 @@ final class HiveGuide: ObservableObject {
         scene.onTap = { [weak self] target in self?.tapped(target) }
         scene.onPickUp = { [weak self] id in self?.startMoving(id) }
         scene.onPlacement = { [weak self] placement in self?.placementChanged(placement) }
+        scene.onFirstFrame = { [weak self] in self?.hasDrawn = true }
         scene.onViewChange = { [weak self] in self?.tracker.revision += 1 }
     }
 

@@ -41,6 +41,8 @@ final class HiveScene: SKScene {
     /// The camera or the thing being placed moved, so overlays must follow. At most once a frame.
     var onViewChange: (() -> Void)?
     var viewChanged = false
+    /// The first picture of the hive is on the screen.
+    var onFirstFrame: (() -> Void)?
 
     // Placing (HivePlacing.swift).
     var placement: HivePlacement?
@@ -151,6 +153,11 @@ final class HiveScene: SKScene {
         lastTime = currentTime
         moveCamera(dt)
         updateBees()
+        if let onFirstFrame {
+            self.onFirstFrame = nil
+            // Once this frame has been drawn.
+            DispatchQueue.main.async(execute: onFirstFrame)
+        }
         if viewChanged {
             viewChanged = false
             onViewChange?()
@@ -355,9 +362,13 @@ final class HiveScene: SKScene {
         shade.position = CGPoint(x: gatePoint.x + 14, y: gatePoint.y - 8)
         shadows.addChild(shade)
 
+        // Wider than the base standing on it, which would hide it otherwise.
+        selection.cellScale = 1.3
         selection.zPosition = -400
         addChild(selection)
-        ghostMark.zPosition = -1
+        // Over the base of what is in the player's hand, so green and red are plain to see.
+        ghostMark.alpha = 0.7
+        ghostMark.zPosition = 1
         hand.addChild(ghostMark)
     }
 

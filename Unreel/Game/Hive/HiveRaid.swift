@@ -71,7 +71,7 @@ extension HiveScene {
         let chamber = figures.values.first { $0.kind == .queensChamber }
         let middle = chamber?.middle ?? .zero
         // Just behind the chamber, so the scuffle is over its roof on screen.
-        let field = CGPoint(x: middle.x, y: middle.y + 105)
+        let field = CGPoint(x: middle.x, y: middle.y + 70)
 
         if snapshot?.reduceMotion == true {
             showStillRaid(count, at: field)
@@ -85,7 +85,7 @@ extension HiveScene {
 
         let puffs = SKAction.repeat(SKAction.sequence([
             SKAction.run { [weak self] in
-                self?.scufflePuff(at: CGPoint(x: field.x + CGFloat.random(in: -95...95), y: field.y + CGFloat.random(in: -25...25)))
+                self?.scufflePuff(at: CGPoint(x: field.x + CGFloat.random(in: -140...140), y: field.y + CGFloat.random(in: -45...45)))
             },
             SKAction.wait(forDuration: 0.22),
         ]), count: Int(HiveScene.scuffle / 0.22))
@@ -133,7 +133,7 @@ extension HiveScene {
     /// Everyone's own spot in the scuffle.
     private func place(_ i: Int, of count: Int, around field: CGPoint) -> CGPoint {
         let angle = CGFloat(i) / CGFloat(max(count, 1)) * 2 * .pi + 0.4
-        return CGPoint(x: field.x + cos(angle) * 85, y: field.y + sin(angle) * 32)
+        return CGPoint(x: field.x + cos(angle) * 140, y: field.y + sin(angle) * 55)
     }
 
     private func sendWasp(_ i: Int, of count: Int, from top: CGFloat, to field: CGPoint) {
@@ -217,7 +217,7 @@ extension HiveScene {
         var here = start
         for i in 0..<count {
             let next = i == count - 1 ? start
-                : CGPoint(x: field.x + CGFloat.random(in: -95...95), y: field.y + CGFloat.random(in: -36...36))
+                : CGPoint(x: field.x + CGFloat.random(in: -155...155), y: field.y + CGFloat.random(in: -58...58))
             let dx = next.x - here.x
             let dart = SKAction.move(to: next, duration: time / Double(count))
             dart.timingMode = .easeInEaseOut
@@ -229,7 +229,7 @@ extension HiveScene {
     }
 
     private func scufflePuff(at p: CGPoint) {
-        let puff = SKSpriteNode(texture: HiveTextures.puff, size: CGSize(width: 52, height: 52))
+        let puff = SKSpriteNode(texture: HiveTextures.puff, size: CGSize(width: 84, height: 84))
         puff.position = CGPoint(x: p.x, y: p.y + 80)
         puff.zPosition = HiveLayout.depth(p.y) + 1
         puff.alpha = 0.9

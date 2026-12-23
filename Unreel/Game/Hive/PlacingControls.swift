@@ -77,13 +77,13 @@ struct PlacingBar: View {
         guard let placement = guide.placement else { return Text("Tap anything to pick it up.") }
         if !placement.fits { return Text("It does not fit here. Try another spot.") }
         let name = HiveText.name(placement.kind, variant: placement.variant)
-        if placement.moving != nil { return Text("Drag the \(name) to its new place.") }
+        if placement.moving != nil { return Text("Drag the \(name) to a new place.") }
         return Text("Drag the \(name) where you want it. It costs \(HiveFormat.whole(Balance.cost(placement.kind, toLevel: 1).honey)) honey.")
     }
 
     private func small(_ title: Text, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            title.font(.footnote.weight(.bold))
+            title.font(.footnote.weight(.bold)).foregroundStyle(Color.primary)
         }
         .buttonStyle(.bordered)
         .controlSize(.regular)

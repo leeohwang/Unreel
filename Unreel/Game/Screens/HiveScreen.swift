@@ -119,6 +119,12 @@ struct HiveScreen: View {
                     guide.scene.setInsets(UIEdgeInsets(top: safe.top + 122, left: 0, bottom: safe.bottom + 30, right: 0))
                 }
         }
+        .overlay {
+            // A SpriteView is gray until its first picture is ready.
+            if !guide.hasDrawn {
+                Color(uiColor: HiveTextures.meadowInk.ui).ignoresSafeArea().allowsHitTesting(false)
+            }
+        }
         .onChange(of: snapshot, initial: true) { _, new in
             guide.scene.apply(new)
             guide.dropLostPlacement()

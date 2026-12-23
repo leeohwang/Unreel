@@ -185,7 +185,7 @@ extension HiveScene {
     /// The middle, half width and height of something builders work on.
     private func workplace(_ id: UUID) -> (middle: CGPoint, half: CGFloat, top: CGFloat)? {
         if let figure = figures[id] { return (figure.middle, HiveLayout.halfWidth(figure.kind), figure.node.topHeight) }
-        if let twig = twigs[id] { return (twig.node.position, 44, 24) }
+        if let twig = twigs[id] { return (twig.node.position, 70, 24) }
         return nil
     }
 
