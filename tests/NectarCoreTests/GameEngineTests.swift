@@ -239,6 +239,7 @@ final class GameEngineTests: XCTestCase {
         var s = GameState(now: at(5, 22))
         s.honey = 1000
         s.placed?[0].level = 3
+        s.bees = 0 // no builders, so only vigor and the night shift set the pace
         XCTAssertNil(s.upgrade(id(s, .nectarCells), now: at(5, 22))) // 15 minutes of work
         s.builds[0].remainingWork = 10 * 3600
         // Put to bed on time at 22:30: double speed until 7:00.
