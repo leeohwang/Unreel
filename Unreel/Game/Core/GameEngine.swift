@@ -178,6 +178,7 @@ extension GameState {
             for trip in trips where trip.returnsAt <= clock {
                 settleNectar(nectar + nectarWaiting + trip.nectar)
                 events.append(.foragersReturned(scout: trip.scout, nectar: trip.nectar))
+                scoutCameHome(trip, calendar: calendar)
             }
             trips.removeAll { $0.returnsAt <= clock }
         }
@@ -546,9 +547,11 @@ extension GameState {
 
     private mutating func sendForagers(nectar: Double, title: String, now: Date, tripMinutes: Int?) -> ForagerTrip {
         let minutes = tripMinutes ?? Int.random(in: Balance.tripMinutes)
-        let scout = GameState.scoutNames[(trips.count + tasks.filter(\.isDone).count) % GameState.scoutNames.count]
-        let trip = ForagerTrip(scout: scout, nectar: nectar, leftAt: now,
+        let names = scouts.map(\.name)
+        let scout = names[(trips.count + tasks.filter(\.isDone).count) % names.count]
+        var trip = ForagerTrip(scout: scout, nectar: nectar, leftAt: now,
                                returnsAt: now.addingTimeInterval(Double(minutes) * 60), taskTitle: title)
+        if introDone { trip.patchID = pickPatch(for: scout) }
         trips.append(trip)
         return trip
     }
