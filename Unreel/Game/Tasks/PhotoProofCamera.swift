@@ -36,20 +36,19 @@ struct PhotoProofSheet: View {
 #if targetEnvironment(simulator)
 /// The simulator has no camera: this hands in a plain picture instead.
 private struct TestPhotoView: View {
-    @Environment(\.colorScheme) private var scheme
     let onImage: (UIImage?) -> Void
 
     var body: some View {
         VStack(spacing: 16) {
             Button("Use a test photo") { onImage(testPhoto()) }
-                .buttonStyle(HoneyButtonStyle())
+                .buttonStyle(ChunkyButtonStyle(isWide: true))
             Button("Cancel") { onImage(nil) }
-                .foregroundStyle(TaskStyle.text(scheme))
+                .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.gray, isWide: true))
         }
         .frame(maxWidth: 360)
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(TaskStyle.background(scheme).ignoresSafeArea())
+        .background { GameBackdrop() }
     }
 
     private func testPhoto() -> UIImage {
@@ -63,26 +62,24 @@ private struct TestPhotoView: View {
 #else
 /// Shown when the camera is missing or not allowed.
 private struct NoCameraView: View {
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.openURL) private var openURL
     let onClose: () -> Void
 
     var body: some View {
         VStack(spacing: 16) {
             Text("Nectar can't use the camera")
-                .font(.headline)
-                .foregroundStyle(TaskStyle.text(scheme))
+                .font(GameUI.font(18))
             Button("Open Settings") {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
-            .buttonStyle(HoneyButtonStyle())
+            .buttonStyle(ChunkyButtonStyle(isWide: true))
             Button("Cancel", action: onClose)
-                .foregroundStyle(TaskStyle.text(scheme))
+                .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.gray, isWide: true))
         }
         .frame(maxWidth: 360)
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(TaskStyle.background(scheme).ignoresSafeArea())
+        .background { GameBackdrop() }
     }
 }
 

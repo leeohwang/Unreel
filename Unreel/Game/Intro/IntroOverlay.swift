@@ -81,43 +81,22 @@ private struct IntroReading: View {
     }
 
     private var bubble: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(verbatim: line.speaker.name)
-                .font(.subheadline.weight(.heavy))
-                .foregroundStyle(isOnRight ? Color(red: 0.70, green: 0.20, blue: 0.16) : Color(red: 0.62, green: 0.38, blue: 0.04))
-                .accessibilityHidden(true)
-            Text(revealed)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Art.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel(Text(verbatim: "\(line.speaker.name): \(line.text)"))
-            if let title = line.button {
-                Button { IntroDirector.shared.continueReading() } label: { Text(verbatim: title) }
-                    .buttonStyle(HoneyButtonStyle())
-            } else {
-                Button { tapped() } label: {
-                    HStack(spacing: 5) {
-                        Text(verbatim: IntroScript.tapToContinue)
-                        Image(systemName: "chevron.right.2")
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Art.ink.opacity(0.65))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .contentShape(Rectangle())
+        IntroBubble(speaker: line.speaker, hasTail: true) {
+            VStack(alignment: .leading, spacing: 12) {
+                IntroSpeechText(text: revealed)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityLabel(Text(verbatim: "\(line.speaker.name): \(line.text)"))
+                if let title = line.button {
+                    Button { IntroDirector.shared.continueReading() } label: { Text(verbatim: title) }
+                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.green, size: .regular, isWide: true))
+                } else {
+                    Button { tapped() } label: { Image(systemName: "chevron.right.2") }
+                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.green, size: .small))
+                        .accessibilityLabel(Text(verbatim: IntroScript.continueLabel))
+                        .opacity(isComplete ? 1 : 0)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .buttonStyle(.plain)
-                .opacity(isComplete ? 1 : 0)
-                .accessibilityLabel(Text(verbatim: IntroScript.continueLabel))
             }
-        }
-        .padding(18)
-        .background { RoundedRectangle(cornerRadius: 24).fill(Art.comb).shadow(color: .black.opacity(0.3), radius: 8, y: 3) }
-        .overlay(alignment: isOnRight ? .bottomTrailing : .bottomLeading) {
-            IntroBubbleTail()
-                .fill(Art.comb)
-                .frame(width: 30, height: 18)
-                .offset(x: isOnRight ? -70 : 70, y: 17)
         }
         .padding(.bottom, 20)
         // Taps on the bubble itself count too; its buttons still come first.
@@ -155,13 +134,93 @@ private struct IntroReading: View {
     }
 }
 
+// MARK: - Bubbles
+
+/// A cream speech bubble with a thick dark edge and the speaker's name on a tag at the top.
+struct IntroBubble<Content: View>: View {
+    let speaker: IntroSpeaker
+    /// A point at the bottom, toward the speaker standing below.
+    var hasTail = false
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: speaker.isOnRight ? .trailing : .leading, spacing: -13) {
+            nameTag
+                .padding(.horizontal, 16)
+                .zIndex(1)
+            content()
+                .padding(.horizontal, 16)
+                .padding(.top, 22)
+                .padding(.bottom, 14)
+                .background {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous).fill(GameUI.Palette.panel)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(GameUI.Palette.edge, lineWidth: 2.5)
+                        .allowsHitTesting(false)
+                }
+                .overlay(alignment: speaker.isOnRight ? .bottomTrailing : .bottomLeading) {
+                    if hasTail { tail }
+                }
+        }
+    }
+
+    private var nameTag: some View {
+        Text(verbatim: speaker.name)
+            .font(GameUI.font(15))
+            .foregroundStyle(.white)
+            .gameOutline()
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(height: 26)
+            .background {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(speaker.isOnRight ? GameUI.Palette.red : GameUI.Palette.honey)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(GameUI.Palette.edge, lineWidth: 2.5)
+            }
+            .accessibilityHidden(true)
+    }
+
+    /// Starts just inside the bubble, so it opens the edge above it.
+    private var tail: some View {
+        ZStack {
+            IntroBubbleTail().fill(GameUI.Palette.panel)
+            IntroBubbleTail().stroke(GameUI.Palette.edge, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
+        }
+        .frame(width: 30, height: 20)
+        .offset(x: speaker.isOnRight ? -70 : 70, y: 17)
+        .allowsHitTesting(false)
+    }
+}
+
+/// What a character says. Grows with the text size the player has set.
+struct IntroSpeechText: View {
+    let text: AttributedString
+    @ScaledMetric(relativeTo: .headline) private var size: CGFloat = 17
+
+    init(text: AttributedString) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(GameUI.font(size, weight: .bold))
+            .foregroundStyle(Art.ink)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Two sides of a triangle. The top stays open, so its edge has no line there.
 private struct IntroBubbleTail: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
         path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-        path.closeSubpath()
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
         return path
     }
 }

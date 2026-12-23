@@ -1,35 +1,7 @@
 import SwiftUI
 
-/// "2x" and the nectar a task pays.
-struct PayBadge: View {
-    let confirm: Confirmation
-    let nectar: Double
-
-    private var multiple: Int {
-        switch confirm {
-        case .selfReported: return 1
-        case .proven: return 2
-        case .measured: return 3
-        }
-    }
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Text("\(multiple)x").fontWeight(.bold)
-            ResourceIcon(resource: .nectar, size: 13)
-            Text("\(Int(nectar))").monospacedDigit()
-        }
-        .font(.caption)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(TaskStyle.accent.opacity(0.18), in: Capsule())
-        .fixedSize()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Pays \(Int(nectar)) nectar"))
-    }
-}
-
-/// One of today's tasks. Only the circle is a button, so scrolling never ticks by accident.
+/// One of today's tasks: its title, its pay and a check button. Only the check
+/// is a button, so scrolling never ticks by accident.
 struct TaskRow: View {
     let task: TaskItem
     /// Why it can't be ticked right now, or nil when it can.
@@ -40,6 +12,7 @@ struct TaskRow: View {
     let onTick: () -> Void
 
     private var pay: Double {
+        if task.isDone { return task.nectarPaid }
         if task.confirm == .selfReported && !fullPay { return Balance.selfReportedOverLimitNectar }
         return Balance.nectar(for: task.confirm, plannedAhead: task.plannedAhead)
     }
@@ -51,68 +24,68 @@ struct TaskRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            leading
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(task.title)
-                        .strikethrough(task.isDone)
-                        .foregroundStyle(task.isDone ? .secondary : .primary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: task.title)
+                    .font(GameUI.font(17, weight: .bold))
+                    .strikethrough(task.isDone)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    GameChip { Amount(.nectar, pay) }
+                    if task.confirm == .proven {
+                        mark(task.proof.map { ProofText.symbol($0.kind) } ?? "book.closed.fill").accessibilityHidden(true)
+                    }
                     if task.habitID != nil {
-                        Image(systemName: "repeat")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .accessibilityLabel(Text("Repeats every day"))
+                        mark("repeat").accessibilityLabel(Text("Repeats every day"))
                     }
                 }
-                if !task.isDone, let status {
-                    Text(status)
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
             }
-            Spacer(minLength: 8)
-            if task.isDone {
-                HStack(spacing: 4) {
-                    Text("+\(Int(task.nectarPaid))").monospacedDigit()
-                    ResourceIcon(resource: .nectar, size: 14)
-                }
-                .font(.subheadline.weight(.semibold))
-                .fixedSize()
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Paid \(Int(task.nectarPaid)) nectar"))
-            } else {
-                PayBadge(confirm: task.confirm, nectar: pay)
-            }
+            Spacer(minLength: 0)
+            control
         }
-        .padding(.vertical, 4)
+        .opacity(task.isDone ? 0.65 : 1)
     }
 
-    @ViewBuilder private var leading: some View {
+    private func mark(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 14, weight: .heavy))
+            .foregroundStyle(GameUI.Palette.header)
+    }
+
+    @ViewBuilder private var control: some View {
         if task.isDone {
             Image(systemName: "checkmark.circle.fill")
-                .font(.title2)
-                .foregroundStyle(TaskStyle.accent)
-                .frame(width: 36, height: 36)
+                .font(.system(size: 30, weight: .heavy))
+                .foregroundStyle(GameUI.Palette.green)
+                .frame(width: 44, height: 44)
                 .accessibilityLabel(Text("Done"))
         } else if task.confirm == .measured {
+            // Nothing to press: the phone ticks this one.
             Image(systemName: task.measure.map { TaskText.symbol($0) } ?? "iphone")
-                .font(.title3)
-                .foregroundStyle(TaskStyle.accent)
-                .frame(width: 36, height: 36)
-                .accessibilityHidden(true)
+                .font(.system(size: 20, weight: .heavy))
+                .foregroundStyle(GameUI.Palette.header)
+                .frame(width: 44, height: 44)
+                .accessibilityLabel(Text("Your phone confirms this one"))
         } else {
-            // Still tappable while it has to wait: the tap then explains why.
+            // Still tappable while it has to wait: the tap then says why.
             Button(action: onTick) {
-                Image(systemName: block == nil ? "circle" : "circle.dotted")
-                    .font(.title2)
-                    .foregroundStyle(block == nil ? TaskStyle.accent : Color.secondary)
-                    .frame(width: 36, height: 36)
-                    .contentShape(Rectangle())
+                checkLabel.frame(minWidth: 32, minHeight: 26)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(ChunkyButtonStyle(color: block == nil ? GameUI.Palette.green : GameUI.Palette.gray, size: .small))
+            .fixedSize()
             .accessibilityLabel(Text("Tick \(task.title)"))
-            .accessibilityValue(Text(status ?? ""))
+            .accessibilityValue(Text(verbatim: status ?? ""))
+        }
+    }
+
+    @ViewBuilder private var checkLabel: some View {
+        if let block {
+            if let wait = TaskText.wait(block, now: now) {
+                Text(verbatim: wait).monospacedDigit()
+            } else {
+                Image(systemName: block == .hiveAsleep ? "moon.fill" : "clock.fill")
+            }
+        } else {
+            Image(systemName: "checkmark").font(.system(size: 18, weight: .black))
         }
     }
 }
@@ -122,22 +95,32 @@ struct TripRow: View {
     let trip: ForagerTrip
     let now: Date
 
+    private var share: Double {
+        let length = trip.returnsAt.timeIntervalSince(trip.leftAt)
+        guard length > 0 else { return 1 }
+        return now.timeIntervalSince(trip.leftAt) / length
+    }
+
     var body: some View {
         HStack(spacing: 12) {
-            ResourceIcon(resource: .nectar, size: 22)
-                .frame(width: 36)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("\(trip.scout) found \(Int(trip.nectar)) nectar")
-                Text(trip.taskTitle).font(.caption).foregroundStyle(.secondary)
+            BeeIcon(size: 34)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(verbatim: trip.scout)
+                        .font(GameUI.font(16, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    GameChip { Amount(.nectar, trip.nectar) }
+                    GameChip {
+                        Image(systemName: "clock.fill")
+                        Text(verbatim: TaskText.clock(until: trip.returnsAt, now: now)).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("Back in \(TaskText.minutes(until: trip.returnsAt, now: now)) min"))
+                }
+                GameProgressBar(share: share, color: GameUI.Palette.honey, height: 12)
             }
-            Spacer(minLength: 8)
-            Text(TaskText.clock(until: trip.returnsAt, now: now))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .fixedSize()
-                .accessibilityLabel(Text("Back in \(TaskText.minutes(until: trip.returnsAt, now: now)) min"))
         }
-        .padding(.vertical, 4)
     }
 }

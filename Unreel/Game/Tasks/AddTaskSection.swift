@@ -3,10 +3,9 @@ import SwiftUI
 /// The field that writes a new task for today, and the way to add a measured one.
 struct AddTaskSection: View {
     @EnvironmentObject private var game: GameStore
-    @Environment(\.colorScheme) private var scheme
     @State private var title = ""
     @State private var repeats = false
-    /// Nil is a plain tick.
+    /// How the new task is confirmed: nil is a plain tick.
     @State private var proofKind: ProofKind?
     @State private var focusMinutes = 25
     @FocusState private var focused: Bool
@@ -20,32 +19,51 @@ struct AddTaskSection: View {
 
     var body: some View {
         Section {
-            HStack {
-                TextField("What will you do today?", text: $title)
-                    .focused($focused)
-                    .submitLabel(.done)
-                    .onSubmit(add)
-                Button(action: add) {
-                    Image(systemName: "plus.circle.fill").font(.title2)
+            VStack(spacing: 12) {
+                HStack(spacing: 10) {
+                    TextField("New task", text: $title, prompt: Text("New task").foregroundColor(Art.ink.opacity(0.5)))
+                        .font(GameUI.font(17, weight: .bold))
+                        .foregroundStyle(Art.ink)
+                        .tint(GameUI.Palette.header)
+                        .focused($focused)
+                        .submitLabel(.done)
+                        .onSubmit(add)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.75))
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(GameUI.Palette.edge, lineWidth: 2)
+                        }
+                    Button(action: add) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 18, weight: .black))
+                            .frame(minWidth: 24, minHeight: 26)
+                    }
+                    .buttonStyle(ChunkyButtonStyle(size: .small))
+                    .disabled(trimmed.isEmpty)
+                    .accessibilityLabel(Text("Add task"))
                 }
-                .buttonStyle(.borderless)
-                .tint(TaskStyle.accent)
-                .disabled(trimmed.isEmpty)
-                .accessibilityLabel(Text("Add task"))
+                ProofChoice(kind: $proofKind, minutes: $focusMinutes)
+                HStack(spacing: 10) {
+                    Button { repeats.toggle() } label: {
+                        Label("Daily", systemImage: repeats ? "checkmark" : "repeat")
+                    }
+                    .buttonStyle(ChunkyButtonStyle(color: repeats ? GameUI.Palette.green : GameUI.Palette.gray,
+                                                   size: .small, isWide: true))
+                    .accessibilityLabel(Text("Repeat every day"))
+                    .accessibilityAddTraits(repeats ? .isSelected : [])
+                    Button(action: onAddMeasured) {
+                        Label("Measured", systemImage: "iphone")
+                    }
+                    .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.blue, size: .small, isWide: true))
+                    .accessibilityLabel(Text("Add a measured task"))
+                }
             }
-            ProofChoice(kind: $proofKind, minutes: $focusMinutes)
-            Toggle("Repeat every day", isOn: $repeats)
-                .tint(TaskStyle.accent)
-            Button(action: onAddMeasured) {
-                Label("Add a measured task", systemImage: "iphone")
-            }
-            .tint(TaskStyle.accent)
-        } header: {
-            Text("Add a task")
-        } footer: {
-            Text("You can tick a new task 15 minutes after you write it. Tasks planned the evening before pay more and are ready right away.")
+            .taskCard()
         }
-        .listRowBackground(TaskStyle.card(scheme))
     }
 
     private func add() {
@@ -58,15 +76,13 @@ struct AddTaskSection: View {
         title = ""
         repeats = false
         proofKind = nil
-        focusMinutes = 25
         focused = false
     }
 }
 
-/// The tasks the phone can confirm, each with a line on how it does that.
+/// The tasks the phone can confirm.
 struct MeasuredTaskPicker: View {
     @EnvironmentObject private var game: GameStore
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
 
     private var available: [Measure] {
@@ -76,11 +92,16 @@ struct MeasuredTaskPicker: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
+        VStack(spacing: 0) {
+            GameHeader(title: Text("Measured"), onClose: { dismiss() })
+            ScrollView {
+                VStack(spacing: 10) {
                     if available.isEmpty {
-                        Text("You have added every measured task. Your phone is keeping an eye on all of them.")
+                        Text("All added")
+                            .font(GameUI.font(18))
+                            .foregroundStyle(.white)
+                            .gameOutline()
+                            .padding(.top, 32)
                     }
                     ForEach(available, id: \.self) { measure in
                         Button {
@@ -89,23 +110,14 @@ struct MeasuredTaskPicker: View {
                             row(measure)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityHint(Text(verbatim: TaskText.howConfirmed(measure, targets: game.state.targets)))
                     }
-                } footer: {
-                    Text("Measured tasks repeat every day and pay the most, because your phone confirms them for you.")
                 }
-                .listRowBackground(TaskStyle.card(scheme))
-            }
-            .scrollContentBackground(.hidden)
-            .background(TaskStyle.background(scheme).ignoresSafeArea())
-            .navigationTitle(Text("Measured tasks"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
+                .padding(14)
+                .frame(maxWidth: .infinity)
             }
         }
-        .tint(TaskStyle.accent)
+        .background { GameBackdrop() }
     }
 
     private func add(_ measure: Measure) {
@@ -124,23 +136,48 @@ struct MeasuredTaskPicker: View {
         }
     }
 
+    /// The number the player has to reach, for the goals that have one.
+    private func goalText(_ measure: Measure) -> String? {
+        let targets = game.state.targets
+        switch measure {
+        case .steps: return GameUI.whole(Double(targets.stepGoal))
+        case .sleepGoal: return GameTime.short(targets.goalHours * 3600)
+        case .bedtimeKept, .lockOn, .workout: return nil
+        }
+    }
+
     private func row(_ measure: Measure) -> some View {
         HStack(spacing: 12) {
             Image(systemName: TaskText.symbol(measure))
-                .font(.title3)
-                .foregroundStyle(TaskStyle.accent)
+                .font(.system(size: 22, weight: .heavy))
+                .foregroundStyle(GameUI.Palette.header)
                 .frame(width: 36)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(measure.title)
-                Text(TaskText.howConfirmed(measure, targets: game.state.targets))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: measure.title)
+                    .font(GameUI.font(17, weight: .bold))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    GameChip { Amount(.nectar, Balance.nectar(for: .measured, plannedAhead: false)) }
+                    if let goal = goalText(measure) {
+                        GameChip {
+                            Image(systemName: "target")
+                            Text(verbatim: goal)
+                        }
+                    }
+                }
             }
-            Spacer(minLength: 8)
-            PayBadge(confirm: .measured, nectar: Balance.nectar(for: .measured, plannedAhead: false))
+            Spacer(minLength: 0)
+            Image(systemName: "plus")
+                .font(.system(size: 18, weight: .black))
+                .foregroundStyle(.white)
+                .gameOutline()
+                .frame(width: 44, height: 40)
+                .background { ChunkySlab(color: GameUI.Palette.green, radius: 10, lip: 3) }
+                .accessibilityHidden(true)
         }
-        .padding(.vertical, 4)
+        .gamePanel(cornerRadius: 16, padding: 12)
         .contentShape(Rectangle())
     }
 }

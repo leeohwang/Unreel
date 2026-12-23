@@ -26,9 +26,16 @@ struct IntroCardView: View {
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: contentHeight)
             .background {
-                UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)
-                    .fill(Art.comb)
-                    .ignoresSafeArea(edges: .bottom)
+                ZStack {
+                    UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                        .fill(LinearGradient(colors: [GameUI.Palette.panel, GameUI.Palette.panelDeep], startPoint: .top, endPoint: .bottom))
+                    UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                        .strokeBorder(GameUI.Palette.edge, lineWidth: 2.5)
+                }
+                // Only the top edge shows; the others are just off the screen.
+                .padding(.horizontal, -3)
+                .padding(.bottom, -3)
+                .ignoresSafeArea(edges: .bottom)
             }
             // The keyboard may leave little room: the panel gets it before the bubble does.
             .layoutPriority(1)
@@ -46,13 +53,11 @@ struct IntroCardView: View {
                 .frame(width: 104, height: 113)
                 .introDebugSkip(line.speaker)
                 .accessibilityHidden(true)
-            Text(verbatim: line.text)
-                .font(.headline)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(14)
-                .background { RoundedRectangle(cornerRadius: 18).fill(Art.comb).shadow(color: .black.opacity(0.25), radius: 5, y: 2) }
-                .padding(.bottom, 26)
-                .accessibilityLabel(Text(verbatim: "\(line.speaker.name): \(line.text)"))
+            IntroBubble(speaker: line.speaker) {
+                IntroSpeechText(text: AttributedString(line.text))
+                    .accessibilityLabel(Text(verbatim: "\(line.speaker.name): \(line.text)"))
+            }
+            .padding(.bottom, 26)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
@@ -92,13 +97,13 @@ private struct IntroTaskCard: View {
                 .accessibilityLabel(Text("Your task for today"))
                 .accessibilityHint(Text(verbatim: "\(IntroScript.taskPrefix) \(IntroScript.taskIdeas[0])"))
         }
-        .font(.title3)
+        .font(GameUI.font(19, weight: .bold))
         .introField()
         .contentShape(Rectangle())
         .onTapGesture { isTyping = true }
 
         Button(action: add) { Text(verbatim: IntroScript.taskButton) }
-            .buttonStyle(HoneyButtonStyle())
+            .buttonStyle(IntroCardStyle.confirm)
             .disabled(!isLongEnough)
     }
 
@@ -158,19 +163,18 @@ private struct IntroTickCard: View {
         let isDone = task?.isDone ?? false
         Button { director.tick() } label: {
             HStack(spacing: 14) {
-                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 34, weight: .semibold))
-                    .foregroundStyle(Art.Resource.honey.color)
-                    .contentTransition(.symbolEffect(.replace))
+                checkbox(isDone: isDone)
                 Text(verbatim: task?.title ?? "")
-                    .font(.title3.weight(.semibold))
+                    .font(GameUI.font(19, weight: .bold))
                     .strikethrough(isDone)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .foregroundStyle(Art.ink)
-            .introField()
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Art.Resource.honey.color, lineWidth: 3))
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { ChunkySlab(color: isDone ? GameUI.Palette.tile : GameUI.Palette.honey, radius: 14, lip: 5) }
+            .padding(.bottom, 5)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -185,11 +189,22 @@ private struct IntroTickCard: View {
         }
         // Room for the arrow.
         .padding(.top, 40)
+    }
 
-        Text(verbatim: IntroScript.tickNote)
-            .font(.subheadline)
-            .foregroundStyle(Art.ink.opacity(0.75))
-            .fixedSize(horizontal: false, vertical: true)
+    private func checkbox(isDone: Bool) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(isDone ? GameUI.Palette.green : Color.white)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(GameUI.Palette.edge, lineWidth: 2.5)
+            if isDone {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 18, weight: .black))
+                    .foregroundStyle(.white)
+                    .gameOutline()
+            }
+        }
+        .frame(width: 34, height: 34)
     }
 }
 
@@ -202,7 +217,7 @@ private struct IntroNameCard: View {
     var body: some View {
         HStack {
             TextField(IntroScript.nameSuggestion, text: $name)
-                .font(.title3.weight(.semibold))
+                .font(GameUI.font(19, weight: .bold))
                 .focused($isTyping)
                 .submitLabel(.done)
                 .onSubmit(save)
@@ -225,7 +240,7 @@ private struct IntroNameCard: View {
         .introField()
 
         Button(action: save) { Text(verbatim: IntroScript.nameButton) }
-            .buttonStyle(HoneyButtonStyle())
+            .buttonStyle(IntroCardStyle.confirm)
     }
 
     private func save() {
@@ -243,40 +258,24 @@ private struct IntroSleepCard: View {
 
     var body: some View {
         VStack(spacing: 10) { SleepTargetRows() }
+            .font(GameUI.font(16, weight: .bold))
             .introField()
 
         if offersHealth {
-            VStack(alignment: .leading, spacing: 4) {
-                HealthConnectButton { offersHealth = false }
-                    .font(.headline)
-                    .buttonStyle(.bordered)
-                    .tint(IntroCardStyle.link)
-                reason(IntroScript.healthReason)
-            }
+            HealthConnectButton { offersHealth = false }
+                .buttonStyle(IntroCardStyle.option)
         }
         if offersAlerts {
-            VStack(alignment: .leading, spacing: 4) {
-                Button { askForAlerts() } label: {
-                    Label { Text(verbatim: IntroScript.alertsButton) } icon: { Image(systemName: "bell.fill") }
-                }
-                .font(.headline)
-                .buttonStyle(.bordered)
-                .tint(IntroCardStyle.link)
-                .disabled(isAsking)
-                reason(IntroScript.alertsReason)
+            Button { askForAlerts() } label: {
+                Label { Text(verbatim: IntroScript.alertsButton) } icon: { Image(systemName: "bell.fill") }
             }
+            .buttonStyle(IntroCardStyle.option)
+            .disabled(isAsking)
         }
 
         Button { IntroDirector.shared.sleepIsSet() } label: { Text(verbatim: IntroScript.sleepButton) }
-            .buttonStyle(HoneyButtonStyle())
+            .buttonStyle(IntroCardStyle.confirm)
             .task { offersAlerts = await GameAlerts.status() == .notDetermined }
-    }
-
-    private func reason(_ text: String) -> some View {
-        Text(verbatim: text)
-            .font(.footnote)
-            .foregroundStyle(Art.ink.opacity(0.75))
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func askForAlerts() {
@@ -293,14 +292,28 @@ private struct IntroSleepCard: View {
 // MARK: - Looks
 
 private enum IntroCardStyle {
-    /// Honey, dark enough to read on the light panel.
-    static let link = Color(red: 0.62, green: 0.38, blue: 0.04)
+    /// The button that finishes a card.
+    static var confirm: ChunkyButtonStyle { ChunkyButtonStyle(color: GameUI.Palette.green, size: .large, isWide: true) }
+    /// Something the player may also do.
+    static var option: ChunkyButtonStyle { ChunkyButtonStyle(color: GameUI.Palette.blue, size: .regular, isWide: true) }
 }
 
 private extension View {
+    /// A white box set into the panel, with a dark edge.
     func introField() -> some View {
         padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 16))
+            .background {
+                ZStack {
+                    // The darker shape shows as a shadow along the top.
+                    RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color(red: 0.86, green: 0.83, blue: 0.76))
+                    RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white).padding(.top, 6)
+                }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .strokeBorder(GameUI.Palette.edge, lineWidth: 2.5)
+                    .allowsHitTesting(false)
+            }
     }
 }

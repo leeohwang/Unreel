@@ -4,7 +4,6 @@ import UIKit
 /// The focus timer: starts a session for a task, counts it down, and collects its pay.
 struct FocusScreen: View {
     @EnvironmentObject private var game: GameStore
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -70,7 +69,7 @@ struct FocusScreen: View {
             content(phase, now: Date())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(TaskStyle.background(scheme).ignoresSafeArea())
+        .background { GameBackdrop() }
         .confirmationDialog(Text("Give up this session?"), isPresented: $givingUp, titleVisibility: .visible) {
             Button("Give up", role: .destructive, action: giveUp)
             Button("Keep going", role: .cancel) {}
@@ -86,36 +85,37 @@ struct FocusScreen: View {
         layout {
             dial(phase, now: now)
             VStack(spacing: 16) {
-                Text(task.title)
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(TaskStyle.text(scheme))
+                Text(verbatim: task.title)
+                    .font(GameUI.font(22))
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
+                    .minimumScaleFactor(0.7)
                 controls(phase)
             }
-            .frame(maxWidth: 360)
+            .frame(maxWidth: 320)
         }
-        .padding(24)
+        .gamePanel(cornerRadius: 22, padding: 20)
+        .environment(\.colorScheme, .light)
+        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func dial(_ phase: Phase, now: Date) -> some View {
         ZStack {
             Circle()
-                .stroke(TaskStyle.accent.opacity(0.2), lineWidth: 14)
+                .stroke(GameUI.Palette.track, lineWidth: 14)
             Circle()
                 .trim(from: 0, to: filled(phase, now: now))
-                .stroke(TaskStyle.accent, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .stroke(GameUI.Palette.honey, style: StrokeStyle(lineWidth: 14, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             dialFace(phase, now: now)
-                .foregroundStyle(TaskStyle.text(scheme))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .padding(28)
         }
         .padding(7)
         .aspectRatio(1, contentMode: .fit)
-        .frame(maxWidth: 320, maxHeight: 320)
+        .frame(maxWidth: 280, maxHeight: 280)
     }
 
     /// How much of the ring is filled: the share of the time that is left.
@@ -133,13 +133,13 @@ struct FocusScreen: View {
         switch phase {
         case .ready:
             VStack(spacing: 0) {
-                Text("\(minutes)").font(.system(size: 80, weight: .bold, design: .rounded))
-                Text("min").font(.title3.weight(.semibold))
+                Text(verbatim: "\(minutes)").font(GameUI.font(72))
+                Text("min").font(GameUI.font(18))
             }
             .accessibilityElement(children: .combine)
         case .running(let session):
             Text(TaskText.clock(until: session.endsAt, now: now))
-                .font(.system(size: 64, weight: .bold, design: .rounded))
+                .font(GameUI.font(60))
                 .monospacedDigit()
                 .accessibilityLabel(Text("Time left"))
                 .accessibilityValue(Text(TaskText.clock(until: session.endsAt, now: now)))
@@ -152,14 +152,7 @@ struct FocusScreen: View {
                 .font(.system(size: 80, weight: .bold))
                 .accessibilityHidden(true)
         case .collected(let nectar):
-            HStack(spacing: 8) {
-                Text("+\(nectar)")
-                    .font(.system(size: 64, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                ResourceIcon(resource: .nectar, size: 48)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Paid \(nectar) nectar"))
+            Amount(.nectar, Double(nectar), size: 44)
         }
     }
 
@@ -168,52 +161,45 @@ struct FocusScreen: View {
         case .ready:
             modeLabel(locked: FocusLock.canLock)
             if let problem {
-                Text(problem)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                Text(verbatim: problem).font(GameUI.font(15, weight: .bold))
             }
-            Button("Start", action: start)
-                .buttonStyle(HoneyButtonStyle())
-            Button("Cancel") { dismiss() }
-                .foregroundStyle(TaskStyle.text(scheme))
+            HStack(spacing: 10) {
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.gray, isWide: true))
+                Button("Start", action: start)
+                    .buttonStyle(ChunkyButtonStyle(isWide: true))
+            }
         case .running(let session):
             modeLabel(locked: session.locked)
-            if session.locked {
-                // The lock holds without Nectar on screen, so the session goes on.
-                Button("Hide") { dismiss() }
-                    .buttonStyle(HoneyButtonStyle())
+            HStack(spacing: 10) {
+                Button("Give up") { givingUp = true }
+                    .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.red, size: .small, isWide: true))
+                if session.locked {
+                    // The lock holds without Nectar on screen, so the session goes on.
+                    Button("Hide") { dismiss() }
+                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.gray, size: .small, isWide: true))
+                }
             }
-            Button("Give up") { givingUp = true }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
         case .finished:
             Button("Collect", action: collect)
-                .buttonStyle(HoneyButtonStyle())
+                .buttonStyle(ChunkyButtonStyle(size: .large, isWide: true))
         case .lost(let locked):
-            Text("Session lost")
-                .font(.headline)
-                .foregroundStyle(TaskStyle.text(scheme))
             lostReason(locked: locked)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(GameUI.font(16, weight: .bold))
                 .multilineTextAlignment(.center)
-            Button("Done") { clearLost(locked: locked) }
-                .buttonStyle(HoneyButtonStyle())
+            Button("OK") { clearLost(locked: locked) }
+                .buttonStyle(ChunkyButtonStyle(isWide: true))
         case .collected:
-            Button("Done") { dismiss() }
-                .buttonStyle(HoneyButtonStyle())
+            Button("OK") { dismiss() }
+                .buttonStyle(ChunkyButtonStyle(isWide: true))
         }
     }
 
     private func modeLabel(locked: Bool) -> some View {
-        Label {
-            locked ? Text("Your locked apps stay locked") : Text("Keep Nectar open")
-        } icon: {
-            Image(systemName: locked ? "lock.fill" : "iphone").foregroundStyle(TaskStyle.accent)
+        GameChip {
+            Image(systemName: locked ? "lock.fill" : "iphone")
+            locked ? Text("Apps locked") : Text("Keep Nectar open")
         }
-        .font(.subheadline)
-        .foregroundStyle(TaskStyle.text(scheme))
     }
 
     private func lostReason(locked: Bool) -> Text {
@@ -224,8 +210,7 @@ struct FocusScreen: View {
 
     private func start() {
         if let block = game.startFocus(task) {
-            let text = ProofText.explanation(block, now: Date())
-            problem = text.isEmpty ? String(localized: "This task can't be started now.") : text
+            problem = ProofText.reason(block) ?? String(localized: "Not now")
         } else {
             problem = nil
         }

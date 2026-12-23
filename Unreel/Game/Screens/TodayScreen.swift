@@ -7,7 +7,6 @@ import UIKit
 /// keeps its countdowns moving.
 struct TodayScreen: View {
     @EnvironmentObject var game: GameStore
-    @Environment(\.colorScheme) private var scheme
 
     @State private var notice: Notice?
     @State private var habitToRemove: TaskItem?
@@ -18,8 +17,9 @@ struct TodayScreen: View {
 
     private struct Notice: Equatable {
         let id = UUID()
-        let text: String
-        let sent: Bool
+        var result: GameState.TickResult?
+        /// For a proven task that has to wait.
+        var block: GameState.ProofBlock?
     }
 
     private var fullPayLeft: Int {
@@ -33,71 +33,69 @@ struct TodayScreen: View {
         let open = tasks.filter { !$0.isDone }
         let done = tasks.filter { $0.isDone }
 
-        NavigationStack {
+        VStack(spacing: 0) {
+            topStrip(now: now)
+            // A list only for its swipe to delete; its own look is switched off.
             List {
-                header(now: now)
-
                 Section {
-                    if let task = game.focusTask {
-                        FocusBar(task: task, status: game.focusStatus, now: now) { focusTask = task }
-                    }
                     if tasks.isEmpty { emptyState }
                     ForEach(open) { task in
                         openRow(task, now: now)
+                            .taskCard()
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button { remove(task) } label: { Label("Delete", systemImage: "trash") }
                                     .tint(.red)
                             }
                             .swipeActions(edge: .leading, allowsFullSwipe: false) { skipButton(task) }
                     }
+                    ForEach(game.skippedToday) { habit in
+                        SkippedRow(habit: habit) { withAnimation { game.unskipHabit(habit) } }
+                            .taskCard()
+                    }
                     ForEach(done) { task in
                         TaskRow(task: task, block: .alreadyDone, fullPay: true, now: now) {}
+                            .taskCard()
                     }
-                } header: {
-                    Text("Today's tasks")
-                } footer: {
-                    if !tasks.isEmpty { Text("Your bees add a little extra nectar to every trip.") }
                 }
-                .listRowBackground(TaskStyle.card(scheme))
-
-                if !game.skippedToday.isEmpty { skippedSection }
 
                 if !game.state.trips.isEmpty {
                     Section {
-                        ForEach(game.state.trips) { trip in TripRow(trip: trip, now: now) }
-                    } header: {
-                        Text("Out foraging")
+                        Text("Foraging")
+                            .font(GameUI.font(18))
+                            .foregroundStyle(.white)
+                            .gameOutline()
+                            .accessibilityAddTraits(.isHeader)
+                            .taskListRow()
+                        ForEach(game.state.trips) { trip in
+                            TripRow(trip: trip, now: now).taskCard()
+                        }
                     }
-                    .listRowBackground(TaskStyle.card(scheme))
                 }
 
                 AddTaskSection { pickingMeasured = true }
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .background(TaskStyle.background(scheme).ignoresSafeArea())
-            .navigationTitle(Text("Today"))
             .safeAreaInset(edge: .bottom) { noticeBar }
-            .confirmationDialog(Text("This task repeats every day."), isPresented: $askingAboutHabit,
-                                titleVisibility: .visible, presenting: habitToRemove) { task in
-                Button("Stop repeating and delete", role: .destructive) {
-                    endFocus(of: task)
-                    game.removeTask(task, stopRepeating: true)
-                }
-                Button("Keep it", role: .cancel) {}
-            } message: { _ in
-                Text("To leave it out only today, swipe and choose Skip today.")
+        }
+        .background { GameBackdrop() }
+        .confirmationDialog(Text("Delete daily task?"), isPresented: $askingAboutHabit,
+                            titleVisibility: .visible, presenting: habitToRemove) { task in
+            Button("Stop repeating", role: .destructive) {
+                endFocus(of: task)
+                game.removeTask(task, stopRepeating: true)
             }
-            .sheet(isPresented: $pickingMeasured) {
-                MeasuredTaskPicker().environmentObject(game)
-            }
-            .fullScreenCover(item: $focusTask) { task in
-                FocusScreen(task: task).environmentObject(game)
-            }
-            .fullScreenCover(item: $photoTask) { task in
-                PhotoProofSheet(task: task) { photoDone($0) }.environmentObject(game)
-            }
+            Button("Keep", role: .cancel) {}
+        }
+        .sheet(isPresented: $pickingMeasured) {
+            MeasuredTaskPicker().environmentObject(game)
+        }
+        .fullScreenCover(item: $focusTask) { task in
+            FocusScreen(task: task).environmentObject(game)
+        }
+        .fullScreenCover(item: $photoTask) { task in
+            PhotoProofSheet(task: task) { photoDone($0) }.environmentObject(game)
         }
         .task(id: notice?.id) {
             guard notice != nil else { return }
@@ -108,50 +106,69 @@ struct TodayScreen: View {
 
     // MARK: Parts
 
-    private func header(now: Date) -> some View {
-        // Before 4 am it is still the evening before in the hive.
-        let gameDate = now.addingTimeInterval(-Double(Balance.dayStartHour) * 3600)
-        let streak = game.state.streak
-        return Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(gameDate, format: .dateTime.weekday(.wide).month(.wide).day())
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(TaskStyle.text(scheme))
-                Label {
-                    streakText(streak)
-                } icon: {
-                    Image(systemName: "flame.fill").foregroundStyle(TaskStyle.accent)
-                }
-                Label {
-                    fullPayText
-                } icon: {
-                    Image(systemName: "checkmark.circle").foregroundStyle(TaskStyle.accent)
-                }
-                if game.state.isAsleep(at: now) {
-                    Label {
-                        Text("The hive is asleep. Ticks count again in the morning.")
-                    } icon: {
-                        Image(systemName: "moon.stars.fill").foregroundStyle(TaskStyle.accent)
-                    }
-                }
+    /// The title and the streak on the left, the nectar on the right.
+    private func topStrip(now: Date) -> some View {
+        HStack(spacing: 8) {
+            Text("Today")
+                .font(GameUI.font(26))
+                .foregroundStyle(.white)
+                .gameOutline()
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            GameChip {
+                Image(systemName: "flame.fill").foregroundStyle(streakIsSafe ? Color.orange : GameUI.Palette.gray)
+                Text(verbatim: "\(game.state.streak.count)")
             }
-            .font(.subheadline)
-            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Streak: \(game.state.streak.count) days"))
+            .accessibilityHint(streakIsSafe ? Text("Today is already counted.") : Text("One tick or a journal entry keeps it going."))
+            if game.state.isAsleep(at: now) {
+                GameChip { Image(systemName: "moon.stars.fill") }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("The hive is asleep. Ticks count again in the morning."))
+            }
+            Spacer(minLength: 0)
+            ResourceBar(resource: .nectar, value: game.state.nectar, cap: game.state.nectarCap, width: 116)
         }
-        .listRowBackground(TaskStyle.card(scheme))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background { GameUI.Palette.header.ignoresSafeArea(edges: .top) }
+        .overlay(alignment: .bottom) { Rectangle().fill(GameUI.Palette.edge).frame(height: 2.5) }
     }
 
-    private func streakText(_ streak: Streak) -> Text {
-        if streak.count == 0 { return Text("One tick or a journal entry starts your streak.") }
-        if streak.lastActionDay == game.today { return Text("Streak: \(streak.count). Today is already counted.") }
-        return Text("Streak: \(streak.count). One tick or a journal entry keeps it going.")
+    /// The flame is lit once today counts.
+    private var streakIsSafe: Bool { game.state.streak.lastActionDay == game.today }
+
+    private var emptyState: some View {
+        HStack(spacing: 10) {
+            BeeIcon(size: 34)
+            Text("No tasks yet").font(GameUI.font(17, weight: .bold))
+        }
+        .taskCard()
     }
 
-    private var fullPayText: Text {
-        switch fullPayLeft {
-        case 0: return Text("All full-pay ticks are used for today. More ticks still bring a little nectar.")
-        case 1: return Text("1 full-pay tick left today.")
-        default: return Text("\(fullPayLeft) full-pay ticks left today.")
+    @ViewBuilder private var noticeBar: some View {
+        if let notice {
+            GameChip {
+                if let result = notice.result { noticeContent(result) }
+                if let block = notice.block { blockContent(block) }
+            }
+            .padding(.bottom, 10)
+            .contentShape(Rectangle())
+            .onTapGesture { withAnimation { self.notice = nil } }
+            .accessibilityElement(children: .combine)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    /// Two words on why a proven task has to wait.
+    @ViewBuilder private func blockContent(_ block: GameState.ProofBlock) -> some View {
+        Image(systemName: block == .hiveAsleep ? "moon.fill" : "clock.fill")
+        if let reason = ProofText.reason(block) {
+            Text(verbatim: reason).font(GameUI.font(18))
+        }
+        if let wait = ProofText.wait(block, now: Date()) {
+            Text(verbatim: wait).font(GameUI.font(18)).monospacedDigit()
         }
     }
 
@@ -164,66 +181,35 @@ struct TodayScreen: View {
         }
     }
 
-    /// Only for habits, and not while their focus timer runs.
+    /// Only for daily tasks, and not while their focus timer runs.
     @ViewBuilder private func skipButton(_ task: TaskItem) -> some View {
         if task.habitID != nil, game.state.focus?.taskID != task.id {
             Button {
                 withAnimation { _ = game.skipHabit(task) }
             } label: {
-                Label("Skip today", systemImage: "forward.end")
+                Label("Skip today", systemImage: "forward.end.fill")
             }
-            .tint(TaskStyle.accent)
+            .tint(GameUI.Palette.blue)
         }
     }
 
-    private var skippedSection: some View {
-        Section {
-            ForEach(game.skippedToday) { habit in
-                HStack {
-                    Text(habit.title)
-                    Spacer(minLength: 8)
-                    Button("Bring back") { withAnimation { game.unskipHabit(habit) } }
-                        .buttonStyle(.borderless)
-                        .tint(TaskStyle.accent)
-                }
+    /// The nectar on its way and when it lands, or two words on why the tap did nothing.
+    @ViewBuilder private func noticeContent(_ result: GameState.TickResult) -> some View {
+        if case .sent(let trip) = result {
+            BeeIcon(size: 24)
+            Amount(.nectar, trip.nectar, size: 20)
+            Image(systemName: "clock.fill").padding(.leading, 8)
+            Text(verbatim: GameTime.short(trip.returnsAt.timeIntervalSinceNow))
+                .font(GameUI.font(18))
+                .monospacedDigit()
+        } else {
+            Image(systemName: result == .hiveAsleep ? "moon.fill" : "clock.fill")
+            if let reason = TaskText.reason(result) {
+                Text(verbatim: reason).font(GameUI.font(18))
             }
-        } header: {
-            Text("Skipped today")
-        }
-        .listRowBackground(TaskStyle.card(scheme))
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 10) {
-            ResourceIcon(resource: .honey, size: 40)
-                .accessibilityHidden(true)
-            Text("The foragers are ready to fly.")
-                .font(.headline)
-            Text("Add one small thing you want to do today. When you tick it off, they go out for nectar.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
-    }
-
-    @ViewBuilder private var noticeBar: some View {
-        if let notice {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: notice.sent ? "paperplane.fill" : "info.circle.fill")
-                    .foregroundStyle(TaskStyle.accent)
-                    .accessibilityHidden(true)
-                Text(notice.text)
-                    .font(.subheadline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            if let wait = TaskText.wait(result, now: Date()) {
+                Text(verbatim: wait).font(GameUI.font(18)).monospacedDigit()
             }
-            .padding(14)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .padding(.horizontal)
-            .padding(.bottom, 8)
-            .onTapGesture { withAnimation { self.notice = nil } }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 
@@ -231,28 +217,22 @@ struct TodayScreen: View {
 
     private func tick(_ task: TaskItem) {
         let result = game.tick(task)
-        var sent = false
         if case .sent = result {
-            sent = true
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
-        show(TaskText.explanation(result, now: Date()), sent: sent)
-    }
-
-    private func show(_ text: String, sent: Bool) {
-        guard !text.isEmpty else { return }
-        withAnimation { notice = Notice(text: text, sent: sent) }
+        let text = TaskText.explanation(result, now: Date())
+        withAnimation { notice = Notice(result: result) }
         UIAccessibility.post(notification: .announcement, argument: text)
     }
 
-    /// Opens a proven task's focus timer or camera, or explains why it has to wait.
+    /// Opens a proven task's focus timer or camera, or says why it has to wait.
     private func prove(_ task: TaskItem, _ plan: ProofPlan) {
         // A session whose task is gone would keep every other timer from starting.
         if game.state.focus != nil, game.focusTask == nil { game.cancelFocus() }
         if game.state.focus?.taskID == task.id {
             focusTask = task
         } else if let block = game.proofBlock(task) {
-            show(ProofText.explanation(block, now: Date()), sent: false)
+            withAnimation { notice = Notice(block: block) }
         } else if plan.kind == .focus {
             focusTask = task
         } else {
@@ -265,11 +245,9 @@ struct TodayScreen: View {
         switch result {
         case .sent(let trip)?:
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            show(TaskText.explanation(.sent(trip), now: Date()), sent: true)
-        case .blocked(.wrongKind)?:
-            show(String(localized: "The photo could not be saved. Please try again."), sent: false)
+            withAnimation { notice = Notice(result: .sent(trip)) }
         case .blocked(let block)?:
-            show(ProofText.explanation(block, now: Date()), sent: false)
+            withAnimation { notice = Notice(block: block) }
         case nil:
             break
         }

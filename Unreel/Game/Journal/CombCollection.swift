@@ -85,7 +85,7 @@ struct CombShelf: View {
         let frames = game.state.combFrames
         let months = Array(JournalDates.months(from: firstMonth, to: String(game.today.prefix(7))).reversed())
         JournalCard {
-            Text("Frames").font(.headline)
+            Text("Frames").font(GameUI.font(18))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(months, id: \.self) { month in
@@ -134,7 +134,7 @@ struct CombShelf: View {
 
     private func caption(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(.caption.weight(.semibold))
+            .font(GameUI.font(12))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.6)
@@ -153,20 +153,15 @@ struct NewFrameBanner: View {
                 CombFrameView(frame: frame, size: 72)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(JournalDates.monthName(frame.month)) comb complete").font(.headline)
-                    HStack(spacing: 4) {
-                        Text(verbatim: "+\(frame.royalJelly)").font(.headline).monospacedDigit()
-                        ResourceIcon(resource: .royalJelly)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("+\(frame.royalJelly) \(Art.Resource.royalJelly.name)"))
+                    Text(verbatim: JournalDates.monthTitle(frame.month))
+                        .font(GameUI.font(20)).lineLimit(1).minimumScaleFactor(0.7)
+                    Amount(.royalJelly, Double(frame.royalJelly), size: 24)
                 }
                 Spacer(minLength: 8)
                 Button("OK") {
                     withAnimation { game.markCombFramesSeen() }
                 }
-                .buttonStyle(HoneyButtonStyle())
-                .frame(width: 84)
+                .buttonStyle(ChunkyButtonStyle())
             }
         }
     }

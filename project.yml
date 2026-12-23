@@ -73,6 +73,9 @@ targets:
         NSMicrophoneUsageDescription: Record video with sound to post.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
+          # The game is landscape, Instagram portrait (see Orientation.swift).
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationPortrait
         # Message alerts: a best-effort inbox check when iOS allows (see MessageAlerts.swift).
         UIBackgroundModes:

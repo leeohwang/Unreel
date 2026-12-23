@@ -82,18 +82,18 @@ struct HiveScreen: View {
         ZStack {
             world
             VStack(spacing: 8) {
-                HiveHUD { gearMenu }
+                HiveHUD()
                 banners
                 Spacer(minLength: 0)
+                messages
                 if isPlacing {
-                    messages
                     PlacingBar()
                 } else {
+                    // Small tools in the left corner, the big Build button in the right.
                     HStack(alignment: .bottom, spacing: 8) {
-                        if guide.shows(.buildButton) { buildButton }
-                        messages
-                            .frame(maxWidth: .infinity)
                         buttons
+                        Spacer(minLength: 0)
+                        if guide.shows(.buildButton) { buildButton }
                     }
                 }
             }
@@ -116,7 +116,10 @@ struct HiveScreen: View {
                 .accessibilityHidden(true)
                 .onChange(of: proxy.safeAreaInsets, initial: true) { _, safe in
                     // Roughly what the bars above and below the world cover.
-                    guide.scene.setInsets(UIEdgeInsets(top: safe.top + 122, left: 0, bottom: safe.bottom + 30, right: 0))
+                    // In landscape the badge and bars sit in the top corners and the buttons in the
+                    // bottom corners, so only the sides are covered.
+                    guide.scene.setInsets(UIEdgeInsets(top: safe.top + 8, left: safe.leading + 110,
+                                                       bottom: safe.bottom + 8, right: safe.trailing + 150))
                 }
         }
         .overlay {
@@ -134,28 +137,37 @@ struct HiveScreen: View {
         .onChange(of: isInFront, initial: true) { _, front in guide.scene.isShowing = front }
     }
 
+    /// The builders that are free, over the button that gives them work.
     private var buildButton: some View {
-        Button { guide.openBuildList() } label: {
-            VStack(spacing: 1) {
-                Image(systemName: "hammer.fill").font(.system(size: 20, weight: .bold))
-                Text("Build").font(.caption2.weight(.heavy))
+        let state = game.state
+        return VStack(spacing: 5) {
+            GameChip {
+                Image(systemName: "hammer.fill").foregroundStyle(GameUI.Palette.honey)
+                Text(verbatim: "\(state.freeBuilderTeams)/\(state.builderTeams)")
             }
-            .foregroundStyle(Art.ink)
-            .frame(width: 72, height: 64)
-            .background(Art.Resource.honey.color, in: HexShape())
-            .overlay(HexShape().stroke(.white.opacity(0.85), lineWidth: guide.isSpotlit(.buildButton) ? 4 : 2))
-            .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
-            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Builder teams: \(state.freeBuilderTeams) of \(state.builderTeams) free"))
+            TileButton(title: Text("Build"), color: GameUI.Palette.honey, side: 74, action: { guide.openBuildList() }) {
+                Image(systemName: "hammer.fill")
+                    .font(.system(size: 28, weight: .black))
+                    .foregroundStyle(.white)
+                    .gameOutline()
+            }
+            .overlay {
+                if guide.isSpotlit(.buildButton) {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(.white, lineWidth: 4).padding(.bottom, 5)
+                }
+            }
+            .disabled(!guide.allows(.buildButton))
+            .accessibilityLabel(Text("Build"))
+            .hiveFrame(.buildButton)
         }
-        .buttonStyle(.plain)
-        .disabled(!guide.allows(.buildButton))
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityLabel(Text("Build"))
-        .hiveFrame(.buildButton)
+        .dynamicTypeSize(.large)
     }
 
     private var buttons: some View {
-        VStack(spacing: 8) {
+        HStack(alignment: .bottom, spacing: 8) {
+            if guide.shows(.gear) { gearMenu }
             if guide.shows(.chambersButton) {
                 // Also the way to every chamber with VoiceOver, which can't see into the world.
                 HiveRoundButton(symbol: "list.bullet", label: Text("Chambers")) { guide.openSheet = .chambers }
@@ -209,12 +221,17 @@ struct HiveScreen: View {
     private var banners: some View {
         VStack(spacing: 6) {
             if game.isAsleep {
-                HiveBanner(symbol: "moon.zzz.fill") { Text("The hive is asleep") }
+                HiveBanner(symbol: "moon.zzz.fill") { Text("Asleep") }
             }
             if game.state.foragersWaiting {
                 HiveBanner(symbol: "exclamationmark.circle.fill") {
-                    Text("Foragers are waiting: the nectar cells are full")
+                    HStack(spacing: 4) {
+                        ResourceIcon(resource: .nectar, size: 16)
+                        Text("Full")
+                    }
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Foragers are waiting: the nectar cells are full"))
             }
         }
         .allowsHitTesting(false)
@@ -251,7 +268,7 @@ struct HiveScreen: View {
 
     private func show(_ new: [HiveToast]) {
         withAnimation { toasts.append(contentsOf: new) }
-        for toast in new { AccessibilityNotification.Announcement(toast.text).post() }
+        for toast in new { AccessibilityNotification.Announcement(toast.spoken ?? toast.text).post() }
     }
 
     private func dismissToast() async {
@@ -288,11 +305,11 @@ struct HiveScreen: View {
             #endif
         } label: {
             Image(systemName: "gearshape.fill")
-                .font(.system(size: 18))
-                .foregroundStyle(Color.primary)
-                .frame(width: 40, height: 40)
-                .background(.regularMaterial, in: Circle())
-                .frame(width: 44, height: 44)
+                .font(.system(size: 19, weight: .heavy))
+                .foregroundStyle(GameUI.Palette.edge)
+                .frame(width: 46, height: 46)
+                .background { ChunkySlab(color: GameUI.Palette.tile, radius: 14, lip: 5) }
+                .padding(.bottom, 5)
                 .contentShape(Rectangle())
         }
         .disabled(!guide.allows(.gear))

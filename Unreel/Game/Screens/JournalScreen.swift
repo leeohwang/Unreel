@@ -3,9 +3,9 @@ import SwiftUI
 /// The evening journal and the comb of days it has filled.
 struct JournalScreen: View {
     @EnvironmentObject var game: GameStore
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.scenePhase) private var phase
+    @Environment(\.scenePhase) private var scenePhase
 
+    /// The journal can be kept behind Face ID.
     @AppStorage("journal.locked") private var locked = false
     @State private var unlocked = false
     @State private var sheet: SheetKind?
@@ -24,23 +24,33 @@ struct JournalScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if isShut { shut } else { page }
-            }
-            .background(TaskStyle.background(scheme).ignoresSafeArea())
-            .navigationTitle(Text("Journal"))
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    if !isShut { lockButton }
+        VStack(spacing: 0) {
+            GameHeader(title: Text("Journal"))
+                .overlay(alignment: .leading) { lockButton.padding(.leading, 12) }
+            if locked && !unlocked {
+                shut
+            } else {
+                ScrollView {
+                    VStack(spacing: 14) {
+                        if let frame = game.state.combFrames.first(where: { !$0.seen }) {
+                            NewFrameBanner(frame: frame)
+                        }
+                        tonight
+                        comb
+                        CombShelf(firstMonth: firstMonth) { month in
+                            withAnimation { monthsBack = max(0, JournalDates.monthsBetween(month, String(game.today.prefix(7)))) }
+                        }
+                    }
+                    .padding(14)
                 }
             }
         }
-        .onChange(of: phase) { _, now in
-            guard now != .active else { return }
+        .background(GameBackdrop())
+        .onChange(of: scenePhase) { _, phase in
+            // Leaving the app shuts a locked journal again. A half-written entry stays open.
+            guard phase != .active, locked else { return }
             unlocked = false
-            // A day being read is put away. A journal being written stays open, so no words are lost.
-            if locked, case .some(.day) = sheet { sheet = nil }
+            if case .day? = sheet { sheet = nil }
         }
         .sheet(item: $sheet) { kind in
             switch kind {
@@ -53,64 +63,36 @@ struct JournalScreen: View {
         }
     }
 
-    private var page: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                if let frame = game.state.combFrames.first(where: { !$0.seen }) {
-                    NewFrameBanner(frame: frame)
-                }
-                tonight
-                comb
-                CombShelf(firstMonth: firstMonth) { month in
-                    monthsBack = JournalDates.monthsBetween(month, String(game.today.prefix(7)))
-                }
-                Text("Your entries stay on this phone and in its own backup. They are never sent anywhere else.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding()
-        }
-    }
-
     // MARK: Lock
 
-    private var isShut: Bool { locked && !unlocked }
-
-    /// What stands in for the whole screen while it is locked.
-    private var shut: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 44))
-                .foregroundStyle(TaskStyle.accent)
-                .accessibilityHidden(true)
-            Button("Unlock") {
-                Task { @MainActor in
-                    if await JournalLock.authenticate() { unlocked = true }
-                }
-            }
-            .buttonStyle(HoneyButtonStyle())
-            .frame(width: 220)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    /// Turns the lock on, or off once the owner has confirmed it is them.
     private var lockButton: some View {
         Button {
             if locked {
-                Task { @MainActor in
-                    if await JournalLock.authenticate() { locked = false }
-                }
+                Task { if await JournalLock.authenticate() { locked = false; unlocked = true } }
             } else {
-                // Stays open until the app is left.
-                unlocked = true
                 locked = true
+                unlocked = true
             }
         } label: {
-            Image(systemName: locked ? "lock" : "lock.open")
+            Image(systemName: locked ? "lock.fill" : "lock.open.fill").font(.system(size: 14, weight: .black))
         }
-        .accessibilityLabel(locked ? Text("Turn off journal lock") : Text("Lock journal"))
+        .buttonStyle(ChunkyButtonStyle(color: locked ? GameUI.Palette.blue : GameUI.Palette.gray, size: .small))
+        .accessibilityLabel(locked ? Text("Turn off journal lock") : Text("Lock journal with Face ID"))
+    }
+
+    /// What stands in for the journal while it is locked.
+    private var shut: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "lock.fill")
+                .font(.system(size: 44, weight: .heavy))
+                .foregroundStyle(GameUI.Palette.header)
+                .accessibilityHidden(true)
+            Button("Unlock") {
+                Task { if await JournalLock.authenticate() { unlocked = true } }
+            }
+            .buttonStyle(ChunkyButtonStyle(size: .large))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: Tonight
@@ -120,40 +102,49 @@ struct JournalScreen: View {
         JournalCard {
             if let entry = game.state.journalEntry(on: game.today) {
                 HStack {
-                    Text("Tonight's entry").font(.headline)
+                    Text("Tonight").font(GameUI.font(20))
                     Spacer()
                     Button("Edit") { sheet = .flow(.lookBack) }
+                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.blue, size: .small))
                 }
                 JournalAnswers(entry: entry)
-                Divider()
                 if inBed {
                     bedStatus
                 } else {
-                    Text("The hive is still awake.").foregroundStyle(.secondary)
-                    Button("Put the hive to bed") { sheet = .flow(.bed) }
-                        .buttonStyle(HoneyButtonStyle())
+                    Button("Go to bed") { sheet = .flow(.bed) }
+                        .buttonStyle(ChunkyButtonStyle(size: .large, isWide: true))
                 }
             } else {
-                Text("How was today?").font(.headline)
-                Text("Look back, plan tomorrow and put the hive to bed. It takes about two minutes and brings home around \(Int(Balance.nectar(for: .proven, plannedAhead: false))) nectar.")
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 14) {
+                    Image(systemName: "book.closed.fill")
+                        .font(.system(size: 40))
+                        .foregroundStyle(GameUI.Palette.header)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Write tonight's journal")
+                            .font(GameUI.font(20))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Amount(.nectar, Balance.nectar(for: .proven, plannedAhead: false), size: 24)
+                    }
+                }
                 if inBed { bedStatus }
-                Button("Write tonight's journal") { sheet = .flow(.lookBack) }
-                    .buttonStyle(HoneyButtonStyle())
+                Button("Write") { sheet = .flow(.lookBack) }
+                    .buttonStyle(ChunkyButtonStyle(size: .large, isWide: true))
             }
         }
     }
 
     private var bedStatus: some View {
-        Label {
-            if game.state.bedOnTime {
-                Text("The hive is in bed, and the night shift is on.")
-            } else {
-                Text("The hive is in bed. Sleep well.")
-            }
-        } icon: {
-            Image(systemName: "moon.stars.fill").foregroundStyle(TaskStyle.accent)
+        HStack(spacing: 10) {
+            Image(systemName: "moon.stars.fill")
+                .foregroundStyle(GameUI.Palette.blue)
+                .accessibilityHidden(true)
+            Text("In bed")
+            Spacer(minLength: 8)
+            if game.state.bedOnTime { NightShiftBadge(size: 18) }
         }
+        .font(GameUI.font(18))
     }
 
     // MARK: Comb
@@ -169,52 +160,43 @@ struct JournalScreen: View {
         let today = game.today
         let month = JournalMonth(of: today, monthsBack: monthsBack)
         let sealed = Set(game.state.journal.map(\.day))
+        let count = month.days.filter { sealed.contains($0) }.count
         let progress = game.state.combProgress(month: month.key)
         let earned = game.state.combFrames.contains { $0.month == month.key }
 
         return JournalCard {
-            Text("Journal Comb").font(.headline)
             HStack {
                 Button { monthsBack += 1 } label: {
-                    Image(systemName: "chevron.left").frame(width: 44, height: 44)
+                    Image(systemName: "chevron.left").font(.system(size: 16, weight: .black))
                 }
+                .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey, size: .small))
                 .disabled(month.key <= firstMonth)
                 .accessibilityLabel(Text("Earlier month"))
                 Spacer()
-                Text(month.title).font(.subheadline.weight(.semibold))
+                Text(verbatim: month.title).font(GameUI.font(18)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer()
                 Button { monthsBack = max(0, monthsBack - 1) } label: {
-                    Image(systemName: "chevron.right").frame(width: 44, height: 44)
+                    Image(systemName: "chevron.right").font(.system(size: 16, weight: .black))
                 }
+                .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey, size: .small))
                 .disabled(monthsBack == 0)
                 .accessibilityLabel(Text("Later month"))
             }
             JournalComb(days: month.days, sealed: sealed, today: today) { sheet = .day($0) }
-            HStack(spacing: 4) {
-                if progress.sealed == 0 {
-                    Text("Each evening you write fills one cell with honey.")
-                } else {
-                    Text(verbatim: "\(progress.sealed)/\(progress.needed)")
-                        .monospacedDigit()
-                        .accessibilityLabel(Text("\(progress.sealed) of \(progress.needed) cells"))
-                }
+            GameChip {
+                Image(systemName: "book.closed.fill").foregroundStyle(GameUI.Palette.honey)
+                Text(verbatim: "\(count)/\(month.days.count)")
+                // What filling this month's comb pays.
                 if earned {
-                    Image(systemName: "checkmark.seal.fill")
-                        .foregroundStyle(TaskStyle.accent)
-                        .accessibilityLabel(Text("Frame earned"))
-                } else if monthsBack == 0 && progress.canEarn && !progress.isFull {
-                    // Only this month's comb can still be filled.
-                    HStack(spacing: 2) {
-                        Text(verbatim: "+\(Balance.combFrameRoyalJelly)")
-                        ResourceIcon(resource: .royalJelly, size: 13)
-                    }
-                    .padding(.leading, 6)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("+\(Balance.combFrameRoyalJelly) \(Art.Resource.royalJelly.name)"))
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(GameUI.Palette.green)
+                } else if monthsBack == 0, progress.canEarn, month.days.count - count <= month.days.filter({ $0 >= today }).count {
+                    Image(systemName: "arrow.right")
+                    Amount(.royalJelly, Double(Balance.combFrameRoyalJelly), size: 14)
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("\(count) of \(month.days.count) days written"))
         }
     }
 }

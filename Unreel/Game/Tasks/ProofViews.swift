@@ -1,61 +1,70 @@
 import SwiftUI
 
-/// The words shown when a proven task can't be started or handed in.
+/// The words for a proven task that can't be started or handed in.
 enum ProofText {
-    /// The full explanation after a tap, or "" when there is nothing useful to say.
-    static func explanation(_ block: GameState.ProofBlock, now: Date) -> String {
+    /// Two words on why, shown after a tap.
+    static func reason(_ block: GameState.ProofBlock) -> String? {
         switch block {
-        case .tooNew(let until):
-            return String(localized: "A photo can be handed in 15 minutes after writing the task. \(TaskText.ready(at: until, now: now)).")
-        case .hiveAsleep:
-            return String(localized: "The hive is asleep. It counts again in the morning.")
-        case .focusRunning:
-            return String(localized: "Another focus timer is running.")
-        case .alreadyDone, .notToday, .wrongKind:
-            return ""
+        case .tooNew: return String(localized: "New task")
+        case .hiveAsleep: return String(localized: "Hive asleep")
+        case .focusRunning: return String(localized: "Timer running")
+        case .alreadyDone: return String(localized: "Already done")
+        case .notToday: return String(localized: "Another day")
+        case .wrongKind: return nil
         }
     }
 
-    /// The short state of the running focus timer: its clock, or what comes next.
-    static func focus(_ status: GameState.FocusStatus, now: Date) -> String {
-        switch status {
-        case .running(let until): return TaskText.clock(until: until, now: now)
-        case .finished: return String(localized: "Collect")
-        case .broken: return String(localized: "Session lost")
-        case .none: return ""
-        }
+    /// The wait, such as "12m", when it is a matter of minutes.
+    static func wait(_ block: GameState.ProofBlock, now: Date) -> String? {
+        if case .tooNew(let until) = block { return GameTime.short(max(1, until.timeIntervalSince(now))) }
+        return nil
     }
+
+    static func symbol(_ kind: ProofKind) -> String { kind == .focus ? "timer" : "camera.fill" }
 }
 
 /// How a new task will be confirmed, and for a focus timer, how long it runs.
-/// Makes one list row, or two when Focus is chosen.
 struct ProofChoice: View {
     /// Nil is a plain tick.
     @Binding var kind: ProofKind?
     @Binding var minutes: Int
 
     var body: some View {
-        Picker("Confirmed by", selection: $kind) {
-            Label("Tick 1x", systemImage: "checkmark.circle").tag(ProofKind?.none)
-            Label("Focus 2x", systemImage: "timer").tag(ProofKind?.some(.focus))
-            Label("Photo 2x", systemImage: "camera.fill").tag(ProofKind?.some(.photo))
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-
-        if kind == .focus {
-            Picker("Focus time", selection: $minutes) {
-                ForEach(Balance.focusMinuteChoices, id: \.self) { choice in
-                    Text("\(choice) min").tag(choice)
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                choice(nil, Text("Tick"), "checkmark", pay: Balance.nectar(for: .selfReported, plannedAhead: false))
+                choice(.focus, Text("Focus"), ProofText.symbol(.focus), pay: Balance.nectar(for: .proven, plannedAhead: false))
+                choice(.photo, Text("Photo"), ProofText.symbol(.photo), pay: Balance.nectar(for: .proven, plannedAhead: false))
+            }
+            if kind == .focus {
+                HStack(spacing: 8) {
+                    ForEach(Balance.focusMinuteChoices, id: \.self) { m in
+                        Button { minutes = m } label: { Text(verbatim: GameTime.short(Double(m) * 60)) }
+                            .buttonStyle(ChunkyButtonStyle(color: minutes == m ? GameUI.Palette.green : GameUI.Palette.gray,
+                                                           size: .small, isWide: true))
+                            .accessibilityLabel(Text("\(m) minutes"))
+                            .accessibilityAddTraits(minutes == m ? .isSelected : [])
+                    }
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
         }
+    }
+
+    private func choice(_ value: ProofKind?, _ title: Text, _ symbol: String, pay: Double) -> some View {
+        Button { kind = value } label: {
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                title
+                Amount(.nectar, pay, size: 13)
+            }
+        }
+        .buttonStyle(ChunkyButtonStyle(color: kind == value ? GameUI.Palette.green : GameUI.Palette.gray,
+                                       size: .small, isWide: true))
+        .accessibilityAddTraits(kind == value ? .isSelected : [])
     }
 }
 
-/// One of today's open proven tasks. The icon starts its focus timer or opens the camera.
+/// One of today's open proven tasks. Its button starts the focus timer or opens the camera.
 struct ProofTaskRow: View {
     @EnvironmentObject private var game: GameStore
 
@@ -66,85 +75,90 @@ struct ProofTaskRow: View {
     let now: Date
     let onStart: () -> Void
 
-    /// Whether the running focus timer is this task's.
-    private var hasSession: Bool { game.state.focus?.taskID == task.id }
-
-    private var waiting: Bool { block != nil && !hasSession }
-
-    private var status: String? {
-        if hasSession { return ProofText.focus(game.focusStatus, now: now) }
-        if let block {
-            switch block {
-            case .tooNew(let until): return TaskText.ready(at: until, now: now)
-            case .hiveAsleep: return String(localized: "Counts again in the morning")
-            case .focusRunning, .alreadyDone, .notToday, .wrongKind: return nil
-            }
-        }
-        guard plan.kind == .focus else { return nil }
-        return String(localized: "\(plan.focusMinutes ?? 25) min")
+    /// The running focus timer, if it is this task's.
+    private var session: FocusSession? {
+        guard let s = game.state.focus, s.taskID == task.id else { return nil }
+        return s
     }
+
+    private var waiting: Bool { block != nil && session == nil }
 
     var body: some View {
         HStack(spacing: 12) {
-            // Still tappable while it has to wait: the tap then explains why.
-            Button(action: onStart) {
-                Image(systemName: plan.kind == .focus ? "timer" : "camera.fill")
-                    .font(.title3)
-                    .foregroundStyle(waiting ? Color.secondary : TaskStyle.accent)
-                    .frame(width: 36, height: 36)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(plan.kind == .focus ? Text("Focus on \(task.title)") : Text("Take a photo for \(task.title)"))
-            .accessibilityValue(Text(status ?? ""))
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(task.title)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: task.title)
+                    .font(GameUI.font(17, weight: .bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    GameChip { Amount(.nectar, Balance.nectar(for: .proven, plannedAhead: false)) }
+                    if plan.kind == .focus {
+                        GameChip {
+                            Image(systemName: "timer")
+                            Text(verbatim: GameTime.short(Double(plan.focusMinutes ?? 25) * 60))
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("\(plan.focusMinutes ?? 25) minutes"))
+                    }
                     if task.habitID != nil {
                         Image(systemName: "repeat")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 14, weight: .heavy))
+                            .foregroundStyle(GameUI.Palette.header)
                             .accessibilityLabel(Text("Repeats every day"))
                     }
                 }
-                if let status {
-                    Text(status)
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
             }
-            Spacer(minLength: 8)
-            PayBadge(confirm: .proven, nectar: Balance.nectar(for: .proven, plannedAhead: false))
+            Spacer(minLength: 0)
+            // Still tappable while it has to wait: the tap then says why.
+            Button(action: onStart) {
+                label.frame(minWidth: 32, minHeight: 26)
+            }
+            .buttonStyle(ChunkyButtonStyle(color: waiting ? GameUI.Palette.gray : (session == nil ? GameUI.Palette.blue : GameUI.Palette.honey),
+                                           size: .small))
+            .fixedSize()
+            .accessibilityLabel(plan.kind == .focus ? Text("Focus on \(task.title)") : Text("Take a photo for \(task.title)"))
         }
-        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder private var label: some View {
+        if session != nil {
+            switch game.focusStatus {
+            case .running(let until): Text(verbatim: TaskText.clock(until: until, now: now)).monospacedDigit()
+            case .finished: Image(systemName: "checkmark").font(.system(size: 18, weight: .black))
+            case .broken, .none: Image(systemName: "xmark").font(.system(size: 18, weight: .black))
+            }
+        } else if let block, let wait = ProofText.wait(block, now: now) {
+            Text(verbatim: wait).monospacedDigit()
+        } else if block == .hiveAsleep {
+            Image(systemName: "moon.fill")
+        } else {
+            Image(systemName: ProofText.symbol(plan.kind)).font(.system(size: 16, weight: .black))
+        }
     }
 }
 
-/// The focus timer that is running, at the top of today's tasks.
-struct FocusBar: View {
-    let task: TaskItem
-    let status: GameState.FocusStatus
-    let now: Date
-    let onOpen: () -> Void
+/// A habit skipped for today, with the way to bring it back.
+struct SkippedRow: View {
+    let habit: Habit
+    let onBringBack: () -> Void
 
     var body: some View {
-        Button(action: onOpen) {
-            HStack(spacing: 12) {
-                Image(systemName: "timer")
-                    .frame(width: 36)
-                    .accessibilityHidden(true)
-                Text("Focus: \(task.title)")
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(ProofText.focus(status, now: now))
-                    .monospacedDigit()
-                    .fixedSize()
+        HStack(spacing: 12) {
+            Image(systemName: "forward.end.fill")
+                .font(.system(size: 14, weight: .heavy))
+                .foregroundStyle(GameUI.Palette.header)
+                .accessibilityLabel(Text("Skipped today"))
+            Text(verbatim: habit.title)
+                .font(GameUI.font(17, weight: .bold))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button(action: onBringBack) {
+                Image(systemName: "arrow.uturn.backward").font(.system(size: 16, weight: .black))
+                    .frame(minWidth: 32, minHeight: 26)
             }
-            .font(.headline)
-            .foregroundStyle(TaskStyle.accent)
-            .contentShape(Rectangle())
+            .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.gray, size: .small))
+            .fixedSize()
+            .accessibilityLabel(Text("Bring back \(habit.title)"))
         }
-        .buttonStyle(.borderless)
+        .opacity(0.8)
     }
 }
