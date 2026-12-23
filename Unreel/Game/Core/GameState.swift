@@ -297,6 +297,8 @@ struct GameState: Codable, Equatable {
     var hiveName: String?
     /// Nil in saves from before the intro existed: those hives have nothing to be shown.
     var intro: IntroProgress?
+    /// The weekly goal and the wasp raid (Week.swift). Nil in saves from before weeks existed.
+    var week: WeekState?
     var trips: [ForagerTrip] = []
 
     var tasks: [TaskItem] = []

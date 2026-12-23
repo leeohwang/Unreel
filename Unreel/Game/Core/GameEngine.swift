@@ -183,6 +183,7 @@ extension GameState {
         }
         clock = now
         if let n = nightShift, n.end <= now { nightShift = nil }
+        settleWeek(now: now, calendar: calendar)
         return events
     }
 
