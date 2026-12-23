@@ -80,6 +80,26 @@ enum HiveLayout {
         [0, 8, 9],
     ]
 
+    /// Where bees sleep: on the open floor before and behind the Queen's Chamber, clear of
+    /// the level badges, with room for each bee. The nearest spots come first.
+    static let sleepingSpots: [CGPoint] = {
+        let middle = point(.queensChamber)
+        var spots: [CGPoint] = []
+        for start in [CGFloat(-160), 226] {
+            for row in 0..<4 {
+                let columns = row % 2 == 0 ? 5 : 4
+                let line = (0..<columns).map { column -> CGPoint in
+                    let i = CGFloat(column) - CGFloat(columns - 1) / 2
+                    // A little out of line, so they don't look parked.
+                    let shift = CGFloat((column * 7 + row * 5) % 5 - 2)
+                    return CGPoint(x: middle.x + i * 58 + shift * 2.5, y: middle.y + start - CGFloat(row) * 32 + shift * 1.5)
+                }
+                spots += line.sorted { abs($0.x - middle.x) < abs($1.x - middle.x) }
+            }
+        }
+        return spots
+    }()
+
     static func nearestCrossing(to p: CGPoint) -> Int {
         var best = 0
         var bestDistance = CGFloat.greatestFiniteMagnitude

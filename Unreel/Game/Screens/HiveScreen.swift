@@ -152,7 +152,7 @@ struct HiveScreen: View {
                             pace: state.vigorMultiplier(at: Date()), reduceMotion: reduceMotion)
     }
 
-    // MARK: Banners, toasts and the first hint
+    // MARK: Banners, the first hint and toasts
 
     private var banners: some View {
         VStack(spacing: 6) {
@@ -164,6 +164,10 @@ struct HiveScreen: View {
                     Text("Foragers are waiting: the nectar cells are full")
                 }
             }
+            // Up here it covers only empty ground; lower down it would hide the gate.
+            if needsFirstBuild {
+                HiveBanner(symbol: "hand.tap.fill") { Text("Tap an empty plot to build your first chamber") }
+            }
         }
         .allowsHitTesting(false)
     }
@@ -174,9 +178,6 @@ struct HiveScreen: View {
                 HiveBanner(symbol: toast.symbol) { Text(toast.text) }
                     .id(toast.id)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-            if needsFirstBuild {
-                HiveBanner(symbol: "hand.tap.fill") { Text("Tap an empty plot to build your first chamber") }
             }
         }
         .allowsHitTesting(false)

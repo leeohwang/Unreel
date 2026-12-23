@@ -36,7 +36,7 @@ extension HiveScene {
         }
 
         let sites = StructureKind.allCases.filter { hive.cells[$0]?.progress != nil }
-        for site in sites { for _ in 0..<(left > 8 ? 3 : 2) { add(.builder(site)) } }
+        for site in sites { for i in 0..<(left > 8 ? 3 : 2) { add(.builder(site, i)) } }
         if hive.isAsleep {
             var i = 0
             while left > 0 {
@@ -141,10 +141,10 @@ extension HiveScene {
     private func post(_ role: BeeNode.Role) -> (point: CGPoint, altitude: CGFloat, faces: CGFloat) {
         switch role {
         case .wander:
-            let spot = jitter(HiveLayout.crossings.randomElement() ?? .zero, 30)
-            return (spot, 0, Bool.random() ? 1 : -1)
-        case .builder(let kind):
-            let spot = workSpot(on: kind)
+            let spot = clearSpot(near: HiveLayout.crossings.shuffled(), for: nil)
+            return (spot.point, 0, Bool.random() ? 1 : -1)
+        case .builder(let kind, let i):
+            let spot = workSpot(on: kind, i)
             return (spot.point, spot.altitude, HiveLayout.point(kind).x - spot.point.x)
         case .sentry(let i):
             let gate = HiveLayout.entrance
@@ -158,11 +158,8 @@ extension HiveScene {
         case .carrier:
             return (jitter(HiveLayout.door(.nectarCells), 24), 0, 1)
         case .sleeper(let i):
-            // A snug cluster in front of the Queen's Chamber.
-            let angle = CGFloat(i) * 2.4, reach = 17 * CGFloat(i).squareRoot()
-            let middle = HiveLayout.point(.queensChamber)
-            return (CGPoint(x: middle.x + cos(angle) * reach * 1.25, y: middle.y - 146 + sin(angle) * reach * 0.6),
-                    0, i % 2 == 0 ? 1 : -1)
+            let spots = HiveLayout.sleepingSpots
+            return (spots[i % spots.count], 0, i % 2 == 0 ? 1 : -1)
         }
     }
 
@@ -179,9 +176,11 @@ extension HiveScene {
         bee.carry(nil)
     }
 
-    private func workSpot(on kind: StructureKind) -> (point: CGPoint, altitude: CGFloat) {
+    private func workSpot(on kind: StructureKind, _ index: Int) -> (point: CGPoint, altitude: CGFloat) {
         let base = HiveLayout.point(kind)
-        let x = CGFloat.random(in: -92...92)
+        // Each builder has its own part of the site: the middle, the left or the right.
+        let part: CGFloat = [0, -68, 68][index % 3]
+        let x = part + CGFloat.random(in: -14...14)
         // Along the front edge of the base, so the bee is never behind the building.
         let y = -58 + max(0, abs(x) - 55) * 1.0
         let top = max(structures[kind]?.topHeight ?? 60, 50)
@@ -192,11 +191,28 @@ extension HiveScene {
         CGPoint(x: p.x + CGFloat.random(in: -reach...reach), y: p.y + CGFloat.random(in: -reach...reach) * 0.6)
     }
 
+    /// A spot near one of `places` that no other bee stands on or is walking to, or else the freest one.
+    private func clearSpot(near places: [CGPoint], for bee: BeeNode?) -> (point: CGPoint, place: Int) {
+        let others = bees.filter { $0 !== bee }.map { $0.target ?? $0.position }
+        var best = (point: CGPoint.zero, place: 0)
+        var bestRoom: CGFloat = -1
+        for i in 0..<max(places.count * 2, 10) {
+            let place = i % max(places.count, 1)
+            let spot = jitter(places.isEmpty ? .zero : places[place], 44)
+            // In bee sizes, as seen on screen.
+            let room = others.map { hypot(($0.x - spot.x) / 58, ($0.y - spot.y) / 46) }.min() ?? 9
+            if room > bestRoom { (best, bestRoom) = ((spot, place), room) }
+            if room >= 1.2 { break }
+        }
+        return best
+    }
+
     // MARK: Rounds
 
     /// Drops whatever the bee was doing and starts its job.
     private func begin(_ bee: BeeNode) {
         let isAppearing = bee.alpha < 1
+        bee.target = nil
         bee.halt()
         bee.carry(nil)
         if isAppearing { bee.run(SKAction.fadeIn(withDuration: 0.4)) }
@@ -212,7 +228,7 @@ extension HiveScene {
         guard bee.parent != nil, !isStill else { return }
         switch bee.role {
         case .wander: wander(bee)
-        case .builder(let kind): build(bee, kind)
+        case .builder(let kind, let i): build(bee, kind, i)
         case .sentry: patrol(bee)
         case .nurse: nurse(bee)
         case .fanner: fan(bee)
@@ -234,17 +250,20 @@ extension HiveScene {
         if bee.altitude > 1 || hypot(here.x - bee.position.x, here.y - bee.position.y) > 60 {
             // Back from another job: fly to the nearest path first.
             bee.crossing = HiveLayout.nearestCrossing(to: bee.position)
-            let spot = jitter(HiveLayout.crossings[bee.crossing], 18)
+            let spot = clearSpot(near: [HiveLayout.crossings[bee.crossing]], for: bee).point
+            bee.target = spot
             carryOut(flight(bee, from: bee.position, to: spot) + [pause(0.3, 1.2)], by: bee)
             return
         }
-        let next = HiveLayout.lanes[bee.crossing].randomElement() ?? bee.crossing
-        bee.crossing = next
-        carryOut(walk(bee, from: bee.position, to: jitter(HiveLayout.crossings[next], 34)) + [pause(0.4, 2.8)], by: bee)
+        let ways = HiveLayout.lanes[bee.crossing].shuffled()
+        let next = clearSpot(near: ways.map { HiveLayout.crossings[$0] }, for: bee)
+        bee.crossing = ways[next.place]
+        bee.target = next.point
+        carryOut(walk(bee, from: bee.position, to: next.point) + [pause(0.4, 2.8)], by: bee)
     }
 
     /// Flies to a spot on the site and pats wax into place, sometimes after fetching more.
-    private func build(_ bee: BeeNode, _ kind: StructureKind) {
+    private func build(_ bee: BeeNode, _ kind: StructureKind, _ index: Int) {
         var steps: [SKAction] = []
         var here = bee.position
         if kind != .waxWorks, Int.random(in: 0..<5) == 0 {
@@ -254,7 +273,7 @@ extension HiveScene {
             steps.append(load(bee, .wax))
             here = store
         }
-        let spot = workSpot(on: kind)
+        let spot = workSpot(on: kind, index)
         let middle = HiveLayout.point(kind).x
         steps += flight(bee, from: here, to: spot.point, altitude: spot.altitude)
         steps.append(load(bee, nil))
@@ -444,6 +463,7 @@ extension HiveScene {
         SKAction.run { [weak self, weak bee] in
             guard let self, let bee else { return }
             bee.isBusy = false
+            bee.target = nil
             bee.role = .wander
             bee.crossing = HiveLayout.nearestCrossing(to: bee.position)
             self.nextRound(bee)
@@ -461,6 +481,7 @@ extension HiveScene {
                 bee.position = HiveLayout.door(.queensChamber)
             }
             bee.halt()
+            bee.target = nil
             bee.isBusy = true
             bee.isLeaving = true
             let gate = jitter(CGPoint(x: HiveLayout.entrance.x, y: HiveLayout.entrance.y - 30), 26)
@@ -475,6 +496,11 @@ extension HiveScene {
             steps.append(SKAction.removeFromParent())
             bee.run(SKAction.sequence(steps))
         }
+    }
+
+    private func isBuilder(_ bee: BeeNode, of kind: StructureKind) -> Bool {
+        if case .builder(kind, _) = bee.role { return true }
+        return false
     }
 
     private func isSleeper(_ bee: BeeNode) -> Bool {
@@ -535,12 +561,12 @@ extension HiveScene {
         let rect = CGRect(x: node.position.x - 125, y: node.position.y - 72, width: 250, height: 144)
         let ring = CGPath(ellipseIn: rect, transform: nil)
         let start = CGPoint(x: rect.maxX, y: rect.midY)
-        for (i, bee) in bees.filter({ !$0.isBusy && $0.role == .builder(kind) }).enumerated() {
+        for (i, bee) in bees.filter({ !$0.isBusy && isBuilder($0, of: kind) }).enumerated() {
             bee.halt()
             bee.carry(nil)
             bee.isBusy = true
-            var steps = flight(bee, from: bee.position, to: start, altitude: 70)
-            steps.append(SKAction.wait(forDuration: Double(i) * 0.25))
+            var steps = [SKAction.wait(forDuration: Double(i) * 0.35)]
+            steps += flight(bee, from: bee.position, to: start, altitude: 70)
             steps.append(SKAction.follow(ring, asOffset: false, orientToPath: false, duration: 2.2))
             steps.append(finishErrand(bee))
             bee.run(SKAction.sequence(steps))

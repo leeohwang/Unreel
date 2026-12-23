@@ -6,7 +6,7 @@ final class BeeNode: SKNode {
     /// What a bee is for. The numbers keep bees with the same job apart.
     enum Role: Equatable {
         case wander
-        case builder(StructureKind)
+        case builder(StructureKind, Int)
         case sentry(Int)
         case nurse(Int)
         case fanner(Int)
@@ -27,6 +27,8 @@ final class BeeNode: SKNode {
     var isLeaving = false
     /// The path crossing a wandering bee is at.
     var crossing = 0
+    /// Where a wandering bee is going, so that others can keep clear of it.
+    var target: CGPoint?
 
     private let shadow = SKSpriteNode(texture: HiveTextures.shadow, size: CGSize(width: 34, height: 15))
     private let lift = SKNode()
