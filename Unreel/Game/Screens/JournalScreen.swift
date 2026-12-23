@@ -43,6 +43,7 @@ struct JournalScreen: View {
                             withAnimation { monthsBack = max(0, JournalDates.monthsBetween(month, String(game.today.prefix(7)))) }
                         }
                     }
+                    .padding(14)
                 }
             }
         }
