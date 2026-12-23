@@ -23,6 +23,8 @@ final class GameStore: ObservableObject {
         if let data = try? Data(contentsOf: fileURL),
            let saved = try? JSONDecoder().decode(GameState.self, from: data) {
             state = saved
+            // Hives saved before chambers had places get their comb here.
+            state.migrate()
         } else {
             state = GameState(now: Date())
         }
@@ -64,14 +66,67 @@ final class GameStore: ObservableObject {
 
     // MARK: The actions screens use
 
+    /// Sets a new structure down and starts building it. Nil means it worked.
     @discardableResult
-    func startBuild(_ kind: StructureKind) -> GameState.BuildBlock? { act { $0.startBuild(kind, now: $1) } }
+    func place(_ kind: StructureKind, at: Hex, variant: Int? = nil) -> GameState.BuildBlock? {
+        act { $0.place(kind, at: at, variant: variant, now: $1, work: self.introWork) }
+    }
 
     @discardableResult
-    func finishNow(_ build: Build) -> Bool {
-        let done = act { s, _ in s.finishNow(build.id) }
+    func upgrade(_ structure: Structure) -> GameState.BuildBlock? {
+        act { $0.upgrade(structure.id, now: $1, work: self.introWork) }
+    }
+
+    /// Moves a structure to another spot. Free. False if it doesn't fit there.
+    @discardableResult
+    func move(_ structure: Structure, to: Hex) -> Bool { act { s, _ in s.move(structure.id, to: to) } }
+
+    /// Takes a wall piece or decoration away.
+    @discardableResult
+    func remove(_ structure: Structure) -> Bool { act { s, _ in s.remove(structure.id) } }
+
+    /// Sends builders to clear a twig, pebble or leaf.
+    @discardableResult
+    func clear(_ obstacle: Obstacle) -> GameState.BuildBlock? { act { s, _ in s.clear(obstacle.id) } }
+
+    /// Finishes a build at once for one royal jelly (`free` is for the intro).
+    @discardableResult
+    func finishNow(_ build: Build, free: Bool = false) -> Bool {
+        let done = act { s, _ in s.finishNow(build.id, free: free) }
         if done { events.append(.buildFinished(build.kind, level: build.toLevel)) }
         return done
+    }
+
+    // MARK: The intro
+
+    /// While the intro runs, builds take a few seconds.
+    private var introWork: TimeInterval? { state.introDone ? nil : 6 }
+
+    var introStep: Int { state.intro?.step ?? 0 }
+
+    /// Saves where the intro is, so closing the app resumes at the same step.
+    func setIntroStep(_ step: Int) { act { s, _ in s.setIntro(step: step) } }
+
+    /// Keeps honey from running out during the intro.
+    func introTopUp(honey: Double) { act { s, _ in s.introTopUp(honey: honey) } }
+
+    /// The intro's first tick: no waiting, and the foragers are back in a few seconds.
+    @discardableResult
+    func introTick(_ task: TaskItem, tripSeconds: TimeInterval = 10) -> ForagerTrip? {
+        act { $0.introTick(task.id, now: $1, tripSeconds: tripSeconds) }
+    }
+
+    func setHiveName(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        act { s, _ in s.hiveName = trimmed.isEmpty ? nil : String(trimmed.prefix(24)) }
+    }
+
+    /// Ends the intro and wakes the hive for its first day. The intro itself was the
+    /// welcome, so the first-day report is not shown on top of it.
+    func finishIntro() async {
+        act { s, _ in s.setIntro(step: 0, done: true) }
+        await appBecameActive()
+        if report?.isFirstDay == true { report = nil }
     }
 
     @discardableResult
@@ -113,6 +168,8 @@ final class GameStore: ObservableObject {
     /// night's sleep from Apple Health when allowed) and checks the things the phone can confirm.
     func appBecameActive() async {
         refresh()
+        // The morning report waits until the intro is over.
+        guard state.introDone else { return }
         let now = Date()
         let sleep = await HealthData.lastNight(now: now)
         if state.morningReportDue(now: now) {

@@ -19,21 +19,146 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(GameState.days(from: "2027-01-30", to: "2027-02-02", calendar: cal), 3)
     }
 
+    func id(_ s: GameState, _ kind: StructureKind) -> UUID { s.structures.first { $0.kind == kind }!.id }
+
     func testFirstBuildsAndChamberGate() {
         var s = GameState(now: at(5, 9))
-        XCTAssertEqual(s.buildBlock(.queensChamber), .needs([.broodNursery: 1, .ripeningGallery: 1]))
-        XCTAssertNil(s.startBuild(.broodNursery, now: at(5, 9)))
+        XCTAssertEqual(s.upgradeBlock(id(s, .queensChamber)), .needs([.broodNursery: 1, .ripeningGallery: 1]))
+        let spot = s.suggestedSpot(for: .broodNursery)!
+        XCTAssertNil(s.place(.broodNursery, at: spot, now: at(5, 9)))
         XCTAssertEqual(s.honey, 80)
-        XCTAssertEqual(s.startBuild(.ripeningGallery, now: at(5, 9)), .noFreeBuilders)
+        XCTAssertEqual(s.level(.broodNursery), 0)
+        XCTAssertEqual(s.placeBlock(.ripeningGallery), .noFreeBuilders)
         let events = s.advance(to: at(5, 9, 2), calendar: cal)
         XCTAssertEqual(events, [.buildFinished(.broodNursery, level: 1)])
         XCTAssertEqual(s.level(.broodNursery), 1)
-        XCTAssertNil(s.startBuild(.ripeningGallery, now: at(5, 9, 2)))
+        XCTAssertNil(s.place(.ripeningGallery, at: s.suggestedSpot(for: .ripeningGallery)!, now: at(5, 9, 2)))
         s.advance(to: at(5, 9, 6), calendar: cal)
         XCTAssertEqual(s.level(.ripeningGallery), 1)
         // Other structures can't pass the chamber's level.
-        XCTAssertEqual(s.buildBlock(.honeyStores), .needsChamber(level: 2))
-        if case .notEnoughHoney = s.buildBlock(.queensChamber) {} else { XCTFail("expected honey block") }
+        XCTAssertEqual(s.upgradeBlock(id(s, .honeyStores)), .needsChamber(level: 2))
+        if case .notEnoughHoney = s.upgradeBlock(id(s, .queensChamber)) {} else { XCTFail("expected honey block") }
+    }
+
+    func testPlacementFitsMovesAndLimits() {
+        var s = GameState(now: at(5, 9))
+        s.honey = 500
+        // Starting chambers and the legacy places don't overlap.
+        var seen = Set<Hex>()
+        for st in s.structures { for c in st.cells { XCTAssertTrue(seen.insert(c).inserted) } }
+        var legacy = Set<Hex>()
+        for (kind, at) in Balance.legacyPlaces {
+            for c in Balance.footprint(kind) { XCTAssertTrue(legacy.insert(c + at).inserted, "\(kind)") }
+        }
+        // On a chamber, off the comb, on the gate: no.
+        XCTAssertFalse(s.fits(.guardPost, at: .zero))
+        XCTAssertFalse(s.fits(.guardPost, at: Hex(12, 0)))
+        XCTAssertFalse(s.fits(.guardPost, at: Balance.gate))
+        XCTAssertTrue(s.fits(.wall, at: Hex(12, 0)))
+        XCTAssertEqual(s.place(.guardPost, at: .zero, now: at(5, 9)), .doesNotFit)
+        XCTAssertEqual(s.honey, 500)
+        // A suggested spot fits and leaves the neighbours a cell of room.
+        let spot = s.suggestedSpot(for: .guardPost)!
+        XCTAssertTrue(s.fits(.guardPost, at: spot))
+        XCTAssertNil(s.place(.guardPost, at: spot, now: at(5, 9), work: 5))
+        XCTAssertEqual(s.honey, 460)
+        let post = id(s, .guardPost)
+        // Only one guard post at chamber level 1.
+        XCTAssertEqual(s.placeBlock(.guardPost), .atLimit(count: 1, nextAt: 3))
+        XCTAssertEqual(s.placeBlock(.pollenPantry), .atLimit(count: 0, nextAt: 3))
+        // Moving is free, works mid-build, and a chamber may stay where it is.
+        XCTAssertTrue(s.move(post, to: spot))
+        XCTAssertFalse(s.move(post, to: .zero))
+        XCTAssertTrue(s.move(post, to: Hex(1, 3)))
+        XCTAssertEqual(s.structure(post)?.at, Hex(1, 3))
+        s.advance(to: at(5, 9, 1), calendar: cal)
+        XCTAssertEqual(s.structure(post)?.level, 1)
+        XCTAssertEqual(s.guardStrength, 1)
+        // Decorations are instant, and half the honey comes back when one is removed.
+        XCTAssertNil(s.place(.decoration, at: Hex(2, -4), variant: 2, now: at(5, 9, 1)))
+        let flower = id(s, .decoration)
+        XCTAssertEqual(s.structure(flower)?.level, 1)
+        XCTAssertTrue(s.builds.isEmpty)
+        let before = s.honey
+        XCTAssertTrue(s.remove(flower))
+        XCTAssertEqual(s.honey, before + 7.5)
+        XCTAssertFalse(s.remove(post))
+        // Walls need chamber level 3.
+        XCTAssertEqual(s.placeBlock(.wall), .atLimit(count: 0, nextAt: 3))
+    }
+
+    func testSeveralStoresAddUpAndClearing() {
+        var s = GameState(now: at(5, 9))
+        s.honey = 400
+        var list = s.placed!
+        list[0].level = 3
+        list.append(Structure(kind: .honeyStores, level: 2, at: Hex(6, 0)))
+        list.append(Structure(kind: .pollenPantry, level: 1, at: Hex(6, 3)))
+        s.placed = list
+        XCTAssertEqual(s.honeyCap, 1500)
+        XCTAssertEqual(s.pollenCap, 60 + 120)
+        XCTAssertEqual(s.level(.honeyStores), 2)
+        // Clearing a twig takes a builder team and pays pollen.
+        XCTAssertEqual(s.obstacles?.count, 36)
+        let twig = s.obstacles![0]
+        XCTAssertFalse(s.fits(.wall, at: twig.at))
+        XCTAssertNil(s.clear(twig.id))
+        XCTAssertEqual(s.freeBuilderTeams, 0)
+        XCTAssertEqual(s.clear(s.obstacles![1].id), .noFreeBuilders)
+        let events = s.advance(to: at(5, 9, 2), calendar: cal)
+        XCTAssertEqual(events, [.cleared(pollen: 5)])
+        XCTAssertEqual(s.obstacles?.count, 35)
+        XCTAssertTrue(s.fits(.wall, at: twig.at))
+        XCTAssertEqual(s.freeBuilderTeams, 1)
+    }
+
+    func testOldSaveLoadsWithItsChambersPlaced() throws {
+        // A save from the first version: levels per kind, no places, a build under way.
+        let old = """
+        {"schema":1,"createdAt":0,"clock":0,"nectar":12,"nectarWaiting":0,"honey":300,"pollen":4,"royalJelly":2,"bees":14,
+         "broodProgress":0,"levels":["queensChamber",2,"nectarCells",1,"honeyStores",2,"waxWorks",1,"broodNursery",1],
+         "builds":[{"id":"7B1F7E0C-6C55-4C8B-9C0E-5C1B8E0F3A11","kind":"ripeningGallery","toLevel":1,"startedAt":0,"totalWork":180,"remainingWork":90}],
+         "trips":[],"tasks":[],"habits":[],"journal":[],
+         "targets":{"bedtimeMinutes":1380,"wakeMinutes":420,"goalHours":8,"stepGoal":8000},
+         "thrivingRun":0,"bedOnTime":false,"streak":{"count":3,"best":3,"milestonesPaid":[1,3]},
+         "tally":{"honeyRipened":0,"pollenEarned":0,"beesHatched":0,"buildsFinished":[],"reservesUsed":0,"streakLost":false}}
+        """
+        var s = try JSONDecoder().decode(GameState.self, from: Data(old.utf8))
+        XCTAssertTrue(s.introDone)
+        s.migrate()
+        XCTAssertEqual(s.level(.queensChamber), 2)
+        XCTAssertEqual(s.level(.honeyStores), 2)
+        XCTAssertEqual(s.level(.broodNursery), 1)
+        XCTAssertEqual(s.honey, 300)
+        XCTAssertEqual(s.streak.count, 3)
+        XCTAssertEqual(s.structures.count, 6)
+        // The build that was under way finishes on its chamber.
+        XCTAssertEqual(s.level(.ripeningGallery), 0)
+        s.advance(to: Date(timeIntervalSinceReferenceDate: 200), calendar: cal)
+        XCTAssertEqual(s.level(.ripeningGallery), 1)
+        let again = try JSONDecoder().decode(GameState.self, from: JSONEncoder().encode(s))
+        XCTAssertEqual(again, s)
+    }
+
+    func testIntroTickIsQuickAndOnlyInTheIntro() {
+        var s = GameState(now: at(5, 23, 30)) // after bedtime: the intro runs anyway
+        XCTAssertFalse(s.introDone)
+        let t = s.addTask(title: "Clean up room", now: at(5, 23, 30), calendar: cal)
+        let trip = s.introTick(t.id, now: at(5, 23, 30), calendar: cal)
+        XCTAssertEqual(trip?.nectar, 21)
+        XCTAssertEqual(s.streak.count, 1)
+        let events = s.advance(to: at(5, 23, 31), calendar: cal)
+        XCTAssertEqual(events, [.foragersReturned(scout: trip!.scout, nectar: 21)])
+        s.honey = 10
+        s.introTopUp(honey: 100)
+        XCTAssertEqual(s.honey, 100)
+        XCTAssertTrue(s.finishNow(s.builds.first?.id ?? UUID(), free: true) == false)
+        s.setIntro(step: 18, done: true)
+        let u = s.addTask(title: "Workout", now: at(6, 9), calendar: cal)
+        XCTAssertNil(s.introTick(u.id, now: at(6, 9), calendar: cal))
+        s.honey = 10
+        s.introTopUp(honey: 100)
+        XCTAssertEqual(s.honey, 10)
     }
 
     func testTickRulesAndForagers() {
@@ -97,7 +222,7 @@ final class GameEngineTests: XCTestCase {
 
     func testPollenFromLockedHoursRaisesBees() {
         var s = GameState(now: at(5, 9))
-        s.levels[.broodNursery] = 1
+        s.placed?.append(Structure(kind: .broodNursery, level: 1, at: Hex(2, 2)))
         s.advance(to: at(5, 13), lockOnSince: at(5, 11), calendar: cal)
         // 2 locked hours = 10 pollen = 1 bee.
         XCTAssertEqual(s.tally.pollenEarned, 10, accuracy: 0.01)
@@ -113,8 +238,8 @@ final class GameEngineTests: XCTestCase {
     func testVigorAndNightShiftSpeedBuilds() {
         var s = GameState(now: at(5, 22))
         s.honey = 1000
-        s.levels[.queensChamber] = 3
-        XCTAssertNil(s.startBuild(.nectarCells, now: at(5, 22))) // 15 minutes of work
+        s.placed?[0].level = 3
+        XCTAssertNil(s.upgrade(id(s, .nectarCells), now: at(5, 22))) // 15 minutes of work
         s.builds[0].remainingWork = 10 * 3600
         // Put to bed on time at 22:30: double speed until 7:00.
         s.advance(to: at(5, 22, 30), calendar: cal)
@@ -262,7 +387,7 @@ final class GameEngineTests: XCTestCase {
     func testSaveAndLoadRoundTrip() throws {
         var s = GameState(now: at(5, 9))
         s.addTask(title: "Read", repeats: true, now: at(5, 9), calendar: cal)
-        s.startBuild(.broodNursery, now: at(5, 9))
+        s.place(.broodNursery, at: Hex(2, 2), now: at(5, 9))
         let data = try JSONEncoder().encode(s)
         XCTAssertEqual(try JSONDecoder().decode(GameState.self, from: data), s)
     }

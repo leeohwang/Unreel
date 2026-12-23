@@ -1,8 +1,16 @@
 import Foundation
 
-/// The six structures of the core loop.
+/// Everything that can stand on the comb.
 enum StructureKind: String, Codable, CaseIterable, Hashable {
     case queensChamber, broodNursery, nectarCells, ripeningGallery, honeyStores, waxWorks
+    case pollenPantry, guardPost, wall, decoration
+
+    /// The chambers of the core loop, in the order lists show them.
+    static let chambers: [StructureKind] = [.queensChamber, .broodNursery, .nectarCells, .ripeningGallery,
+                                            .honeyStores, .waxWorks, .pollenPantry, .guardPost]
+
+    /// Walls and decorations are set down at once: no builders, no levels.
+    var isInstant: Bool { self == .wall || self == .decoration }
 
     var name: String {
         switch self {
@@ -12,6 +20,10 @@ enum StructureKind: String, Codable, CaseIterable, Hashable {
         case .ripeningGallery: return "Ripening Gallery"
         case .honeyStores: return "Honey Stores"
         case .waxWorks: return "Wax Works"
+        case .pollenPantry: return "Pollen Pantry"
+        case .guardPost: return "Guard Post"
+        case .wall: return "Propolis Wall"
+        case .decoration: return "Decoration"
         }
     }
 
@@ -23,6 +35,10 @@ enum StructureKind: String, Codable, CaseIterable, Hashable {
         case .ripeningGallery: return "Receiver bees fan nectar down into honey."
         case .honeyStores: return "Capped honey. It pays for building and protects your streak."
         case .waxWorks: return "Home of the builders. Each level adds a builder team."
+        case .pollenPantry: return "Extra room for pollen, so long locked stretches are not wasted."
+        case .guardPost: return "Guard bees watch from here and drive wasps away."
+        case .wall: return "A ridge of propolis that slows wasps down."
+        case .decoration: return "A flower for the comb. It only looks nice."
         }
     }
 }
@@ -91,8 +107,66 @@ struct ForagerTrip: Codable, Identifiable, Equatable {
     var taskTitle: String
 }
 
+/// A cell of the comb, in axial hex coordinates. (0, 0) is the middle of the hive.
+/// `q` runs to the right and `r` runs down and to the right, so a cell's place on
+/// screen is x = q + r / 2, y = r (times the cell size).
+struct Hex: Codable, Hashable {
+    var q: Int
+    var r: Int
+
+    init(_ q: Int, _ r: Int) { self.q = q; self.r = r }
+
+    static func + (a: Hex, b: Hex) -> Hex { Hex(a.q + b.q, a.r + b.r) }
+
+    /// Steps from one cell to another.
+    func distance(to o: Hex) -> Int {
+        let dq = q - o.q, dr = r - o.r
+        return max(abs(dq), abs(dr), abs(dq + dr))
+    }
+
+    static let zero = Hex(0, 0)
+    static let neighbors = [Hex(1, 0), Hex(1, -1), Hex(0, -1), Hex(-1, 0), Hex(-1, 1), Hex(0, 1)]
+}
+
+/// One thing standing on the comb. Level 0 means it is still being built for the first time.
+struct Structure: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var kind: StructureKind
+    var level: Int
+    /// The anchor cell; `cells` are the ones it covers.
+    var at: Hex
+    /// Which look a decoration has.
+    var variant: Int?
+
+    var cells: [Hex] { Balance.footprint(kind).map { $0 + at } }
+}
+
+/// A twig, pebble or leaf on the comb that builders can clear away.
+struct Obstacle: Codable, Identifiable, Equatable {
+    var id = UUID()
+    /// 0 twig, 1 pebble, 2 leaf.
+    var look: Int
+    var at: Hex
+}
+
+/// Builders clearing an obstacle.
+struct Clearing: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var obstacleID: UUID
+    var totalWork: TimeInterval
+    var remainingWork: TimeInterval
+}
+
+/// Where the player is in the guided intro.
+struct IntroProgress: Codable, Equatable {
+    var step = 0
+    var done = false
+}
+
 struct Build: Codable, Identifiable, Equatable {
     var id = UUID()
+    /// The structure being built or upgraded (missing in saves from before chambers had places).
+    var structureID: UUID?
     var kind: StructureKind
     var toLevel: Int
     var startedAt: Date
@@ -191,6 +265,7 @@ enum GameEvent: Equatable {
     case streakSaved(honey: Double)
     case streakLost(was: Int)
     case milestone(days: Int)
+    case cleared(pollen: Double)
 }
 
 /// The whole saved game. Plain data; the rules are in GameEngine.swift.
@@ -210,8 +285,18 @@ struct GameState: Codable, Equatable {
     /// Fraction of the next bee that has been raised.
     var broodProgress: Double = 0
 
-    var levels: [StructureKind: Int] = [.queensChamber: 1, .nectarCells: 1, .honeyStores: 1, .waxWorks: 1]
+    /// Saves from before chambers had places kept one level per kind here. Not used any more;
+    /// `migrate()` turns it into `placed`.
+    var levels: [StructureKind: Int] = [:]
     var builds: [Build] = []
+    // Everything added after the first version is optional, so older saves still load.
+    /// Everything standing on the comb. Read it through `structures`.
+    var placed: [Structure]?
+    var obstacles: [Obstacle]?
+    var clears: [Clearing]?
+    var hiveName: String?
+    /// Nil in saves from before the intro existed: those hives have nothing to be shown.
+    var intro: IntroProgress?
     var trips: [ForagerTrip] = []
 
     var tasks: [TaskItem] = []
@@ -232,17 +317,37 @@ struct GameState: Codable, Equatable {
     var streak = Streak()
     var tally = Tally()
 
+    /// A new hive: the four starting chambers stand in the middle of the comb, with
+    /// twigs, pebbles and leaves scattered further out, and the intro still to come.
     init(now: Date) {
         createdAt = now
         clock = now
+        placed = Balance.startingStructures
+        obstacles = Balance.startingObstacles
+        intro = IntroProgress()
     }
 
-    func level(_ kind: StructureKind) -> Int { levels[kind] ?? 0 }
-    var nectarCap: Double { Balance.nectarCap(cellsLevel: level(.nectarCells)) }
-    var honeyCap: Double { Balance.honeyCap(storesLevel: level(.honeyStores)) }
-    var pollenCap: Double { Balance.pollenCap(nurseryLevel: level(.broodNursery)) }
+    var structures: [Structure] { placed ?? [] }
+
+    /// The highest level of `kind` on the comb (0 when there is none, or it is still being built).
+    func level(_ kind: StructureKind) -> Int { structures.filter { $0.kind == kind }.map(\.level).max() ?? 0 }
+    func count(_ kind: StructureKind) -> Int { structures.filter { $0.kind == kind }.count }
+    func structure(_ id: UUID) -> Structure? { structures.first { $0.id == id } }
+    func build(for structureID: UUID) -> Build? { builds.first { $0.structureID == structureID } }
+
+    private func built(_ kind: StructureKind) -> [Structure] { structures.filter { $0.kind == kind && $0.level > 0 } }
+
+    /// Several Nectar Cells or Honey Stores add their room together.
+    var nectarCap: Double { max(Balance.nectarCap(cellsLevel: 1), built(.nectarCells).reduce(0) { $0 + Balance.nectarCap(cellsLevel: $1.level) }) }
+    var honeyCap: Double { max(Balance.honeyCap(storesLevel: 1), built(.honeyStores).reduce(0) { $0 + Balance.honeyCap(storesLevel: $1.level) }) }
+    var pollenCap: Double {
+        Balance.pollenCap(nurseryLevel: level(.broodNursery)) + built(.pollenPantry).reduce(0) { $0 + Balance.pantryPollen(level: $1.level) }
+    }
     var beeCap: Int { Balance.beeCap(nurseryLevel: level(.broodNursery)) }
     var builderTeams: Int { Balance.builderTeams(waxWorksLevel: level(.waxWorks)) }
-    var freeBuilderTeams: Int { max(0, builderTeams - builds.count) }
+    var freeBuilderTeams: Int { max(0, builderTeams - builds.count - (clears ?? []).count) }
+    /// How well the hive stands up to wasps.
+    var guardStrength: Int { built(.guardPost).reduce(0) { $0 + $1.level } }
+    var introDone: Bool { intro?.done ?? true }
     var foragersWaiting: Bool { nectarWaiting > 0.5 }
 }

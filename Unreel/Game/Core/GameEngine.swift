@@ -103,6 +103,7 @@ extension GameState {
     @discardableResult
     mutating func advance(to now: Date, lockOnSince: Date? = nil, calendar: Calendar = .current) -> [GameEvent] {
         var events: [GameEvent] = []
+        migrate()
         guard now > clock else { return events }
 
         // Missed days are settled first, from the honey there was when they were missed.
@@ -115,7 +116,7 @@ extension GameState {
             if let nextTrip = trips.map(\.returnsAt).filter({ $0 > clock }).min() { until = min(until, nextTrip) }
             let speed = buildSpeed(at: clock, calendar: calendar)
             // Stop at the first build to finish, so a freed team isn't counted twice.
-            if let least = builds.map(\.remainingWork).min(), least > 0 {
+            if let least = (builds.map(\.remainingWork) + (clears ?? []).map(\.remainingWork)).min(), least > 0 {
                 until = min(until, clock.addingTimeInterval(least / speed))
             }
             let dt = max(0, until.timeIntervalSince(clock))
@@ -124,12 +125,19 @@ extension GameState {
 
             // Builders.
             for i in builds.indices { builds[i].remainingWork -= dt * speed }
-            for build in builds where build.remainingWork <= 0.001 {
-                levels[build.kind] = build.toLevel
-                tally.buildsFinished.append(build.kind)
-                events.append(.buildFinished(build.kind, level: build.toLevel))
-            }
+            for build in builds where build.remainingWork <= 0.001 { finish(build, events: &events) }
             builds.removeAll { $0.remainingWork <= 0.001 }
+            if var list = clears {
+                for i in list.indices { list[i].remainingWork -= dt * speed }
+                for done in list where done.remainingWork <= 0.001 {
+                    obstacles = (obstacles ?? []).filter { $0.id != done.obstacleID }
+                    let pollenBack = min(Balance.clearPollen, max(0, pollenCap - pollen))
+                    pollen += pollenBack
+                    events.append(.cleared(pollen: pollenBack))
+                }
+                list.removeAll { $0.remainingWork <= 0.001 }
+                clears = list
+            }
 
             // Receivers ripen nectar into honey. Waiting foragers unload as room appears.
             let pool = nectar + nectarWaiting
@@ -184,6 +192,78 @@ extension GameState {
         nectarWaiting = max(0, total - nectar)
     }
 
+    // MARK: The comb
+
+    /// Whether a cell is part of the comb and free to build on (ignoring what stands there).
+    static func isBuildable(_ hex: Hex) -> Bool {
+        hex.distance(to: .zero) <= Balance.combRadius && hex.distance(to: Balance.gate) > Balance.gateClearance
+    }
+
+    /// The cells taken by structures and obstacles, leaving out one structure (the one being moved).
+    func occupiedCells(except id: UUID? = nil) -> Set<Hex> {
+        var taken = Set<Hex>()
+        for s in structures where s.id != id { taken.formUnion(s.cells) }
+        for o in obstacles ?? [] { taken.insert(o.at) }
+        return taken
+    }
+
+    /// Whether `kind` fits with its anchor on `at`: every cell on the comb, off the gate, and free.
+    func fits(_ kind: StructureKind, at: Hex, moving id: UUID? = nil) -> Bool {
+        let taken = occupiedCells(except: id)
+        return Balance.footprint(kind).allSatisfy { GameState.isBuildable($0 + at) && !taken.contains($0 + at) }
+    }
+
+    /// A free spot for a new `kind`, as close to the middle of the hive as there is, or nil if the comb is full.
+    func suggestedSpot(for kind: StructureKind) -> Hex? {
+        let taken = occupiedCells()
+        // One free cell is kept between chambers, so bees can walk around them.
+        var crowded = taken
+        if !kind.isInstant { for hex in taken { for n in Hex.neighbors { crowded.insert(hex + n) } } }
+        var best: Hex?
+        var bestScore = Int.max
+        for q in -Balance.combRadius...Balance.combRadius {
+            for r in -Balance.combRadius...Balance.combRadius {
+                let at = Hex(q, r)
+                let cells = Balance.footprint(kind).map { $0 + at }
+                guard cells.allSatisfy({ GameState.isBuildable($0) && !crowded.contains($0) }) else { continue }
+                // Near the middle, and a little toward the gate so new chambers show on screen.
+                let score = at.distance(to: .zero) * 10 + at.distance(to: Balance.gate)
+                if score < bestScore { best = at; bestScore = score }
+            }
+        }
+        if best == nil, !kind.isInstant {
+            // No roomy spot left: accept one that touches its neighbours.
+            for q in -Balance.combRadius...Balance.combRadius {
+                for r in -Balance.combRadius...Balance.combRadius where fits(kind, at: Hex(q, r)) {
+                    let score = Hex(q, r).distance(to: .zero)
+                    if score < bestScore { best = Hex(q, r); bestScore = score }
+                }
+            }
+        }
+        return best
+    }
+
+    /// Gives a hive saved before chambers had places its comb: the old chambers at
+    /// fixed spots, twigs and pebbles around them. Does nothing to newer saves.
+    mutating func migrate() {
+        guard placed == nil else { return }
+        var list: [Structure] = []
+        var known = levels
+        for build in builds where known[build.kind] == nil { known[build.kind] = 0 }
+        for kind in StructureKind.allCases {
+            guard let level = known[kind], let at = Balance.legacyPlaces[kind] else { continue }
+            list.append(Structure(kind: kind, level: level, at: at))
+        }
+        if !list.contains(where: { $0.kind == .queensChamber }) { list = Balance.startingStructures }
+        for i in builds.indices where builds[i].structureID == nil {
+            builds[i].structureID = list.first { $0.kind == builds[i].kind }?.id
+        }
+        placed = list
+        obstacles = Balance.startingObstacles
+        levels = [:]
+        schema = 2
+    }
+
     // MARK: Building
 
     enum BuildBlock: Equatable {
@@ -195,45 +275,129 @@ extension GameState {
         case needsChamber(level: Int)
         /// The chamber needs these structures at these levels first.
         case needs([StructureKind: Int])
+        /// The hive already holds as many of these as the Queen's Chamber allows.
+        /// `nextAt` is the chamber level that allows one more, if any does.
+        case atLimit(count: Int, nextAt: Int?)
+        /// The spot is off the comb, on the gate, or taken.
+        case doesNotFit
     }
 
-    /// Why `kind` can't be built or upgraded right now, or nil if it can.
-    func buildBlock(_ kind: StructureKind) -> BuildBlock? {
-        let next = level(kind) + 1
-        if builds.contains(where: { $0.kind == kind }) { return .building }
-        if next > Balance.maxLevel { return .maxLevel }
-        if kind == .queensChamber {
+    /// Why another `kind` can't be added right now, or nil if it can (placement aside).
+    func placeBlock(_ kind: StructureKind) -> BuildBlock? {
+        let chamber = level(.queensChamber)
+        let limit = Balance.maxCount(kind, chamberLevel: chamber)
+        if count(kind) >= limit {
+            let nextAt = (chamber + 1...Balance.maxLevel + 1).first { $0 <= Balance.maxLevel && Balance.maxCount(kind, chamberLevel: $0) > count(kind) }
+            return .atLimit(count: limit, nextAt: nextAt)
+        }
+        if !kind.isInstant, freeBuilderTeams == 0 { return .noFreeBuilders }
+        let cost = Balance.cost(kind, toLevel: 1)
+        if honey < cost.honey { return .notEnoughHoney(short: cost.honey - honey) }
+        return nil
+    }
+
+    /// Why this structure can't be upgraded right now, or nil if it can.
+    func upgradeBlock(_ id: UUID) -> BuildBlock? {
+        guard let s = structure(id) else { return .maxLevel }
+        if build(for: id) != nil || s.level == 0 { return .building }
+        let next = s.level + 1
+        if next > Balance.maxLevel(s.kind) { return .maxLevel }
+        if s.kind == .queensChamber {
             let missing = Balance.chamberNeeds(forLevel: next).filter { level($0.key) < $0.value }
             if !missing.isEmpty { return .needs(missing) }
         } else if next > level(.queensChamber) {
             return .needsChamber(level: next)
         }
         if freeBuilderTeams == 0 { return .noFreeBuilders }
-        let cost = Balance.cost(kind, toLevel: next)
+        let cost = Balance.cost(s.kind, toLevel: next)
         if honey < cost.honey { return .notEnoughHoney(short: cost.honey - honey) }
         return nil
     }
 
-    /// Starts building or upgrading `kind`. Call `advance(to:)` first.
+    /// Sets a new `kind` down at `at` and starts building it. Honey is spent here, not before.
+    /// `work` replaces the usual build time (the intro uses a few seconds). Call `advance(to:)` first.
     @discardableResult
-    mutating func startBuild(_ kind: StructureKind, now: Date) -> BuildBlock? {
-        if let block = buildBlock(kind) { return block }
-        let next = level(kind) + 1
-        let cost = Balance.cost(kind, toLevel: next)
+    mutating func place(_ kind: StructureKind, at: Hex, variant: Int? = nil, now: Date, work: TimeInterval? = nil) -> BuildBlock? {
+        if let block = placeBlock(kind) { return block }
+        guard fits(kind, at: at) else { return .doesNotFit }
+        let cost = Balance.cost(kind, toLevel: 1)
         honey -= cost.honey
-        builds.append(Build(kind: kind, toLevel: next, startedAt: now, totalWork: cost.seconds, remainingWork: cost.seconds))
+        var s = Structure(kind: kind, level: kind.isInstant ? 1 : 0, at: at)
+        if kind == .decoration { s.variant = variant ?? 0 }
+        placed = structures + [s]
+        if !kind.isInstant {
+            let seconds = work ?? cost.seconds
+            builds.append(Build(structureID: s.id, kind: kind, toLevel: 1, startedAt: now, totalWork: seconds, remainingWork: seconds))
+        }
         return nil
     }
 
-    /// Spends one royal jelly to finish a build at once.
+    /// Starts upgrading a structure. Call `advance(to:)` first.
     @discardableResult
-    mutating func finishNow(_ buildID: UUID) -> Bool {
-        guard royalJelly > 0, let i = builds.firstIndex(where: { $0.id == buildID }) else { return false }
-        royalJelly -= 1
-        let build = builds.remove(at: i)
-        levels[build.kind] = build.toLevel
-        tally.buildsFinished.append(build.kind)
+    mutating func upgrade(_ id: UUID, now: Date, work: TimeInterval? = nil) -> BuildBlock? {
+        if let block = upgradeBlock(id) { return block }
+        guard let s = structure(id) else { return .maxLevel }
+        let cost = Balance.cost(s.kind, toLevel: s.level + 1)
+        honey -= cost.honey
+        let seconds = work ?? cost.seconds
+        builds.append(Build(structureID: id, kind: s.kind, toLevel: s.level + 1, startedAt: now, totalWork: seconds, remainingWork: seconds))
+        return nil
+    }
+
+    /// Moves a structure. Free, allowed at any time, and a build in progress carries on.
+    @discardableResult
+    mutating func move(_ id: UUID, to: Hex) -> Bool {
+        guard var list = placed, let i = list.firstIndex(where: { $0.id == id }), fits(list[i].kind, at: to, moving: id) else { return false }
+        list[i].at = to
+        placed = list
         return true
+    }
+
+    /// Takes a wall piece or decoration off the comb. Half its honey comes back.
+    @discardableResult
+    mutating func remove(_ id: UUID) -> Bool {
+        guard let s = structure(id), s.kind.isInstant else { return false }
+        placed = structures.filter { $0.id != id }
+        honey = min(honeyCap, honey + Balance.cost(s.kind, toLevel: 1).honey / 2)
+        return true
+    }
+
+    private mutating func finish(_ build: Build, events: inout [GameEvent]) {
+        if var list = placed, let i = list.firstIndex(where: { $0.id == build.structureID }) {
+            list[i].level = build.toLevel
+            placed = list
+        }
+        tally.buildsFinished.append(build.kind)
+        events.append(.buildFinished(build.kind, level: build.toLevel))
+    }
+
+    /// Finishes a build at once for one royal jelly (`free` is for the intro's first one).
+    @discardableResult
+    mutating func finishNow(_ buildID: UUID, free: Bool = false) -> Bool {
+        guard free || royalJelly > 0, let i = builds.firstIndex(where: { $0.id == buildID }) else { return false }
+        if !free { royalJelly -= 1 }
+        var events: [GameEvent] = []
+        finish(builds.remove(at: i), events: &events)
+        return true
+    }
+
+    // MARK: Clearing ground
+
+    func clearBlock(_ obstacleID: UUID) -> BuildBlock? {
+        if (clears ?? []).contains(where: { $0.obstacleID == obstacleID }) { return .building }
+        if freeBuilderTeams == 0 { return .noFreeBuilders }
+        if honey < Balance.clearHoney { return .notEnoughHoney(short: Balance.clearHoney - honey) }
+        return nil
+    }
+
+    /// Sends a builder team to clear a twig, pebble or leaf. Pays a little pollen when done.
+    @discardableResult
+    mutating func clear(_ obstacleID: UUID) -> BuildBlock? {
+        guard (obstacles ?? []).contains(where: { $0.id == obstacleID }) else { return .doesNotFit }
+        if let block = clearBlock(obstacleID) { return block }
+        honey -= Balance.clearHoney
+        clears = (clears ?? []) + [Clearing(obstacleID: obstacleID, totalWork: Balance.clearSeconds, remainingWork: Balance.clearSeconds)]
+        return nil
     }
 
     // MARK: Tasks
@@ -323,6 +487,27 @@ extension GameState {
         if let block = tickBlock(tasks[i], now: now, calendar: calendar) { return block }
         lastTickAt = now
         return .sent(complete(at: i, now: now, tripMinutes: tripMinutes, calendar: calendar))
+    }
+
+    /// The intro's first tick: no waiting, the hive counts as awake, and the foragers are back in
+    /// `tripSeconds`. Only works while the intro is running, so later tasks keep the honest rules.
+    @discardableResult
+    mutating func introTick(_ id: UUID, now: Date, tripSeconds: TimeInterval = 10, calendar: Calendar = .current) -> ForagerTrip? {
+        guard intro?.done == false, let i = tasks.firstIndex(where: { $0.id == id }), !tasks[i].isDone else { return nil }
+        var trip = complete(at: i, now: now, tripMinutes: 1, calendar: calendar)
+        trip.returnsAt = now.addingTimeInterval(tripSeconds)
+        if let t = trips.firstIndex(where: { $0.id == trip.id }) { trips[t] = trip }
+        return trip
+    }
+
+    /// Tops honey up to `amount` during the intro, so no step can stall.
+    mutating func introTopUp(honey amount: Double) {
+        guard intro?.done == false else { return }
+        honey = min(honeyCap, max(honey, amount))
+    }
+
+    mutating func setIntro(step: Int, done: Bool = false) {
+        intro = IntroProgress(step: step, done: done)
     }
 
     /// Marks today's task for `measure` as done, because the phone confirmed it.

@@ -75,12 +75,95 @@ enum Balance {
     static func beeCap(nurseryLevel: Int) -> Int { 20 + 20 * nurseryLevel }
     static func builderTeams(waxWorksLevel: Int) -> Int { max(1, waxWorksLevel) }
 
+    static func pantryPollen(level: Int) -> Double { 120 * Double(level) }
+
+    // MARK: The comb
+
+    /// Cells from the middle of the comb to its edge: 12 rings, 469 cells.
+    static let combRadius = 12
+    /// The hive's entrance, at the bottom edge. Nothing can be built on or next to it.
+    static let gate = Hex(-6, 12)
+    static let gateClearance = 2
+
+    /// The cells a structure covers, relative to its anchor cell.
+    static func footprint(_ kind: StructureKind) -> [Hex] {
+        switch kind {
+        case .queensChamber:
+            return [.zero] + Hex.neighbors
+        case .broodNursery, .ripeningGallery, .honeyStores, .waxWorks:
+            return [.zero, Hex(1, 0), Hex(0, 1), Hex(1, -1)]
+        case .nectarCells, .pollenPantry, .guardPost:
+            return [.zero, Hex(1, 0), Hex(0, 1)]
+        case .wall, .decoration:
+            return [.zero]
+        }
+    }
+
+    static func maxLevel(_ kind: StructureKind) -> Int { kind.isInstant ? 1 : maxLevel }
+
+    /// How many of `kind` the hive may hold at a Queen's Chamber level.
+    static func maxCount(_ kind: StructureKind, chamberLevel: Int) -> Int {
+        let l = min(max(chamberLevel, 1), maxLevel)
+        switch kind {
+        case .queensChamber, .broodNursery, .ripeningGallery, .waxWorks: return 1
+        case .nectarCells, .honeyStores, .guardPost: return 1 + (l - 1) / 2
+        case .pollenPantry: return (l - 1) / 2
+        case .wall: return [0, 0, 15, 25, 40][l - 1]
+        case .decoration: return [5, 10, 15, 22, 30][l - 1]
+        }
+    }
+
+    static let decorationVariants = 8
+    static let clearHoney: Double = 15
+    static let clearSeconds: TimeInterval = 60
+    static let clearPollen: Double = 5
+
+    /// What a new hive starts with.
+    static var startingStructures: [Structure] {
+        [Structure(kind: .queensChamber, level: 1, at: .zero),
+         Structure(kind: .waxWorks, level: 1, at: Hex(3, -2)),
+         Structure(kind: .honeyStores, level: 1, at: Hex(-4, 2)),
+         Structure(kind: .nectarCells, level: 1, at: Hex(-1, 3))]
+    }
+    /// Where the chambers of a hive from before free placement are put.
+    static let legacyPlaces: [StructureKind: Hex] = [
+        .queensChamber: .zero, .waxWorks: Hex(3, -2), .honeyStores: Hex(-4, 2), .nectarCells: Hex(-1, 3),
+        .broodNursery: Hex(2, 2), .ripeningGallery: Hex(-2, -3),
+    ]
+
+    /// Twigs, pebbles and leaves on the outer rings. The same for every new hive.
+    static var startingObstacles: [Obstacle] {
+        var out: [Obstacle] = []
+        var seed: UInt64 = 0x9E3779B97F4A7C15
+        func next() -> Int {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return Int(seed >> 33)
+        }
+        var taken = Set<Hex>()
+        var tries = 0
+        while out.count < 36, tries < 2000 {
+            tries += 1
+            let q = next() % (2 * combRadius + 1) - combRadius
+            let r = next() % (2 * combRadius + 1) - combRadius
+            let hex = Hex(q, r)
+            let ring = hex.distance(to: .zero)
+            guard ring >= 6, ring <= combRadius, hex.distance(to: gate) > gateClearance + 1, !taken.contains(hex) else { continue }
+            taken.insert(hex)
+            out.append(Obstacle(look: next() % 3, at: hex))
+        }
+        return out
+    }
+
     /// Honey and build time to take `kind` to `level`. Level 1 is the first build.
     static func cost(_ kind: StructureKind, toLevel level: Int) -> (honey: Double, seconds: TimeInterval) {
         if level <= 1 {
             switch kind {
             case .broodNursery: return (40, 60)
             case .ripeningGallery: return (60, 3 * 60)
+            case .guardPost: return (40, 60)
+            case .pollenPantry: return (60, 3 * 60)
+            case .wall: return (10, 0)
+            case .decoration: return (15, 0)
             default: return (40, 5 * 60)
             }
         }
