@@ -55,6 +55,23 @@ enum LockStore {
         return Date().timeIntervalSince(at) < 30
     }
 
+    /// Since when the lock has been on with at least one app picked, or nil while
+    /// it is off. Every locked hour earns pollen in the hive.
+    static var lockedSince: Date? {
+        get { defaults.object(forKey: "lock.since") as? Date }
+        set { defaults.set(newValue, forKey: "lock.since") }
+    }
+
+    /// Keeps `lockedSince` in step with the lock. Call after anything that changes it.
+    static func noteLockState(now: Date = Date()) {
+        let hasApps = selection.map { !$0.applicationTokens.isEmpty || !$0.categoryTokens.isEmpty } ?? false
+        if isEnabled && hasApps {
+            if lockedSince == nil { lockedSince = now }
+        } else {
+            lockedSince = nil
+        }
+    }
+
     static func clearShield() {
         store.shield.applications = nil
         store.shield.applicationCategories = nil

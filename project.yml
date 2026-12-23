@@ -61,7 +61,7 @@ targets:
     info:
       path: Unreel/Info.plist
       properties:
-        CFBundleDisplayName: Unreel
+        CFBundleDisplayName: Nectar
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false

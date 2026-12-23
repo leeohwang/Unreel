@@ -31,7 +31,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let path = response.notification.request.content.userInfo["path"] as? String
         Task { @MainActor in
-            if let path, path.hasPrefix("/") { DeepLink.shared.pendingPath = path }
+            if let path, path.hasPrefix("/") {
+                DeepLink.shared.pendingPath = path
+            } else if response.notification.request.identifier.hasPrefix(GameAlerts.prefix) {
+                // A hive notification (build done, foragers back, morning report).
+                Shell.shared.showInstagram = false
+                Shell.shared.tab = .hive
+            }
             completionHandler()
         }
     }
