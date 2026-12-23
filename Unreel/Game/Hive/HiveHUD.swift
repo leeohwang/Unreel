@@ -34,7 +34,7 @@ struct HiveHUD<MenuButton: View>: View {
             ResourceCell(resource: .honey, value: state.honey, cap: state.honeyCap)
             ResourceCell(resource: .pollen, value: state.pollen, cap: state.pollenCap)
             ResourceCell(resource: .royalJelly, value: Double(state.royalJelly), cap: nil)
-            ResourceCell(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap))
+            ColonyButton { ResourceCell(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap)) }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)

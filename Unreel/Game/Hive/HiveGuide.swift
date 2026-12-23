@@ -65,7 +65,7 @@ enum HiveHUDPiece: Hashable, CaseIterable {
 }
 
 enum HiveSheet: Identifiable, Equatable {
-    case structure(UUID), obstacle(UUID), buildList, chambers, sleep, instagram
+    case structure(UUID), obstacle(UUID), buildList, chambers, sleep, instagram, colony, fieldGuide
 
     var id: String {
         switch self {
@@ -75,6 +75,8 @@ enum HiveSheet: Identifiable, Equatable {
         case .chambers: return "chambers"
         case .sleep: return "sleep"
         case .instagram: return "instagram"
+        case .colony: return "colony"
+        case .fieldGuide: return "field guide"
         }
     }
 }

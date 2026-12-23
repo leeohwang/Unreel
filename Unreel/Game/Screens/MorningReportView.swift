@@ -88,6 +88,7 @@ struct MorningReportView: View {
             if let sleep { sleepCard(sleep) }
             if report.sleep == nil, HealthData.isAvailable { healthCard }
             awayCard
+            ColonyReportCard(colony: report.colony)
         }
     }
 
@@ -342,7 +343,7 @@ private struct HiveBackdrop: View {
     }
 }
 
-private struct ReportCard<Content: View>: View {
+struct ReportCard<Content: View>: View {
     let title: LocalizedStringKey
     let content: Content
 
@@ -364,7 +365,7 @@ private struct ReportCard<Content: View>: View {
     }
 }
 
-private struct ReportRow<Icon: View, Title: View>: View {
+struct ReportRow<Icon: View, Title: View>: View {
     let value: String
     let icon: Icon
     let label: Title

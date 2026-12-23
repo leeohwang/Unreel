@@ -155,6 +155,12 @@ final class GameStore: ObservableObject {
     @discardableResult
     func putToBed() -> Bool { act { $0.putToBed(now: $1) } }
 
+    /// Takes the unread dot off these field guide entries.
+    func markGuideRead(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        act { s, _ in s.markGuideRead(ids) }
+    }
+
     func setTargets(_ targets: SleepTargets) { act { s, _ in s.targets = targets } }
 
     // MARK: Today
