@@ -28,7 +28,7 @@ struct ColonyScreen: View {
         let ages = game.state.beeAges()
         if height == .compact {
             HStack(alignment: .top, spacing: 14) {
-                AgeStrip(ages: ages, barHeight: 150).frame(width: 270)
+                AgeStrip(ages: ages, barHeight: 178).frame(width: 270)
                 tiles
             }
         } else {
@@ -96,9 +96,11 @@ private struct RoleTile: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            RoleGlyph(role: role, size: 46)
+            RoleGlyph(role: role, size: 60)
             Text(verbatim: role.name)
                 .font(GameUI.font(12))
+                // A long name shrinks to fit; its tile must not.
+                .frame(height: 15)
             Group {
                 if isOpen {
                     Text(verbatim: amount)
@@ -144,7 +146,8 @@ private struct AgeStrip: View {
         let to: Int
         let roles: [BeeRole]
         var id: Int { from }
-        var tint: Color { roles.first?.tint ?? .gray }
+        /// Foragers far outnumber the scouts they share a step with.
+        var tint: Color { (roles.contains(.forager) ? .forager : roles.first)?.tint ?? .gray }
     }
 
     private static let steps: [Step] = {
@@ -182,9 +185,9 @@ private struct AgeStrip: View {
 
     private func segment(_ step: Step, width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 3) {
+            HStack(spacing: 2) {
                 ForEach(step.roles, id: \.self) { role in
-                    Image(systemName: role.symbol).font(.system(size: 9, weight: .heavy))
+                    Image(systemName: role.symbol).font(.system(size: step.roles.count > 1 ? 7.5 : 9, weight: .heavy))
                 }
             }
             .foregroundStyle(Art.ink)
@@ -201,8 +204,8 @@ private struct AgeStrip: View {
 
     private var histogram: some View {
         let counts = self.counts
-        // A few bees should look like a few, so the scale never starts below five.
-        let top = CGFloat(max(counts.max() ?? 0, 5))
+        // A few bees should look like a few, so the scale never starts below three.
+        let top = CGFloat(max(counts.max() ?? 0, 3))
         return Canvas { context, area in
             let day = area.width / CGFloat(counts.count)
             for step in Self.steps {

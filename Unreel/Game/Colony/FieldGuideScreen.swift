@@ -73,10 +73,10 @@ struct FieldGuideScreen: View {
     private func card(_ entry: FieldGuide.Entry) -> some View {
         let isUnread = game.state.unreadGuideIDs.contains(entry.id)
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
+            HStack(alignment: .top, spacing: 6) {
                 Text(verbatim: entry.title).font(GameUI.font(16))
                 Spacer(minLength: 0)
-                if isUnread { UnreadDot() }
+                if isUnread { UnreadDot().padding(.top, 4) }
             }
             Text(verbatim: entry.fact)
                 .font(GameUI.font(13, weight: .semibold))
