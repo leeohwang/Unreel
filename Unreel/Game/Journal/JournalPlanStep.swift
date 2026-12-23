@@ -19,75 +19,69 @@ struct JournalPlanStep: View {
         let planned = self.planned
         let habits = game.state.habits
 
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Plan tomorrow").font(.title2.bold())
-
+        VStack(alignment: .leading, spacing: 14) {
             if !unfinished.isEmpty {
                 JournalCard {
-                    Text("Still open today").font(.headline)
+                    Text("Still open").font(GameUI.font(18))
                     ForEach(unfinished) { task in
-                        HStack {
-                            Text(task.title).frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 8) {
+                            Text(verbatim: task.title)
+                                .font(GameUI.font(16, weight: .bold))
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             Button("Carry over") { withAnimation { game.carryOver(task) } }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.blue, size: .small))
                                 .fixedSize()
                                 .accessibilityLabel(Text("Carry over \(task.title)"))
                         }
                     }
-                    Text("Bring along only what still matters. The rest can rest.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
             }
 
             JournalCard {
-                Text("Tomorrow so far").font(.headline)
-                if planned.isEmpty && habits.isEmpty {
-                    Text("Nothing planned yet. One small task is plenty.")
-                        .foregroundStyle(.secondary)
-                }
+                Text("Tomorrow").font(GameUI.font(18))
                 ForEach(habits) { habit in
-                    Label {
-                        Text(habit.title)
-                    } icon: {
-                        Image(systemName: "repeat")
-                            .foregroundStyle(TaskStyle.accent)
-                            .accessibilityLabel(Text("Repeats every day"))
+                    HStack(spacing: 10) {
+                        symbol("repeat").accessibilityLabel(Text("Repeats every day"))
+                        Text(verbatim: habit.title).font(GameUI.font(16, weight: .bold))
+                        Spacer(minLength: 8)
+                        Amount(.nectar, Balance.nectar(for: habit.confirm, plannedAhead: true)).fixedSize()
                     }
                 }
                 ForEach(planned) { task in
-                    HStack {
-                        Label {
-                            Text(task.title)
-                        } icon: {
-                            Image(systemName: "circle").foregroundStyle(TaskStyle.accent)
-                        }
+                    HStack(spacing: 10) {
+                        symbol("circle").accessibilityHidden(true)
+                        Text(verbatim: task.title).font(GameUI.font(16, weight: .bold))
                         Spacer(minLength: 8)
+                        Amount(.nectar, Balance.nectar(for: task.confirm, plannedAhead: task.plannedAhead)).fixedSize()
                         Button { withAnimation { game.removeTask(task) } } label: {
-                            Image(systemName: "xmark")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 32, height: 32)
-                                .contentShape(Rectangle())
+                            Image(systemName: "xmark").font(.system(size: 12, weight: .black))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.red, size: .small))
                         .accessibilityLabel(Text("Remove \(task.title)"))
                     }
                 }
-                Divider()
-                HStack {
-                    TextField("Add a task for tomorrow", text: $newTask)
+                HStack(spacing: 8) {
+                    TextField("Add a task", text: $newTask)
                         .submitLabel(.done)
                         .onSubmit(add)
-                    Button(action: add) { Image(systemName: "plus.circle.fill").font(.title2) }
-                        .disabled(trimmed.isEmpty)
-                        .accessibilityLabel(Text("Add task"))
+                        .journalField()
+                    Amount(.nectar, Balance.nectar(for: .selfReported, plannedAhead: true)).fixedSize()
+                    Button(action: add) {
+                        Image(systemName: "plus").font(.system(size: 16, weight: .black))
+                    }
+                    .buttonStyle(ChunkyButtonStyle(size: .small))
+                    .disabled(trimmed.isEmpty)
+                    .accessibilityLabel(Text("Add task"))
                 }
-                Text("Tasks you plan tonight pay \(Int(Balance.nectar(for: .selfReported, plannedAhead: true))) nectar instead of \(Int(Balance.nectar(for: .selfReported, plannedAhead: false))).")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
+    }
+
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 18, weight: .heavy))
+            .foregroundStyle(GameUI.Palette.header)
+            .frame(width: 26)
     }
 
     private func add() {

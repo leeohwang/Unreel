@@ -23,21 +23,16 @@ struct BuildList: View {
     }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            GameHeader(title: Text("Build")) { dismiss() }
             ScrollView {
-                LazyVStack(spacing: 12) {
+                LazyVStack(spacing: 10) {
                     ForEach(offers) { offer in card(offer) }
                 }
                 .padding(16)
             }
-            .navigationTitle(Text("Build"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
-                }
-            }
         }
+        .background(GameUI.Palette.panel.ignoresSafeArea())
     }
 
     private func card(_ offer: Offer) -> some View {
@@ -47,56 +42,78 @@ struct BuildList: View {
             Button {
                 guide.startPlacing(kind, variant: variant)
             } label: {
-                row(offer)
+                row(offer, isOpen: isOpen)
             }
             .buttonStyle(.plain)
             .disabled(!isOpen)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint(isOpen ? Text("Lets you choose a place for it.") : Text(verbatim: ""))
+            .accessibilityHint(hint(offer, isOpen: isOpen))
             .accessibilityAction(named: Text("Place at the suggested spot")) {
                 if isOpen { guide.placeAtSuggestedSpot(kind, variant: variant) }
             }
             if kind == .decoration { looks(isOpen: isOpen) }
         }
-        .padding(12)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
-        .hiveSpotlight(guide.isSpotlit(.buildItem(kind)))
+        .gamePanel(padding: 10)
+        .hiveSpotlight(guide.isSpotlit(.buildItem(kind)), cornerRadius: 18)
         .hiveFrame(.buildItem(kind), inSheet: true)
-        .opacity(isOpen ? 1 : 0.62)
+        .opacity(isOpen ? 1 : 0.8)
     }
 
-    private func row(_ offer: Offer) -> some View {
+    /// Spoken only: a red price says it on screen.
+    private func hint(_ offer: Offer, isOpen: Bool) -> Text {
+        if isOpen { return Text("Lets you choose a place for it.") }
+        guard let block = offer.block, HiveText.isShortOfHoney(block) else { return Text(verbatim: "") }
+        return Text(verbatim: HiveText.explanation(block, for: offer.kind))
+    }
+
+    /// The picture, the name with how many there are and how long it takes, and the price.
+    private func row(_ offer: Offer, isOpen: Bool) -> some View {
         let kind = offer.kind
         let cost = Balance.cost(kind, toLevel: 1)
         let limit = Balance.maxCount(kind, chamberLevel: game.state.level(.queensChamber))
-        return HStack(alignment: .top, spacing: 12) {
+        return HStack(spacing: 10) {
             StructureIcon(kind: kind, variant: kind == .decoration ? variant : 0)
-                .frame(width: 68, height: 68)
+                .frame(width: 72, height: 72)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: kind.name).font(.headline)
-                    Spacer(minLength: 8)
-                    Text("\(game.state.count(kind)) of \(limit)")
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(verbatim: kind.name)
+                    .font(GameUI.font(18))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                HStack(spacing: 12) {
+                    Text(verbatim: "\(game.state.count(kind))/\(limit)")
+                        .font(GameUI.font(15))
                         .accessibilityLabel(Text("You have \(game.state.count(kind)) of \(limit)."))
-                }
-                Text(verbatim: kind.blurb)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                HiveCost(honey: cost.honey, seconds: cost.seconds)
-                if let block = offer.block {
-                    Text(verbatim: HiveText.reason(block, for: kind))
-                        .font(.footnote.weight(.medium))
-                        .fixedSize(horizontal: false, vertical: true)
+                    if cost.seconds > 0 { HiveClock(seconds: cost.seconds, size: 15) }
                 }
             }
-            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            VStack(spacing: 6) {
+                if let block = offer.block { HiveBlockBadge(block: block, kind: kind) }
+                if !isLocked(offer) {
+                    price(cost.honey, isShort: HiveText.isShortOfHoney(offer.block), isOpen: isOpen)
+                }
+            }
         }
         .contentShape(Rectangle())
+    }
+
+    /// Honey can't buy it now, so its lock takes the place of the price.
+    private func isLocked(_ offer: Offer) -> Bool {
+        if case .atLimit? = offer.block { return true }
+        return false
+    }
+
+    /// Looks like a button; the whole row is the real one.
+    private func price(_ honey: Double, isShort: Bool, isOpen: Bool) -> some View {
+        HiveCost(honey: honey, seconds: 0, isShort: isShort, size: 18)
+            .foregroundStyle(.white)
+            .gameOutline()
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background { ChunkySlab(color: isOpen ? GameUI.Palette.green : GameUI.Palette.gray) }
+            .padding(.bottom, 4)
     }
 
     /// The eight decorations to choose from. Choosing one goes straight on to placing it.
@@ -111,7 +128,8 @@ struct BuildList: View {
                         StructureIcon(kind: .decoration, variant: look)
                             .frame(width: 52, height: 58)
                             .padding(4)
-                            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
+                            .background(GameUI.Palette.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(GameUI.Palette.edge, lineWidth: 2))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(verbatim: HiveText.name(.decoration, variant: look)))

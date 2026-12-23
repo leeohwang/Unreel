@@ -9,13 +9,13 @@ struct PlacingControls: View {
             if let placement = guide.placement, let point = guide.placementPoint {
                 let screen = guide.scene.size
                 HStack(spacing: 26) {
-                    button("xmark", color: Color(red: 0.86, green: 0.34, blue: 0.28), label: Text("Cancel"),
+                    button("xmark", color: GameUI.Palette.red, label: Text("Cancel"),
                            control: .cancelPlacement, isOn: true) { guide.cancelPlacement() }
-                    button("checkmark", color: Color(red: 0.36, green: 0.68, blue: 0.30), label: tickLabel(placement),
+                    button("checkmark", color: GameUI.Palette.green, label: tickLabel(placement),
                            control: .confirmPlacement, isOn: placement.fits) { guide.confirmPlacement() }
                 }
                 .position(x: min(max(point.x, 84), max(screen.width - 84, 84)),
-                          y: min(max(point.y - 44, 190), max(screen.height - 200, 190)))
+                          y: min(max(point.y - 48, 190), max(screen.height - 200, 190)))
             }
         }
     }
@@ -29,15 +29,21 @@ struct PlacingControls: View {
         let works = isOn && guide.allows(control)
         return Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 22, weight: .heavy))
+                .font(.system(size: 26, weight: .black))
                 .foregroundStyle(.white)
-                .frame(width: 56, height: 50)
-                .background(works ? color : Color.gray, in: HexShape())
-                .overlay(HexShape().stroke(.white.opacity(0.9), lineWidth: guide.isSpotlit(control) ? 4 : 2))
-                .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
+                .gameOutline()
+                .frame(width: 62, height: 54)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TileStyle(color: color))
+        .overlay {
+            if guide.isSpotlit(control) {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(.white, lineWidth: 4)
+                    .padding(.bottom, 5)
+                    .allowsHitTesting(false)
+            }
+        }
         .disabled(!works)
         .opacity(works ? 1 : 0.7)
         .accessibilityLabel(label)
@@ -50,29 +56,45 @@ struct PlacingBar: View {
     @ObservedObject private var guide = HiveGuide.shared
 
     var body: some View {
-        HStack(spacing: 10) {
-            hint
-                .font(.footnote.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(alignment: .bottom, spacing: 10) {
+            GameChip { subject }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(hint)
+            Spacer(minLength: 0)
             if let placement = guide.placement {
                 if placement.moving == nil {
-                    small(Text("Suggested spot")) { guide.moveToSuggestedSpot() }
+                    Button { guide.moveToSuggestedSpot() } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "wand.and.stars")
+                            Text("Auto")
+                        }
+                    }
+                    .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.blue))
+                    .accessibilityLabel(Text("Suggested spot"))
                 }
                 if placement.moving == nil, placement.kind.isInstant {
-                    small(Text("Done")) { guide.cancelPlacement() }
+                    done { guide.cancelPlacement() }
                         .disabled(!guide.allows(.cancelPlacement))
                 }
             } else {
-                small(Text("Done")) { guide.setRearranging(false) }
+                done { guide.setRearranging(false) }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .dynamicTypeSize(.large)
     }
 
+    /// What it costs, or that things are being moved around.
+    @ViewBuilder
+    private var subject: some View {
+        if let placement = guide.placement, placement.moving == nil {
+            HiveCost(honey: Balance.cost(placement.kind, toLevel: 1).honey, seconds: 0, size: 18)
+        } else {
+            Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+            Text("Move")
+        }
+    }
+
+    /// Only spoken.
     private var hint: Text {
         guard let placement = guide.placement else { return Text("Tap anything to pick it up.") }
         if !placement.fits { return Text("It does not fit here. Try another spot.") }
@@ -81,12 +103,8 @@ struct PlacingBar: View {
         return Text("Drag the \(name) where you want it. It costs \(HiveFormat.whole(Balance.cost(placement.kind, toLevel: 1).honey)) honey.")
     }
 
-    private func small(_ title: Text, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            title.font(.footnote.weight(.bold)).foregroundStyle(Color.primary)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.regular)
-        .tint(Art.Resource.honey.color)
+    private func done(action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text("Done") }
+            .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.green))
     }
 }

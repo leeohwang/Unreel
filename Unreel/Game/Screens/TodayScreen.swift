@@ -7,7 +7,6 @@ import UIKit
 /// keeps its countdowns moving.
 struct TodayScreen: View {
     @EnvironmentObject var game: GameStore
-    @Environment(\.colorScheme) private var scheme
 
     @State private var notice: Notice?
     @State private var habitToRemove: TaskItem?
@@ -16,8 +15,7 @@ struct TodayScreen: View {
 
     private struct Notice: Equatable {
         let id = UUID()
-        let text: String
-        let sent: Bool
+        let result: GameState.TickResult
     }
 
     private var fullPayLeft: Int {
@@ -31,15 +29,16 @@ struct TodayScreen: View {
         let open = tasks.filter { !$0.isDone }
         let done = tasks.filter { $0.isDone }
 
-        NavigationStack {
+        VStack(spacing: 0) {
+            topStrip(now: now)
+            // A list only for its swipe to delete; its own look is switched off.
             List {
-                header(now: now)
-
                 Section {
                     if tasks.isEmpty { emptyState }
                     ForEach(open) { task in
                         TaskRow(task: task, block: game.state.tickBlock(task, now: now),
                                 fullPay: fullPayLeft > 0, now: now) { tick(task) }
+                            .taskCard()
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 Button { remove(task) } label: { Label("Delete", systemImage: "trash") }
                                     .tint(.red)
@@ -47,43 +46,41 @@ struct TodayScreen: View {
                     }
                     ForEach(done) { task in
                         TaskRow(task: task, block: .alreadyDone, fullPay: true, now: now) {}
+                            .taskCard()
                     }
-                } header: {
-                    Text("Today's tasks")
-                } footer: {
-                    if !tasks.isEmpty { Text("Your bees add a little extra nectar to every trip.") }
                 }
-                .listRowBackground(TaskStyle.card(scheme))
 
                 if !game.state.trips.isEmpty {
                     Section {
-                        ForEach(game.state.trips) { trip in TripRow(trip: trip, now: now) }
-                    } header: {
-                        Text("Out foraging")
+                        Text("Foraging")
+                            .font(GameUI.font(18))
+                            .foregroundStyle(.white)
+                            .gameOutline()
+                            .accessibilityAddTraits(.isHeader)
+                            .taskListRow()
+                        ForEach(game.state.trips) { trip in
+                            TripRow(trip: trip, now: now).taskCard()
+                        }
                     }
-                    .listRowBackground(TaskStyle.card(scheme))
                 }
 
                 AddTaskSection { pickingMeasured = true }
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .background(TaskStyle.background(scheme).ignoresSafeArea())
-            .navigationTitle(Text("Today"))
             .safeAreaInset(edge: .bottom) { noticeBar }
-            .confirmationDialog(Text("This task repeats every day."), isPresented: $askingAboutHabit,
-                                titleVisibility: .visible, presenting: habitToRemove) { task in
-                Button("Stop repeating and delete", role: .destructive) {
-                    game.removeTask(task, stopRepeating: true)
-                }
-                Button("Keep it", role: .cancel) {}
-            } message: { _ in
-                Text("If today is not the day for it, you can simply leave it open. Would you like to stop repeating it?")
+        }
+        .background { GameBackdrop() }
+        .confirmationDialog(Text("Delete daily task?"), isPresented: $askingAboutHabit,
+                            titleVisibility: .visible, presenting: habitToRemove) { task in
+            Button("Stop repeating", role: .destructive) {
+                game.removeTask(task, stopRepeating: true)
             }
-            .sheet(isPresented: $pickingMeasured) {
-                MeasuredTaskPicker().environmentObject(game)
-            }
+            Button("Keep", role: .cancel) {}
+        }
+        .sheet(isPresented: $pickingMeasured) {
+            MeasuredTaskPicker().environmentObject(game)
         }
         .task(id: notice?.id) {
             guard notice != nil else { return }
@@ -94,84 +91,76 @@ struct TodayScreen: View {
 
     // MARK: Parts
 
-    private func header(now: Date) -> some View {
-        // Before 4 am it is still the evening before in the hive.
-        let gameDate = now.addingTimeInterval(-Double(Balance.dayStartHour) * 3600)
-        let streak = game.state.streak
-        return Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(gameDate, format: .dateTime.weekday(.wide).month(.wide).day())
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(TaskStyle.text(scheme))
-                Label {
-                    streakText(streak)
-                } icon: {
-                    Image(systemName: "flame.fill").foregroundStyle(TaskStyle.accent)
-                }
-                Label {
-                    fullPayText
-                } icon: {
-                    Image(systemName: "checkmark.circle").foregroundStyle(TaskStyle.accent)
-                }
-                if game.state.isAsleep(at: now) {
-                    Label {
-                        Text("The hive is asleep. Ticks count again in the morning.")
-                    } icon: {
-                        Image(systemName: "moon.stars.fill").foregroundStyle(TaskStyle.accent)
-                    }
-                }
+    /// The title and the streak on the left, the nectar on the right.
+    private func topStrip(now: Date) -> some View {
+        HStack(spacing: 8) {
+            Text("Today")
+                .font(GameUI.font(26))
+                .foregroundStyle(.white)
+                .gameOutline()
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            GameChip {
+                Image(systemName: "flame.fill").foregroundStyle(streakIsSafe ? Color.orange : GameUI.Palette.gray)
+                Text(verbatim: "\(game.state.streak.count)")
             }
-            .font(.subheadline)
-            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Streak: \(game.state.streak.count) days"))
+            .accessibilityHint(streakIsSafe ? Text("Today is already counted.") : Text("One tick or a journal entry keeps it going."))
+            if game.state.isAsleep(at: now) {
+                GameChip { Image(systemName: "moon.stars.fill") }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("The hive is asleep. Ticks count again in the morning."))
+            }
+            Spacer(minLength: 0)
+            ResourceBar(resource: .nectar, value: game.state.nectar, cap: game.state.nectarCap, width: 116)
         }
-        .listRowBackground(TaskStyle.card(scheme))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background { GameUI.Palette.header.ignoresSafeArea(edges: .top) }
+        .overlay(alignment: .bottom) { Rectangle().fill(GameUI.Palette.edge).frame(height: 2.5) }
     }
 
-    private func streakText(_ streak: Streak) -> Text {
-        if streak.count == 0 { return Text("One tick or a journal entry starts your streak.") }
-        if streak.lastActionDay == game.today { return Text("Streak: \(streak.count). Today is already counted.") }
-        return Text("Streak: \(streak.count). One tick or a journal entry keeps it going.")
-    }
-
-    private var fullPayText: Text {
-        switch fullPayLeft {
-        case 0: return Text("All full-pay ticks are used for today. More ticks still bring a little nectar.")
-        case 1: return Text("1 full-pay tick left today.")
-        default: return Text("\(fullPayLeft) full-pay ticks left today.")
-        }
-    }
+    /// The flame is lit once today counts.
+    private var streakIsSafe: Bool { game.state.streak.lastActionDay == game.today }
 
     private var emptyState: some View {
-        VStack(spacing: 10) {
-            ResourceIcon(resource: .honey, size: 40)
-                .accessibilityHidden(true)
-            Text("The foragers are ready to fly.")
-                .font(.headline)
-            Text("Add one small thing you want to do today. When you tick it off, they go out for nectar.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        HStack(spacing: 10) {
+            BeeIcon(size: 34)
+            Text("No tasks yet").font(GameUI.font(17, weight: .bold))
         }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
+        .taskCard()
     }
 
     @ViewBuilder private var noticeBar: some View {
         if let notice {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: notice.sent ? "paperplane.fill" : "info.circle.fill")
-                    .foregroundStyle(TaskStyle.accent)
-                    .accessibilityHidden(true)
-                Text(notice.text)
-                    .font(.subheadline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            GameChip { noticeContent(notice.result) }
+                .padding(.bottom, 10)
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation { self.notice = nil } }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: TaskText.explanation(notice.result, now: Date())))
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    /// The nectar on its way and when it lands, or two words on why the tap did nothing.
+    @ViewBuilder private func noticeContent(_ result: GameState.TickResult) -> some View {
+        if case .sent(let trip) = result {
+            BeeIcon(size: 24)
+            Amount(.nectar, trip.nectar, size: 20)
+            Image(systemName: "clock.fill").padding(.leading, 8)
+            Text(verbatim: GameTime.short(trip.returnsAt.timeIntervalSinceNow))
+                .font(GameUI.font(18))
+                .monospacedDigit()
+        } else {
+            Image(systemName: result == .hiveAsleep ? "moon.fill" : "clock.fill")
+            if let reason = TaskText.reason(result) {
+                Text(verbatim: reason).font(GameUI.font(18))
             }
-            .padding(14)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .padding(.horizontal)
-            .padding(.bottom, 8)
-            .onTapGesture { withAnimation { self.notice = nil } }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            if let wait = TaskText.wait(result, now: Date()) {
+                Text(verbatim: wait).font(GameUI.font(18)).monospacedDigit()
+            }
         }
     }
 
@@ -179,13 +168,11 @@ struct TodayScreen: View {
 
     private func tick(_ task: TaskItem) {
         let result = game.tick(task)
-        var sent = false
         if case .sent = result {
-            sent = true
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
         let text = TaskText.explanation(result, now: Date())
-        withAnimation { notice = Notice(text: text, sent: sent) }
+        withAnimation { notice = Notice(result: result) }
         UIAccessibility.post(notification: .announcement, argument: text)
     }
 

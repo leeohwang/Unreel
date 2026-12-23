@@ -116,7 +116,10 @@ struct HiveScreen: View {
                 .accessibilityHidden(true)
                 .onChange(of: proxy.safeAreaInsets, initial: true) { _, safe in
                     // Roughly what the bars above and below the world cover.
-                    guide.scene.setInsets(UIEdgeInsets(top: safe.top + 150, left: 0, bottom: safe.bottom + 96, right: 0))
+                    // In landscape the badge and bars sit in the top corners and the buttons in the
+                    // bottom corners, so only the sides are covered.
+                    guide.scene.setInsets(UIEdgeInsets(top: safe.top + 8, left: safe.leading + 110,
+                                                       bottom: safe.bottom + 8, right: safe.trailing + 150))
                 }
         }
         .overlay {
@@ -265,7 +268,7 @@ struct HiveScreen: View {
 
     private func show(_ new: [HiveToast]) {
         withAnimation { toasts.append(contentsOf: new) }
-        for toast in new { AccessibilityNotification.Announcement(toast.text).post() }
+        for toast in new { AccessibilityNotification.Announcement(toast.spoken ?? toast.text).post() }
     }
 
     private func dismissToast() async {

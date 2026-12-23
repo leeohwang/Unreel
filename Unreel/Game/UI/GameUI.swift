@@ -7,6 +7,9 @@ import SwiftUI
 // - Say it with a number and a symbol, not a sentence. "+40" and the nectar
 //   drop, never "This pays 40 nectar". Use `Amount`.
 // - No subtitles or captions unless the player cannot act without them.
+// - The game is LANDSCAPE (Instagram, opened over it, is portrait). Lay screens
+//   out for a wide, short phone: side-by-side columns, nothing taller than ~330pt
+//   without scrolling.
 // - Resources are stacked bars at the top right, the hive's badge is at the top
 //   left, and the big action buttons sit in the bottom corners.
 // - Every tappable thing is a `ChunkyButtonStyle` button or a `TileButton`.
