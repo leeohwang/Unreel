@@ -26,7 +26,7 @@ struct BuildList: View {
         VStack(spacing: 0) {
             GameHeader(title: Text("Build")) { dismiss() }
             ScrollView {
-                LazyVStack(spacing: 10) {
+                LazyVGrid(columns: GameColumns.two, spacing: 10) {
                     ForEach(offers) { offer in card(offer) }
                 }
                 .padding(16)
@@ -44,7 +44,7 @@ struct BuildList: View {
             } label: {
                 row(offer, isOpen: isOpen)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GameRowStyle())
             .disabled(!isOpen)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
@@ -57,7 +57,7 @@ struct BuildList: View {
         .gamePanel(padding: 10)
         .hiveSpotlight(guide.isSpotlit(.buildItem(kind)), cornerRadius: 18)
         .hiveFrame(.buildItem(kind), inSheet: true)
-        .opacity(isOpen ? 1 : 0.8)
+        .opacity(isOpen ? 1 : 0.85)
     }
 
     /// Spoken only: a red price says it on screen.

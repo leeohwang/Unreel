@@ -190,7 +190,9 @@ final class IntroDirector: ObservableObject {
         save()
         switch new {
         case .foragers: guide.focus(on: Balance.gate, zoom: 1.3)
-        case .alarm, .gallery, .nursery, .upgradeQueen: guide.focus(on: queen?.at ?? .zero, zoom: 1)
+        case .alarm, .gallery, .nursery: guide.focus(on: queen?.at ?? .zero, zoom: 1)
+        // A little lower, so that the arrow over her clears the line at the top.
+        case .upgradeQueen: guide.focus(on: (queen?.at ?? .zero) + Hex(1, -2), zoom: 1)
         default: break
         }
         evaluate()
@@ -334,7 +336,7 @@ final class IntroDirector: ObservableObject {
         if beat < lines.count { show(.read(lines[beat])) } else { goOn() }
     }
 
-    /// Brings what the bubble is about into the free space above it.
+    /// Brings what the bubble is about into view, a little above the middle.
     private func aim() {
         guard !hasAimed, guide.hasDrawn else { return }
         hasAimed = true
@@ -345,8 +347,8 @@ final class IntroDirector: ObservableObject {
         default: subject = .queensChamber
         }
         let at = game.state.structures.first { $0.kind == subject }?.at ?? .zero
-        // Straight down, so that it ends up higher on the screen.
-        guide.focus(on: at + Hex(-4, 8), zoom: 1)
+        // Straight down, so that it ends up higher on the screen, above the bubble.
+        guide.focus(on: at + Hex(-1, 2), zoom: 1)
     }
 
     /// The player has read the bubble.
@@ -531,8 +533,7 @@ final class IntroDirector: ObservableObject {
         act(nil)
         if !hasStartedRaid {
             hasStartedRaid = true
-            // Closer than usual: this is the big scene.
-            guide.focus(on: queen?.at ?? .zero, zoom: 1.25)
+            guide.focus(on: queen?.at ?? .zero, zoom: 1)
             let now = run
             later(0.7) { [weak self] in
                 self?.guide.playRaid(wasps: 3) { [weak self] in

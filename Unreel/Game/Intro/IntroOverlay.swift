@@ -38,7 +38,7 @@ struct IntroOverlay: View {
 
 // MARK: - Reading
 
-/// A character at the bottom with a bubble above. A tap shows the rest of the text, the next one goes on.
+/// A character in a bottom corner with a bubble beside it. A tap shows the rest of the text, the next one goes on.
 private struct IntroReading: View {
     let line: IntroLine
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -56,13 +56,14 @@ private struct IntroReading: View {
                 .ignoresSafeArea()
                 .onTapGesture { tapped() }
                 .accessibilityHidden(true)
-            VStack(alignment: isOnRight ? .trailing : .leading, spacing: 0) {
+            HStack(alignment: .bottom, spacing: 18) {
+                if !isOnRight { character }
                 bubble
-                character
+                if isOnRight { character }
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 12)
-            .frame(maxWidth: 520)
+            .padding(.bottom, 8)
+            .frame(maxWidth: 680)
         }
         .transition(.opacity)
         .task { await reveal() }
@@ -81,7 +82,7 @@ private struct IntroReading: View {
     }
 
     private var bubble: some View {
-        IntroBubble(speaker: line.speaker, hasTail: true) {
+        IntroBubble(speaker: line.speaker, tail: .side) {
             VStack(alignment: .leading, spacing: 12) {
                 IntroSpeechText(text: revealed)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -98,7 +99,7 @@ private struct IntroReading: View {
                 }
             }
         }
-        .padding(.bottom, 20)
+        .padding(.bottom, 46)
         // Taps on the bubble itself count too; its buttons still come first.
         .onTapGesture { tapped() }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -139,8 +140,9 @@ private struct IntroReading: View {
 /// A cream speech bubble with a thick dark edge and the speaker's name on a tag at the top.
 struct IntroBubble<Content: View>: View {
     let speaker: IntroSpeaker
-    /// A point at the bottom, toward the speaker standing below.
-    var hasTail = false
+    /// The point toward the speaker, who stands beside the bubble or below it.
+    enum Tail { case side, below }
+    var tail: Tail = .below
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -161,7 +163,7 @@ struct IntroBubble<Content: View>: View {
                         .allowsHitTesting(false)
                 }
                 .overlay(alignment: speaker.isOnRight ? .bottomTrailing : .bottomLeading) {
-                    if hasTail { tail }
+                    point
                 }
         }
     }
@@ -186,13 +188,14 @@ struct IntroBubble<Content: View>: View {
     }
 
     /// Starts just inside the bubble, so it opens the edge above it.
-    private var tail: some View {
+    private var point: some View {
         ZStack {
             IntroBubbleTail().fill(GameUI.Palette.panel)
             IntroBubbleTail().stroke(GameUI.Palette.edge, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
         }
         .frame(width: 30, height: 20)
-        .offset(x: speaker.isOnRight ? -70 : 70, y: 17)
+        .rotationEffect(.degrees(tail == .below ? 0 : (speaker.isOnRight ? -90 : 90)))
+        .offset(x: (speaker.isOnRight ? -1 : 1) * (tail == .below ? 60 : -22), y: tail == .below ? 17 : -34)
         .allowsHitTesting(false)
     }
 }

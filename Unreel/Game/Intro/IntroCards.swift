@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-/// One of the intro's own bottom sheets. They are part of the overlay rather than real
-/// sheets, so they can't be swiped away.
+/// One of the intro's own cards, with the speaker beside it. They are part of the overlay
+/// rather than real sheets, so they can't be swiped away.
 struct IntroCardView: View {
     let card: IntroCard
     let line: IntroLine
@@ -11,35 +11,28 @@ struct IntroCardView: View {
     @State private var contentHeight: CGFloat = 320
 
     var body: some View {
-        VStack(spacing: -10) {
-            Spacer(minLength: 0)
+        // Side by side, so that both still fit above the keyboard.
+        HStack(alignment: .bottom, spacing: 14) {
             speech
+                .frame(maxWidth: 290)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) { content }
                     .padding(.horizontal, 20)
-                    .padding(.top, 24)
-                    .padding(.bottom, 14)
+                    .padding(.top, 18)
+                    .padding(.bottom, 12)
                     .background(GeometryReader { proxy in
                         Color.clear.onChange(of: proxy.size.height, initial: true) { _, height in contentHeight = height }
                     })
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: contentHeight)
-            .background {
-                ZStack {
-                    UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
-                        .fill(LinearGradient(colors: [GameUI.Palette.panel, GameUI.Palette.panelDeep], startPoint: .top, endPoint: .bottom))
-                    UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
-                        .strokeBorder(GameUI.Palette.edge, lineWidth: 2.5)
-                }
-                // Only the top edge shows; the others are just off the screen.
-                .padding(.horizontal, -3)
-                .padding(.bottom, -3)
-                .ignoresSafeArea(edges: .bottom)
-            }
-            // The keyboard may leave little room: the panel gets it before the bubble does.
-            .layoutPriority(1)
+            .gamePanel(cornerRadius: 22, padding: 0)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .frame(maxWidth: 400)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .foregroundStyle(Art.ink)
         .tint(Art.Resource.honey.color)
         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -48,19 +41,18 @@ struct IntroCardView: View {
     }
 
     private var speech: some View {
-        HStack(alignment: .bottom, spacing: 6) {
-            IntroCharacter(speaker: line.speaker)
-                .frame(width: 104, height: 113)
-                .introDebugSkip(line.speaker)
-                .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 18) {
             IntroBubble(speaker: line.speaker) {
                 IntroSpeechText(text: AttributedString(line.text))
                     .accessibilityLabel(Text(verbatim: "\(line.speaker.name): \(line.text)"))
             }
-            .padding(.bottom, 26)
-            Spacer(minLength: 0)
+            .layoutPriority(1)
+            // Gets smaller when the keyboard needs the room.
+            IntroCharacter(speaker: line.speaker)
+                .frame(minHeight: 40, maxHeight: 170)
+                .introDebugSkip(line.speaker)
+                .accessibilityHidden(true)
         }
-        .padding(.horizontal, 12)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
@@ -261,16 +253,20 @@ private struct IntroSleepCard: View {
             .font(GameUI.font(16, weight: .bold))
             .introField()
 
-        if offersHealth {
-            HealthConnectButton { offersHealth = false }
-                .buttonStyle(IntroCardStyle.option)
-        }
-        if offersAlerts {
-            Button { askForAlerts() } label: {
-                Label { Text(verbatim: IntroScript.alertsButton) } icon: { Image(systemName: "bell.fill") }
+        if offersHealth || offersAlerts {
+            HStack(alignment: .top, spacing: 10) {
+                if offersHealth {
+                    HealthConnectButton { offersHealth = false }
+                }
+                if offersAlerts {
+                    Button { askForAlerts() } label: {
+                        Label("Notifications", systemImage: "bell.fill")
+                    }
+                    .accessibilityLabel(Text(verbatim: IntroScript.alertsButton))
+                    .disabled(isAsking)
+                }
             }
             .buttonStyle(IntroCardStyle.option)
-            .disabled(isAsking)
         }
 
         Button { IntroDirector.shared.sleepIsSet() } label: { Text(verbatim: IntroScript.sleepButton) }
@@ -295,7 +291,7 @@ private enum IntroCardStyle {
     /// The button that finishes a card.
     static var confirm: ChunkyButtonStyle { ChunkyButtonStyle(color: GameUI.Palette.green, size: .large, isWide: true) }
     /// Something the player may also do.
-    static var option: ChunkyButtonStyle { ChunkyButtonStyle(color: GameUI.Palette.blue, size: .regular, isWide: true) }
+    static var option: ChunkyButtonStyle { ChunkyButtonStyle(color: GameUI.Palette.blue, size: .small, isWide: true) }
 }
 
 private extension View {

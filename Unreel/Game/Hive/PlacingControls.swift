@@ -14,8 +14,9 @@ struct PlacingControls: View {
                     button("checkmark", color: GameUI.Palette.green, label: tickLabel(placement),
                            control: .confirmPlacement, isOn: placement.fits) { guide.confirmPlacement() }
                 }
-                .position(x: min(max(point.x, 84), max(screen.width - 84, 84)),
-                          y: min(max(point.y - 48, 190), max(screen.height - 200, 190)))
+                // Clear of the notch at the sides and of the strip at the bottom.
+                .position(x: min(max(point.x, 140), max(screen.width - 140, 140)),
+                          y: min(max(point.y - 48, 44), max(screen.height - 116, 44)))
             }
         }
     }

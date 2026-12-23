@@ -19,7 +19,7 @@ struct JournalPlanStep: View {
         let planned = self.planned
         let habits = game.state.habits
 
-        VStack(alignment: .leading, spacing: 14) {
+        HStack(alignment: .top, spacing: 14) {
             if !unfinished.isEmpty {
                 JournalCard {
                     Text("Still open").font(GameUI.font(18))
@@ -38,7 +38,8 @@ struct JournalPlanStep: View {
             }
 
             JournalCard {
-                Text("Tomorrow").font(GameUI.font(18))
+                // The header says it already, unless there are two cards.
+                if !unfinished.isEmpty { Text("Tomorrow").font(GameUI.font(18)) }
                 ForEach(habits) { habit in
                     HStack(spacing: 10) {
                         symbol("repeat").accessibilityLabel(Text("Repeats every day"))

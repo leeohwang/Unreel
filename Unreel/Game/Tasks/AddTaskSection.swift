@@ -86,14 +86,14 @@ struct MeasuredTaskPicker: View {
         VStack(spacing: 0) {
             GameHeader(title: Text("Measured"), onClose: { dismiss() })
             ScrollView {
-                VStack(spacing: 10) {
-                    if available.isEmpty {
-                        Text("All added")
-                            .font(GameUI.font(18))
-                            .foregroundStyle(.white)
-                            .gameOutline()
-                            .padding(.top, 32)
-                    }
+                if available.isEmpty {
+                    Text("All added")
+                        .font(GameUI.font(18))
+                        .foregroundStyle(.white)
+                        .gameOutline()
+                        .padding(.top, 32)
+                }
+                LazyVGrid(columns: GameColumns.two, spacing: 10) {
                     ForEach(available, id: \.self) { measure in
                         Button {
                             add(measure)

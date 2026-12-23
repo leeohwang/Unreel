@@ -41,27 +41,26 @@ struct StructureSheet: View {
     private func details(_ structure: Structure) -> some View {
         let kind = structure.kind
         let build = game.state.build(for: structure.id)
-        return VStack(spacing: 14) {
-            VStack(spacing: 10) {
-                header(structure)
-                if !kind.isInstant {
-                    if let build {
-                        gains(kind, from: structure.level, to: build.toLevel)
-                    } else if structure.level < Balance.maxLevel(kind) {
-                        gains(kind, from: structure.level, to: structure.level + 1)
-                    }
-                }
+        // What it is on the left, what it can become on the right.
+        return HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 14) {
+                header(structure).gamePanel()
+                placeButtons(structure)
             }
-            .gamePanel()
-            if !kind.isInstant {
-                if let build {
+            .frame(maxWidth: 320)
+            if let build {
+                VStack(spacing: 14) {
+                    gains(kind, from: structure.level, to: build.toLevel)
                     progress(build, of: structure)
-                } else if structure.level < Balance.maxLevel(kind) {
+                }
+            } else if !kind.isInstant, structure.level < Balance.maxLevel(kind) {
+                VStack(spacing: 14) {
+                    gains(kind, from: structure.level, to: structure.level + 1)
                     upgrade(structure)
                 }
             }
-            placeButtons(structure)
         }
+        .frame(maxWidth: .infinity)
     }
 
     /// The picture, and the level as a number and a row of cells.
@@ -216,6 +215,7 @@ struct StructureSheet: View {
             Text(verbatim: gain.next).foregroundStyle(Color(red: 0.20, green: 0.50, blue: 0.08))
         }
         .font(GameUI.font(15))
+        .foregroundStyle(Art.ink)
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .padding(.horizontal, 10)

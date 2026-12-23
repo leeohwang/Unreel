@@ -57,6 +57,8 @@ enum HiveControl: Hashable {
     case upgrade(UUID), finishNow(UUID), move(UUID), remove(UUID)
     /// The button in an obstacle's sheet.
     case clear(UUID)
+    /// The tab with the checklist. Only for pointing at.
+    case todayTab
 }
 
 /// The parts of the HUD that can be hidden until a tutorial shows them.
@@ -232,7 +234,7 @@ final class HiveGuide: ObservableObject {
             return false
         }
         guard let spot = hex ?? state.suggestedSpot(for: kind) else {
-            notice = String(localized: "There is no room left on the comb.")
+            notice = String(localized: "No room left")
             return false
         }
         cancelPlacement(force: true)

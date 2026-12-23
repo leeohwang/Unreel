@@ -18,11 +18,13 @@ struct HiveSettingsView: View {
         VStack(spacing: 0) {
             GameHeader(title: Text("Hive settings"), onClose: { dismiss() })
             ScrollView {
-                VStack(spacing: 14) {
+                HStack(alignment: .top, spacing: 14) {
                     targetsCard
-                    healthCard
-                    notificationsCard
-                    introButton
+                    VStack(spacing: 14) {
+                        healthCard
+                        notificationsCard
+                        introButton
+                    }
                 }
                 .padding(14)
             }
@@ -189,8 +191,9 @@ struct HealthConnectButton: View {
             Button {
                 connect()
             } label: {
-                Label("Connect Apple Health", systemImage: "heart.fill")
+                Label("Apple Health", systemImage: "heart.fill")
             }
+            .accessibilityLabel(Text("Connect Apple Health"))
             .accessibilityHint(Text("Sleep from your tracker reaches the hive through Apple Health. It stays on this phone."))
             .disabled(working)
             if failed {
