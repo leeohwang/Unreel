@@ -44,33 +44,33 @@ enum IntroScript {
         switch step {
         case .welcome:
             return [
-                IntroLine(.huneeCalm, "Oh good, you're here! I'm Hunee. I've flown for this hive since before my knees creaked. All six of them."),
-                IntroLine(.huneeCalm, "It's small, but it's ours. And now it's yours too."),
+                IntroLine(.huneeCalm, "I'm Hunee, the oldest forager here, creaky knees and all!"),
+                IntroLine(.huneeCalm, "This little hive is ours, and now it's yours too."),
             ]
         case .taunt:
             return [
-                IntroLine(.buzzkillTaunt, "Sniff, sniff. Is that honey? Name's Buzzkill. I'll be taking all of it."),
+                IntroLine(.buzzkillTaunt, "I'm Buzzkill, and I'll be taking all that honey."),
             ]
         case .attack:
             return [
-                IntroLine(.buzzkillTaunt, "You built a little guard hut? Adorable. I brought two cousins.", button: "Let them come"),
+                IntroLine(.buzzkillTaunt, "Adorable guard hut, but I brought two cousins.", button: "Let them come"),
             ]
         case .relief:
             return [
-                IntroLine(.buzzkillBeaten, "Ow. Fine. Your honey smells weird anyway."),
-                IntroLine(.huneeCalm, "Not a drop taken! And wax mends itself, so a hive never stays broken."),
-                IntroLine(.huneeCalm, "Now for the real secret. This hive runs on what you do in your own day."),
+                IntroLine(.buzzkillBeaten, "Ow, fine, your honey smells weird anyway."),
+                IntroLine(.huneeCalm, "Not a drop taken, and broken wax always mends itself!"),
+                IntroLine(.huneeCalm, "The real secret: this hive runs on what you do each day."),
             ]
         // Shown once the chamber stands.
         case .gallery:
-            return [IntroLine(.huneeCalm, "This is where nectar ripens into honey. Honey builds everything else.")]
+            return [IntroLine(.huneeCalm, "Here nectar ripens into honey, and honey builds everything else.")]
         case .nursery:
-            return [IntroLine(.huneeCalm, "Every hour Instagram stays locked becomes pollen, and pollen raises new bees.")]
+            return [IntroLine(.huneeCalm, "Every hour Instagram stays locked makes pollen, which raises new bees.")]
         case .upgradeQueen:
-            return [IntroLine(.huneeCalm, "Long live the Queen! Her level unlocks everything else.")]
+            return [IntroLine(.huneeCalm, "Long live the Queen: her level unlocks everything else!")]
         case .handover:
             return [
-                IntroLine(.huneeCalm, "That's all I know, and I know a lot. Do one real thing, tick it in Today, and watch us fly."),
+                IntroLine(.huneeCalm, "Do one real thing, tick it in Today, and watch us fly!"),
             ]
         default:
             return []
@@ -79,45 +79,41 @@ enum IntroScript {
 
     // MARK: Short lines while the player does something
 
-    static let tapBuild = IntroLine(.huneeAlarmed, "Wasps! We need a Guard Post. Tap Build, quick!")
-    static let pickGuardPost = IntroLine(.huneeAlarmed, "Pick the Guard Post, the one with the bright outline.")
-    static let placeGuardPost = IntroLine(.huneeAlarmed, "Drag it anywhere you like, then tap the green tick.")
-    static let finishGuardPost = IntroLine(.huneeAlarmed, "No time to wait! Tap Finish now. This one is free.")
-    static let openGuardPost = IntroLine(.huneeAlarmed, "Tap the Guard Post so we can hurry it up.")
-    static let doesNotFit = IntroLine(.huneeCalm, "Too cramped there. Drag it to some open comb.")
+    static let tapBuild = IntroLine(.huneeAlarmed, "Wasps! Tap Build for a Guard Post, quick!")
+    static let pickGuardPost = IntroLine(.huneeAlarmed, "Pick the Guard Post with the bright outline.")
+    static let placeGuardPost = IntroLine(.huneeAlarmed, "Drag it anywhere, then tap the green tick.")
+    static let finishGuardPost = IntroLine(.huneeAlarmed, "No time to wait, tap Finish now for free!")
+    static let openGuardPost = IntroLine(.huneeAlarmed, "Tap the Guard Post to hurry it up.")
+    static let doesNotFit = IntroLine(.huneeCalm, "Too cramped, drag it to some open comb.")
 
-    static let foragersOut = IntroLine(.huneeCalm, "There they go! They'll be back with nectar in a moment.")
+    static let foragersOut = IntroLine(.huneeCalm, "There they go, back with nectar in a moment!")
     static let foragersHome = IntroLine(.huneeCalm, "Fresh nectar, straight from your good deed.")
-    static let buildGallery = IntroLine(.huneeCalm, "All that nectar needs a Ripening Gallery. Tap Build.")
+    static let buildGallery = IntroLine(.huneeCalm, "Tap Build: all that nectar needs a Ripening Gallery.")
     static let buildNursery = IntroLine(.huneeCalm, "Now a Brood Nursery, for the babies.")
-    static let upgradeQueen = IntroLine(.huneeCalm, "The Queen would like a bigger room. Tap her chamber.")
-    static let tapUpgrade = IntroLine(.huneeCalm, "Tap Upgrade. Bow a little if you like.")
+    static let upgradeQueen = IntroLine(.huneeCalm, "Tap the Queen's chamber, she wants a bigger room.")
+    static let tapUpgrade = IntroLine(.huneeCalm, "Tap Upgrade, and bow a little if you like.")
 
     // MARK: Cards
 
-    static let taskLine = IntroLine(.huneeCalm, "What is one real thing you'll do today? Small counts.")
+    static let taskLine = IntroLine(.huneeCalm, "What's one real thing you'll do today?")
     static let taskPrefix = "i.e."
     /// These roll by in the empty field.
     static let taskIdeas = ["clean up room", "workout", "call mom", "read 10 pages", "drink water", "study for 30 min"]
     static let taskButton = "Add it"
 
-    static let tickLine = IntroLine(.huneeCalm, "Tick it! This first one is on the house.")
-    static let tickNote = "From the next task on, wait 15 minutes before you tick it, and foragers take 20 to 60 minutes. Honest work takes time."
+    static let tickLine = IntroLine(.huneeCalm, "Tick it now, but later tasks need 15 minutes first.")
 
     static let nameLine = IntroLine(.huneeCalm, "A hive this brave needs a name.")
     static let nameSuggestion = "Sunny Hollow"
     static let nameButton = "That's the one"
 
-    static let sleepLine = IntroLine(.huneeCalm, "When do you sleep? A rested hive works faster, and a poor night never costs you anything.")
-    static let healthReason = "Lets the hive see how you slept, so good nights speed it up."
-    static let alertsReason = "Hear when builders and foragers are done. At most three a day, never after bedtime."
+    static let sleepLine = IntroLine(.huneeCalm, "When do you sleep? Good nights make the hive faster.")
     static let alertsButton = "Allow notifications"
     static let sleepButton = "Continue"
 
     // MARK: For VoiceOver
 
     static let continueLabel = "Continue"
-    static let tapToContinue = "tap to continue"
 
     static func instruction(_ pointer: IntroPointer) -> String {
         switch pointer {

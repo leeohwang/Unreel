@@ -55,10 +55,10 @@ struct JournalComb: View {
         if sealed.contains(day) {
             Button { onOpen(day) } label: {
                 ZStack {
-                    CombCellShape().fill(TaskStyle.accent)
+                    CombCellShape().fill(GameUI.Palette.honey)
                     // The wax cap.
-                    CombCellShape().fill(Color.white.opacity(0.22)).padding(5)
-                    if isToday { CombCellShape().stroke(Color.primary, lineWidth: 2.5) }
+                    CombCellShape().fill(Color.white.opacity(0.28)).padding(5)
+                    CombCellShape().stroke(isToday ? GameUI.Palette.green : GameUI.Palette.edge, lineWidth: isToday ? 4 : 2.5)
                     numberText(number).foregroundStyle(Art.ink)
                 }
                 .contentShape(CombCellShape())
@@ -68,12 +68,13 @@ struct JournalComb: View {
             .accessibilityHint(Text("Opens this day's entry"))
         } else {
             ZStack {
+                CombCellShape().fill(GameUI.Palette.edge.opacity(day > today ? 0.06 : 0.16))
                 CombCellShape()
-                    .stroke(isToday ? Color.primary : TaskStyle.accent.opacity(day > today ? 0.25 : 0.55),
-                            lineWidth: isToday ? 2.5 : 1.5)
+                    .stroke(isToday ? GameUI.Palette.green : GameUI.Palette.edge.opacity(day > today ? 0.25 : 0.55),
+                            lineWidth: isToday ? 4 : 2)
                 numberText(number)
-                    .foregroundStyle(isToday ? Color.primary : Color.secondary)
-                    .opacity(day > today ? 0.5 : 1)
+                    .foregroundStyle(Art.ink)
+                    .opacity(isToday ? 1 : (day > today ? 0.35 : 0.6))
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(isToday ? Text("Today, no entry yet") : Text("\(JournalDates.title(day)), no entry"))
@@ -81,9 +82,8 @@ struct JournalComb: View {
     }
 
     private func numberText(_ number: Int) -> some View {
-        Text("\(number)")
-            .font(.footnote.weight(.semibold))
-            .monospacedDigit()
+        Text(verbatim: "\(number)")
+            .font(GameUI.font(14))
             .lineLimit(1)
             .minimumScaleFactor(0.5)
             .padding(4)

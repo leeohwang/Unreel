@@ -15,37 +15,36 @@ struct HiveSettingsView: View {
     init() {}
 
     var body: some View {
-        NavigationStack {
-            Form {
-                targetsSection
-                healthSection
-                notificationsSection
-                pollenSection
-                introSection
-            }
-            .navigationTitle("Hive settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+        VStack(spacing: 0) {
+            GameHeader(title: Text("Hive settings"), onClose: { dismiss() })
+            ScrollView {
+                VStack(spacing: 14) {
+                    targetsCard
+                    healthCard
+                    notificationsCard
+                    introButton
                 }
+                .padding(14)
             }
         }
+        .background(GameBackdrop())
         // Also runs on coming back from the Settings app.
         .task(id: scenePhase) { permission = await GameAlerts.status() }
     }
 
-    private var targetsSection: some View {
-        Section {
+    private var targetsCard: some View {
+        JournalCard {
             SleepTargetRows()
             Stepper(value: stepGoal, in: 1000...30000, step: 500) {
-                LabeledContent("Step goal") { Text("\(game.state.targets.stepGoal)") }
+                HStack {
+                    Text("Step goal")
+                    Spacer(minLength: 8)
+                    Text(verbatim: game.state.targets.stepGoal.formatted())
+                }
             }
-        } header: {
-            Text("Your targets")
-        } footer: {
-            Text("Your sleep is only ever compared with your own targets and your own averages.")
         }
+        .font(GameUI.font(16))
+        .tint(GameUI.Palette.header)
     }
 
     private var stepGoal: Binding<Int> {
@@ -57,46 +56,42 @@ struct HiveSettingsView: View {
     }
 
     @ViewBuilder
-    private var healthSection: some View {
-        Section {
-            if !HealthData.isAvailable {
-                Text("Apple Health isn't available on this device.")
-            } else if healthAsked {
-                Label("Apple Health is set up", systemImage: "heart.fill")
-            } else {
-                HealthConnectButton { healthAsked = HealthData.hasAsked }
-            }
-        } header: {
-            Text("Apple Health")
-        } footer: {
-            if healthAsked {
-                Text("iOS doesn't tell Nectar whether you allowed reading. If your sleep isn't showing, open the Settings app, go to Health > Data Access & Devices, choose Nectar, and turn everything on.")
-            } else {
-                Text("Sleep from Apple Watch, WHOOP, Garmin and others reaches Nectar through Apple Health. It stays on this phone.")
+    private var healthCard: some View {
+        if HealthData.isAvailable {
+            JournalCard {
+                if healthAsked {
+                    GameFactRow(symbol: "heart.fill", color: GameUI.Palette.red, title: Text("Apple Health"),
+                                value: Text(Image(systemName: "checkmark")), spokenValue: Text("Set up"))
+                    // iOS never says whether reading was allowed, so a missing night has to be fixed there.
+                    Text("No sleep? Settings > Health")
+                        .font(GameUI.font(13, weight: .bold))
+                        .accessibilityHint(Text("In the Settings app, go to Health, Data Access & Devices, choose Nectar, and turn everything on."))
+                } else {
+                    HealthConnectButton { healthAsked = HealthData.hasAsked }
+                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.red, isWide: true))
+                }
             }
         }
     }
 
-    private var notificationsSection: some View {
-        Section {
-            Toggle("Hive notifications", isOn: alertsBinding)
+    private var notificationsCard: some View {
+        JournalCard {
+            Toggle("Notifications", isOn: alertsBinding)
+                .font(GameUI.font(16))
+                .tint(GameUI.Palette.green)
+                .accessibilityHint(Text("At most three a day, and never after your bedtime."))
             if alertsOn, permission == .notDetermined {
-                Button("Allow notifications") { askPermission() }
+                Button("Allow") { askPermission() }
+                    .buttonStyle(ChunkyButtonStyle(isWide: true))
+                    .accessibilityLabel(Text("Allow notifications"))
             }
             if alertsOn, permission == .denied {
-                Button("Open the Settings app") {
+                Button("Turn on in Settings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
                     }
                 }
-            }
-        } header: {
-            Text("Notifications")
-        } footer: {
-            if alertsOn, permission == .denied {
-                Text("Notifications are turned off for Nectar in the Settings app. Turn them on there to hear from the hive.")
-            } else {
-                Text("At most three a day, and never after your bedtime. This doesn't change your Instagram message alerts.")
+                .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.blue, isWide: true))
             }
         }
     }
@@ -120,27 +115,19 @@ struct HiveSettingsView: View {
         }
     }
 
-    private var pollenSection: some View {
-        Section("How pollen works") {
-            Text("Every hour the Instagram lock is on, day or night, your bees gather pollen, and pollen raises new bees. You can set up the lock in the Instagram settings.")
-        }
-    }
-
     @ViewBuilder
-    private var introSection: some View {
+    private var introButton: some View {
         if game.state.introDone {
-            Section {
-                Button("Replay the intro") {
-                    dismiss()
-                    Task {
-                        // The sheet has to be gone first.
-                        try? await Task.sleep(nanoseconds: 700_000_000)
-                        IntroDirector.shared.startStory()
-                    }
+            Button("Replay intro") {
+                dismiss()
+                Task {
+                    // The sheet has to be gone first.
+                    try? await Task.sleep(nanoseconds: 700_000_000)
+                    IntroDirector.shared.startStory()
                 }
-            } footer: {
-                Text("Plays the story and the wasp raid again over your hive. It is only a show: nothing in your hive changes.")
             }
+            .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey, isWide: true))
+            .accessibilityHint(Text("Only a show: nothing in your hive changes."))
         }
     }
 }
@@ -155,8 +142,11 @@ struct SleepTargetRows: View {
         DatePicker("Bedtime", selection: time(\.bedtimeMinutes), displayedComponents: .hourAndMinute)
         DatePicker("Wake time", selection: time(\.wakeMinutes), displayedComponents: .hourAndMinute)
         Stepper(value: goalHours, in: 5...10, step: 0.5) {
-            LabeledContent("Sleep goal") {
-                Text("\(game.state.targets.goalHours.formatted()) hours")
+            HStack {
+                Text("Sleep goal")
+                Spacer(minLength: 8)
+                Text(verbatim: "\(game.state.targets.goalHours.formatted())h")
+                    .accessibilityLabel(Text("\(game.state.targets.goalHours.formatted()) hours"))
             }
         }
     }
@@ -201,11 +191,12 @@ struct HealthConnectButton: View {
             } label: {
                 Label("Connect Apple Health", systemImage: "heart.fill")
             }
+            .accessibilityHint(Text("Sleep from your tracker reaches the hive through Apple Health. It stays on this phone."))
             .disabled(working)
             if failed {
-                Text("Apple Health couldn't be opened. Please try again in a moment.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                Text("Couldn't open. Try again.")
+                    .font(GameUI.font(13, weight: .bold))
+                    .foregroundStyle(GameUI.Palette.red)
             }
         }
     }

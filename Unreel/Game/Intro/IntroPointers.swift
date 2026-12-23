@@ -42,7 +42,7 @@ struct IntroPointerLayer: View {
 
     /// Below the bars at the top of the hive, as far as they show.
     private var lineTop: CGFloat {
-        let bars: CGFloat = director.step.rawValue >= IntroStep.foragers.rawValue ? 150 : 12
+        let bars: CGFloat = director.step.rawValue >= IntroStep.foragers.rawValue ? 12 : 12
         return bars + (game.isAsleep ? 44 : 0)
     }
 
@@ -189,7 +189,7 @@ private struct IntroSmallLine: View {
             IntroCharacter(speaker: line.speaker)
                 .frame(width: 66, height: 72)
             Text(verbatim: line.text)
-                .font(.subheadline.weight(.semibold))
+                .font(GameUI.font(15, weight: .bold))
                 .foregroundStyle(Art.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -197,8 +197,8 @@ private struct IntroSmallLine: View {
         .padding(.leading, 6)
         .padding(.trailing, 14)
         .padding(.vertical, 6)
-        .background { RoundedRectangle(cornerRadius: 20).fill(Art.comb).shadow(color: .black.opacity(0.25), radius: 5, y: 2) }
-        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Art.Resource.honey.color, lineWidth: 2))
+        .background { RoundedRectangle(cornerRadius: 20).fill(GameUI.Palette.panel).shadow(color: .black.opacity(0.25), radius: 5, y: 2) }
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(GameUI.Palette.edge, lineWidth: 2.5))
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
