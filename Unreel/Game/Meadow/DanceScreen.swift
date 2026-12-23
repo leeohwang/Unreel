@@ -22,8 +22,15 @@ struct DanceScreen: View {
                 HStack(spacing: 14) {
                     floor
                     map
-                    VStack(spacing: 12) {
-                        titleRow
+                    VStack(spacing: 8) {
+                        // The column is too narrow for the title to share a row with the buttons.
+                        HStack(spacing: 8) {
+                            closeButton
+                            Spacer(minLength: 0)
+                            bonus
+                            helpButton
+                        }
+                        title
                         Spacer(minLength: 0)
                         bottom
                     }
@@ -69,19 +76,32 @@ struct DanceScreen: View {
 
     private var titleRow: some View {
         HStack(spacing: 8) {
-            HiveRoundButton(symbol: "xmark", label: Text("Close")) { dismiss() }
-            Text("\(dance.scout) is dancing")
-                .font(GameUI.font(20))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
-            Amount(.nectar, dance.bonus, size: 15)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Art.Resource.nectar.color.opacity(0.25), in: Capsule())
+            closeButton
+            title
+            bonus
             helpButton
         }
+    }
+
+    private var closeButton: some View {
+        HiveRoundButton(symbol: "xmark", label: Text("Close")) { dismiss() }
+    }
+
+    private var title: some View {
+        Text("\(dance.scout) is dancing")
+            .font(GameUI.font(20))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var bonus: some View {
+        Amount(.nectar, dance.bonus, size: 15)
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Art.Resource.nectar.color.opacity(0.25), in: Capsule())
     }
 
     private var helpButton: some View {

@@ -164,16 +164,34 @@ struct MeadowMap: View {
 
     private func ring(_ km: Int, _ plot: MeadowPlot) -> some View {
         let radius: CGFloat = plot.radius(Double(km) * 1000)
+        let spot: CGPoint = emptiestSpot(on: radius, plot)
         return ZStack {
             Circle()
                 .stroke(Color.white.opacity(0.45), lineWidth: 1)
                 .frame(width: radius * 2, height: radius * 2)
                 .position(x: plot.side / 2, y: plot.side / 2)
             Text("\(km) km")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Art.ink.opacity(0.65))
-                .position(x: plot.side / 2, y: plot.side / 2 + radius + 6)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Art.ink.opacity(0.75))
+                .padding(.horizontal, 3)
+                .background(Color(red: 0.62, green: 0.81, blue: 0.43), in: Capsule())
+                .position(spot)
         }
+    }
+
+    /// The place on a ring farthest from every flower, the sun and the N, so nothing covers its distance.
+    private func emptiestSpot(on radius: CGFloat, _ plot: MeadowPlot) -> CGPoint {
+        var taken: [CGPoint] = patches.map { plot.point(bearing: $0.bearing, distance: $0.distance) }
+        taken.append(plot.point(bearing: 0, radius: plot.side / 2))
+        if let sunBearing { taken.append(sunSpot(sunBearing, plot)) }
+        func room(_ spot: CGPoint) -> CGFloat { taken.map { hypot($0.x - spot.x, $0.y - spot.y) }.min() ?? 0 }
+        let spots: [CGPoint] = stride(from: 180.0, to: 540.0, by: 10).map { plot.point(bearing: $0, radius: radius) }
+        return spots.max { room($0) < room($1) } ?? plot.point(bearing: 180, radius: radius)
+    }
+
+    /// Inside the edge, so the sun is never cut off on a small map.
+    private func sunSpot(_ bearing: Double, _ plot: MeadowPlot) -> CGPoint {
+        plot.point(bearing: bearing, radius: min(plot.side / 2 * 0.91, plot.side / 2 - 18))
     }
 
     private func north(_ plot: MeadowPlot) -> some View {
@@ -194,7 +212,7 @@ struct MeadowMap: View {
                 .foregroundStyle(Color.yellow)
                 .shadow(color: Art.ink.opacity(0.6), radius: 1.5)
                 .accessibilityLabel(Text("Sun, \(Compass.word(for: sunBearing))"))
-                .position(plot.point(bearing: sunBearing, radius: plot.side / 2 * 0.91))
+                .position(sunSpot(sunBearing, plot))
         }
     }
 

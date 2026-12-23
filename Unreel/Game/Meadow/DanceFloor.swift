@@ -222,15 +222,15 @@ struct DanceFloor: View {
         let degrees: Int = Int(abs(signed).rounded())
         let seconds: String = HiveFormat.number(path.runSeconds)
         if degrees < 3 {
-            return String(localized: "\(scout)'s waggle runs point straight at the sun and last about \(seconds) seconds")
+            return String(localized: "\(scout)'s waggle runs point straight at the sun and last about \(seconds) s")
         }
         if degrees > 177 {
-            return String(localized: "\(scout)'s waggle runs point straight away from the sun and last about \(seconds) seconds")
+            return String(localized: "\(scout)'s waggle runs point straight away from the sun and last about \(seconds) s")
         }
         if signed > 0 {
-            return String(localized: "\(scout)'s waggle runs point \(degrees) degrees to the right of the sun and last about \(seconds) seconds")
+            return String(localized: "\(scout)'s waggle runs point \(degrees) degrees to the right of the sun and last about \(seconds) s")
         }
-        return String(localized: "\(scout)'s waggle runs point \(degrees) degrees to the left of the sun and last about \(seconds) seconds")
+        return String(localized: "\(scout)'s waggle runs point \(degrees) degrees to the left of the sun and last about \(seconds) s")
     }
 }
 
