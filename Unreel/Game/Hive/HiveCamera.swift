@@ -167,11 +167,12 @@ extension HiveScene: UIGestureRecognizerDelegate {
 
     // MARK: Where the camera may go
 
-    /// The scale at which this many cells fit across the screen.
-    private func scale(cellsAcross cells: CGFloat) -> CGFloat { cells * HiveLayout.cellWidth / max(size.width, 1) }
+    /// The scale at which this many cells fit along the shorter side of the screen.
+    private func scale(cellsAcross cells: CGFloat) -> CGFloat {
+        cells * HiveLayout.cellWidth / max(min(size.width, size.height), 1)
+    }
 
-    /// The closest and furthest zoom for this screen: from one chamber across half the
-    /// width to the whole comb.
+    /// The closest and furthest zoom for this screen: from one large chamber to the whole comb.
     var scaleLimits: (near: CGFloat, far: CGFloat) {
         let world = HiveLayout.worldSize
         let largest = min(world.width / max(size.width, 1), world.height / max(size.height, 1))
@@ -193,7 +194,7 @@ extension HiveScene: UIGestureRecognizerDelegate {
 
     /// The middle of the part of the screen that no bars cover.
     private var freeMiddle: CGPoint {
-        CGPoint(x: size.width / 2, y: (insets.top + size.height - insets.bottom) / 2)
+        CGPoint(x: (insets.left + size.width - insets.right) / 2, y: (insets.top + size.height - insets.bottom) / 2)
     }
 
     func setInsets(_ new: UIEdgeInsets) {
@@ -225,11 +226,10 @@ extension HiveScene: UIGestureRecognizerDelegate {
         }
     }
 
-    /// Brings a structure into the upper part of the screen, where its sheet doesn't cover it.
+    /// Brings a structure to the middle, for when its sheet closes again.
     func reveal(_ point: CGPoint) {
         let scale = min(eye.xScale, homeScale)
-        let spot = CGPoint(x: size.width / 2, y: insets.top + (size.height * 0.5 - insets.top) * 0.62)
-        moveCamera(to: CameraGoal(center: center(showing: CGPoint(x: point.x, y: point.y + 40), at: spot, scale: scale), scale: scale))
+        moveCamera(to: CameraGoal(center: center(showing: CGPoint(x: point.x, y: point.y + 40), at: freeMiddle, scale: scale), scale: scale))
         isAtHome = false
     }
 
@@ -238,7 +238,9 @@ extension HiveScene: UIGestureRecognizerDelegate {
     func focus(on point: CGPoint, zoom: CGFloat?) {
         guard size.width > 1 else { return }
         let scale = zoom.map { homeScale / max($0, 0.1) } ?? eye.xScale
-        moveCamera(to: CameraGoal(center: center(showing: point, at: freeMiddle, scale: scale), scale: scale))
+        // The tick and the cross float over what is being placed, and need room above it.
+        let spot = CGPoint(x: freeMiddle.x, y: freeMiddle.y + (placement == nil ? 0 : 50))
+        moveCamera(to: CameraGoal(center: center(showing: point, at: spot, scale: scale), scale: scale))
         isAtHome = false
     }
 

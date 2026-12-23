@@ -99,6 +99,16 @@ struct ResourceIcon: View {
     var size: CGFloat = 18
 
     var body: some View {
+        // The dark edge keeps the pale nectar drop visible on cream.
+        picture
+            .shadow(color: GameUI.Palette.edge.opacity(0.7), radius: 0, x: edge, y: edge)
+            .shadow(color: GameUI.Palette.edge.opacity(0.7), radius: 0, x: -edge, y: -edge)
+    }
+
+    private var edge: CGFloat { max(0.6, size * 0.035) }
+
+    @ViewBuilder
+    private var picture: some View {
         if Art.hasImage(Art.imageName(resource)) {
             Image(Art.imageName(resource)).resizable().scaledToFit().frame(width: size, height: size)
         } else if resource == .bees {

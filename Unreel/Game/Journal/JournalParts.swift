@@ -113,7 +113,7 @@ struct JournalDayView: View {
         VStack(spacing: 0) {
             GameHeader(title: Text(verbatim: JournalDates.title(day)), onClose: { dismiss() })
             ScrollView {
-                VStack(spacing: 14) {
+                HStack(alignment: .top, spacing: 14) {
                     if let entry = game.state.journalEntry(on: day) {
                         JournalCard {
                             JournalAnswers(entry: entry)
