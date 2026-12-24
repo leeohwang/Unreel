@@ -228,7 +228,10 @@ final class HiveScene: SKScene {
             showWinter(new.isWintering, animated: old != nil)
         }
         // To the queen when winter comes, and back to the whole hive when it ends.
-        if let old, old.isWintering != new.isWintering { goHome() }
+        if let old, old.isWintering != new.isWintering {
+            goHome()
+            updateTags(animated: true)
+        }
         if old?.pace != new.pace || old?.reduceMotion != new.reduceMotion {
             // Everyone starts over at the new speed.
             restartBees()
@@ -504,8 +507,8 @@ final class HiveScene: SKScene {
 
     /// Labels grow with the visible area, so they stay about the same size on screen.
     var tagScale: CGFloat { min(max(eye.xScale, 0.8), 2.6) }
-    /// From close up every chamber shows its name.
-    private var showsNames: Bool { eye.xScale < 1.6 }
+    /// From close up every chamber shows its name. Not in winter, when they would run under the Wake button.
+    private var showsNames: Bool { eye.xScale < 1.6 && snapshot?.isWintering != true }
 
     /// Called whenever the zoom or the selection changes.
     func updateTags(animated: Bool) {
