@@ -87,7 +87,10 @@ struct HiveScreen: View {
             world
             VStack(spacing: 8) {
                 // Banners go between the two corners.
-                HiveHUD { WeekOverlay(canShow: canShowEvents && !isPlacing) }
+                HiveHUD {
+                    WeekOverlay(canShow: canShowEvents && !isPlacing)
+                    SwarmOverlay(canShow: canShowEvents && !isPlacing)
+                }
                     .overlay(alignment: .top) { banners }
                 Spacer(minLength: 0)
                 if isPlacing {
@@ -318,6 +321,8 @@ struct HiveScreen: View {
             Button("Skip 1 hour") { game.debugSkip(hours: 1) }
             Button("Skip 8 hours") { game.debugSkip(hours: 8) }
             Button("Wasps land in 8 seconds") { game.debugRaid() }
+            Button("Fill the hive (swarm fever)") { game.debugSwarmFever() }
+            Button("Scouts reach a quorum") { game.debugSwarmQuorum() }
             Button("Play wasp raid") {
                 guide.focusOnRaid()
                 guide.playRaid(wasps: 5) {}
