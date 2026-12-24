@@ -74,8 +74,8 @@ struct ColonyButton<Content: View>: View {
     init(@ViewBuilder content: () -> Content) { self.content = content() }
 
     var body: some View {
-        // During the intro it is only a number.
-        if game.state.introDone {
+        // During the intro, and until its day in the first week, it is only a number.
+        if game.state.introDone, game.state.unlocked(.colony) {
             Button {
                 let guide = HiveGuide.shared
                 if guide.placement == nil { guide.openSheet = .colony }
@@ -88,6 +88,7 @@ struct ColonyButton<Content: View>: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(Text("Opens the colony."))
+            .firstWeekSpotlight(.colony, below: true)
         } else {
             content
         }

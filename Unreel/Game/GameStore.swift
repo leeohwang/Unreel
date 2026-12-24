@@ -128,7 +128,11 @@ final class GameStore: ObservableObject {
     /// Ends the intro and wakes the hive for its first day. The intro itself was the
     /// welcome, so the first-day report is not shown on top of it.
     func finishIntro() async {
-        act { s, _ in s.setIntro(step: 0, done: true) }
+        act { s, now in
+            s.setIntro(step: 0, done: true)
+            // From tomorrow on, each day brings one new thing (FirstWeek.swift).
+            s.beginFirstWeek(now: now)
+        }
         await appBecameActive()
     }
 

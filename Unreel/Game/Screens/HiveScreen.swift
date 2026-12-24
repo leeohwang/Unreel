@@ -87,7 +87,10 @@ struct HiveScreen: View {
             world
             VStack(spacing: 8) {
                 // Banners go between the two corners.
-                HiveHUD { WeekOverlay(canShow: canShowEvents && !isPlacing) }
+                HiveHUD {
+                    FirstWeekChip(canShow: canShowEvents && !isPlacing)
+                    WeekOverlay(canShow: canShowEvents && !isPlacing)
+                }
                     .overlay(alignment: .top) { banners }
                 Spacer(minLength: 0)
                 if isPlacing {
@@ -176,7 +179,8 @@ struct HiveScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             // The meadow map, with the scouts and their dances. Not during the intro.
             // In a row of its own: four buttons in one row run into the tabs.
-            if game.state.introDone { MeadowButton() }
+            // In a hive's first week it arrives on the day of the dance.
+            if game.state.introDone, game.state.unlocked(.dance) { MeadowButton().firstWeekSpotlight(.dance) }
             tools
         }
     }
@@ -302,7 +306,7 @@ struct HiveScreen: View {
 
     private var gearMenu: some View {
         Menu {
-            if game.state.introDone {
+            if game.state.introDone, game.state.unlocked(.colony) {
                 Button { guide.openSheet = .colony } label: { Label("Colony", systemImage: "person.3.fill") }
                 Button { guide.openSheet = .fieldGuide } label: { Label("Field guide", systemImage: "book.fill") }
             }
@@ -318,6 +322,7 @@ struct HiveScreen: View {
             Button("Skip 1 hour") { game.debugSkip(hours: 1) }
             Button("Skip 8 hours") { game.debugSkip(hours: 8) }
             Button("Wasps land in 8 seconds") { game.debugRaid() }
+            Button("First week: start, or next day") { game.debugFirstWeek() }
             Button("Play wasp raid") {
                 guide.focusOnRaid()
                 guide.playRaid(wasps: 5) {}

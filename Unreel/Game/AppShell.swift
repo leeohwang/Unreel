@@ -95,6 +95,8 @@ struct AppShell: View {
 
             // The first-run intro. Its arrows are in a window of their own (IntroWindow).
             IntroOverlay()
+            // Hunee's lesson of the day, in a new hive's first week.
+            FirstWeekOverlay()
 
             if instagramLoaded {
                 RootView(isShowing: shell.showInstagram) { shell.showInstagram = false }
