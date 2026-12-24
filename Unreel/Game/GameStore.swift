@@ -43,12 +43,16 @@ final class GameStore: ObservableObject {
     func refresh(now: Date = Date()) {
         let before = state
         let new = state.advance(to: now, lockOnSince: LockStore.lockedSince)
+        // The hive only counts as left alone while nobody has it open (Winter.swift).
+        state.noteOpened(now: now)
         state.prepareDay(now: now)
         state.keepRecords(now: now)
         if !new.isEmpty { events.append(contentsOf: new) }
         if events.count > 20 { events.removeFirst(events.count - 20) }
         // Saving every second would be wasteful: save when something countable changed.
-        if !new.isEmpty || state.tasks != before.tasks || state.records != before.records || now.timeIntervalSince(lastSave) > 60 { save() }
+        if !new.isEmpty || state.tasks != before.tasks || state.records != before.records || state.isWintering != before.isWintering
+            || state.season != before.season || now.timeIntervalSince(lastSave) > 60 { save() }
+        if state.isWintering != before.isWintering { GameAlerts.sync(state.plannedAlerts(now: now)) }
         if !new.isEmpty { GameAlerts.sync(state.plannedAlerts(now: now)) }
     }
 
@@ -182,8 +186,9 @@ final class GameStore: ObservableObject {
     /// night's sleep from Apple Health when allowed) and checks the things the phone can confirm.
     func appBecameActive() async {
         refresh()
-        // The morning report waits until the intro is over.
-        guard state.introDone else { return }
+        // The morning report waits until the intro is over, and until a wintering hive is woken.
+        guard state.introDone, !state.isWintering else { return }
+        noteHemisphere()
         let now = Date()
         let sleep = await HealthData.lastNight(now: now)
         if state.morningReportDue(now: now) {
@@ -244,6 +249,16 @@ final class GameStore: ObservableObject {
     func debugSkip(hours: Double) {
         state.clock = state.clock.addingTimeInterval(-hours * 3600)
         for i in state.trips.indices { state.trips[i].returnsAt.addTimeInterval(-hours * 3600) }
+        refresh()
+        save()
+    }
+
+    /// Moves everything the hive remembers back in time, so the time in between passes at once.
+    func debugRewind(seconds: TimeInterval) {
+        state.clock = state.clock.addingTimeInterval(-seconds)
+        state.winter?.lastOpened?.addTimeInterval(-seconds)
+        state.winter?.cluster?.since.addTimeInterval(-seconds)
+        for i in state.trips.indices { state.trips[i].returnsAt.addTimeInterval(-seconds) }
         refresh()
         save()
     }
