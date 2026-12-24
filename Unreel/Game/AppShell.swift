@@ -58,6 +58,7 @@ struct AppShell: View {
     @StateObject private var shell = Shell.shared
     @StateObject private var deepLink = DeepLink.shared
     @StateObject private var intro = IntroDirector.shared
+    @ObservedObject private var firstWeek = FirstWeekDirector.shared
     @ObservedObject private var guide = HiveGuide.shared
     @ObservedObject private var keyboard = KeyboardWatch.shared
     @Environment(\.scenePhase) private var scenePhase
@@ -83,7 +84,7 @@ struct AppShell: View {
             }
             .tint(Art.Resource.honey.color)
             // While the intro dims the hive, VoiceOver stays with the intro.
-            .accessibilityHidden(intro.coversHive || isWinterInFront)
+            .accessibilityHidden(intro.coversHive || isWinterInFront || firstWeek.isReading)
             .allowsHitTesting(!isWinterInFront)
 
             // Under the tabs, so Instagram stays in reach.
@@ -96,13 +97,15 @@ struct AppShell: View {
                     .padding(.bottom, 6)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .ignoresSafeArea(.keyboard)
-                    .accessibilityHidden(intro.coversHive)
+                    .accessibilityHidden(intro.coversHive || firstWeek.isReading)
             }
 
             if let wake = game.state.winterWakeToShow { WinterWakeCard(wake: wake) }
 
             // The first-run intro. Its arrows are in a window of their own (IntroWindow).
             IntroOverlay()
+            // Hunee's lesson of the day, in a new hive's first week.
+            FirstWeekOverlay()
 
             if instagramLoaded {
                 RootView(isShowing: shell.showInstagram) { shell.showInstagram = false }
@@ -131,7 +134,10 @@ struct AppShell: View {
             if !done { intro.startIfNeeded() }
         }
         .onReceive(tick) { _ in
-            if scenePhase == .active, !shell.showInstagram { game.refresh() }
+            if scenePhase == .active, !shell.showInstagram {
+                game.refresh()
+                firstWeek.showIfDue()
+            }
         }
         .task(id: scenePhase) {
             if scenePhase == .active { await game.appBecameActive() }

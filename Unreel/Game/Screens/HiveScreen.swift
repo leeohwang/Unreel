@@ -91,6 +91,7 @@ struct HiveScreen: View {
             VStack(spacing: 8) {
                 // Banners go between the two corners.
                 HiveHUD {
+                    FirstWeekChip(canShow: canShowEvents && !isPlacing)
                     WeekOverlay(canShow: canShowEvents && !isPlacing)
                     SwarmOverlay(canShow: canShowEvents && !isPlacing)
                 }
@@ -184,10 +185,11 @@ struct HiveScreen: View {
         VStack(alignment: .leading, spacing: 8) {
             // The meadow map, with the scouts and their dances. Not during the intro.
             // In a row of its own, with the season: four buttons in one row run into the tabs.
+            // In a hive's first week each arrives on its day.
             if game.state.introDone {
                 HStack(spacing: 8) {
-                    MeadowButton()
-                    SeasonButton()
+                    if game.state.unlocked(.dance) { MeadowButton().firstWeekSpotlight(.dance) }
+                    SeasonButton().firstWeekSpotlight(.season)
                 }
             }
             tools
@@ -331,7 +333,8 @@ struct HiveScreen: View {
             .padding(.bottom, 5)
             .accessibilityHidden(true)
             .overlay {
-                HiveGearMenu(introDone: game.state.introDone, isRearranging: guide.isRearranging,
+                HiveGearMenu(introDone: game.state.introDone && game.state.unlocked(.colony),
+                             isRearranging: guide.isRearranging,
                              isEnabled: guide.allows(.gear)) { toasts = [] }
             }
             .hiveFrame(.gear)
@@ -371,7 +374,10 @@ private struct HiveGearMenu: UIViewRepresentable {
         let guide = HiveGuide.shared
         var items: [UIMenuElement] = []
         if introDone {
-            items.append(item(String(localized: "Colony"), "person.3.fill") { guide.openSheet = .colony })
+            items.append(item(String(localized: "Colony"), "person.3.fill") {
+                FirstWeekDirector.shared.used(.colony)
+                guide.openSheet = .colony
+            })
             items.append(item(String(localized: "Field guide"), "book.fill") { guide.openSheet = .fieldGuide })
         }
         items.append(item(String(localized: "Settings"), "moon.zzz") { guide.openSheet = .sleep })
@@ -404,6 +410,7 @@ private struct HiveGearMenu: UIViewRepresentable {
             item("Season +10 petals") { game.debugPetals(10) },
             item("Fill the hive (swarm fever)") { game.debugSwarmFever() },
             item("Scouts reach a quorum") { game.debugSwarmQuorum() },
+            item("First week: start, or next day") { game.debugFirstWeek() },
             item("Play wasp raid") {
                 guide.focusOnRaid()
                 guide.playRaid(wasps: 5) {}

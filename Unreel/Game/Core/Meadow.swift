@@ -268,7 +268,8 @@ extension GameState {
     /// Called when foragers land. The scout starts dancing for her patch, and a patch
     /// nobody knew goes on the map. During the intro there is no dancing yet.
     mutating func scoutCameHome(_ trip: ForagerTrip, calendar: Calendar = .current) {
-        guard introDone else { return }
+        // Nor before the first week has shown the dance.
+        guard introDone, unlocked(.dance) else { return }
         let patchID = trip.patchID ?? pickPatch(for: trip.scout)
         let level = vigor.flatMap { $0.day == GameState.day(of: trip.returnsAt, calendar: calendar) ? $0.level : nil }
         let wobble = Balance.danceWobble(level)

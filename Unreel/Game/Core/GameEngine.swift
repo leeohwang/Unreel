@@ -211,6 +211,7 @@ extension GameState {
         settleSeason(now: now, calendar: calendar)
         settleSwarm(from: before, now: now, calendar: calendar)
         sweepFieldGuide(now: now, calendar: calendar)
+        settleFirstWeek(now: now, calendar: calendar)
         return events
     }
 

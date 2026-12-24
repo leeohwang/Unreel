@@ -179,7 +179,7 @@ struct SeasonProgress: Equatable {
 
 extension GameState {
     /// Whether the season track is running for this hive. Petals only count while it is.
-    var seasonOpen: Bool { introDone }
+    var seasonOpen: Bool { introDone && unlocked(.season) }
 
     /// The month a moment belongs to, as "2026-12" (by game day, so it turns at 4 am).
     static func seasonID(of date: Date, calendar: Calendar = .current) -> String {

@@ -164,6 +164,7 @@ extension GameState {
             trips[i].leftAt.addTimeInterval(seconds)
             trips[i].returnsAt.addTimeInterval(seconds)
         }
+        thawSwarm(seconds: seconds, days: days, calendar: calendar)
         if var m = meadow {
             for i in m.dances.indices { m.dances[i].expiresAt.addTimeInterval(seconds) }
             meadow = m

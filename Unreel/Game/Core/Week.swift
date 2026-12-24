@@ -82,6 +82,8 @@ extension GameState {
             fresh.lastRaid = current.lastRaid
             fresh.goalsMet = current.goalsMet
             fresh.raidsDrivenOff = current.raidsDrivenOff
+            // Wasps sighted late in the week (the first week's) are still on their way.
+            fresh.raid = current.raid
             current = fresh
         }
         week = current

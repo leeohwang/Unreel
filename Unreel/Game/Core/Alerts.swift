@@ -42,9 +42,10 @@ extension GameState {
         }
         // The morning report, at the target wake time.
         let wake = GameState.next(minutes: targets.wakeMinutes, after: now, calendar: calendar)
+        let news = firstWeekMorning(wake: wake, calendar: calendar)
         all.append(PlannedAlert(id: "morning-\(GameState.day(of: wake, calendar: calendar))", fireAt: wake,
-                                title: "The hive is waking up",
-                                body: "See how last night's sleep set today's vigor."))
+                                title: news?.title ?? "The hive is waking up",
+                                body: news?.body ?? "See how last night's sleep set today's vigor."))
 
         all += weekAlerts(now: now, calendar: calendar)
 

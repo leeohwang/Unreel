@@ -230,7 +230,7 @@ extension GameState {
 
     /// True while something else has the player's attention and the swarm should not be offered.
     /// The scripted first week replaces this with its own `firstWeekActive` after the merge.
-    var swarmHeld: Bool { false }
+    var swarmHeld: Bool { firstWeekActive }
 
     enum SwarmBlock: Equatable {
         case notFull

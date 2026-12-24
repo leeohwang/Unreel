@@ -133,12 +133,14 @@ extension GameState {
 
     /// The three sizes the player can pick from this week. Empty once a goal is picked.
     func goalOffers(now: Date, calendar: Calendar = .current) -> [GoalOffer] {
-        guard introDone, week?.goal == nil else { return [] }
+        guard introDone, week?.goal == nil, unlocked(.weeklyGoal) else { return [] }
         let kind = GameState.goalKind(inWeekOf: now, calendar: calendar)
         let ceiling = weekCeiling(kind, now: now, calendar: calendar)
         return GoalSize.allCases.map { size in
-            let target = GoalBalance.target(kind, size)
-            return GoalOffer(kind: kind, size: size, target: target, jelly: GoalBalance.jelly(size), reachable: target <= ceiling)
+            // A hive's first goal is a small one (FirstWeek.swift).
+            let target = firstWeekActive ? FirstWeekBalance.goalTarget(kind, size) : GoalBalance.target(kind, size)
+            let jelly = firstWeekActive ? FirstWeekBalance.goalJelly(size) : GoalBalance.jelly(size)
+            return GoalOffer(kind: kind, size: size, target: target, jelly: jelly, reachable: target <= ceiling)
         }
     }
 

@@ -78,6 +78,8 @@ struct HiveHUD<Week: View>: View {
             ResourceBar(resource: .honey, value: state.honey, cap: state.honeyCap)
             ResourceBar(resource: .pollen, value: state.pollen, cap: state.pollenCap)
             ColonyButton { ResourceBar(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap), width: 104) }
+                // The first week's arrow hangs below it, over the next bar.
+                .zIndex(1)
             ResourceBar(resource: .royalJelly, value: Double(state.royalJelly), cap: nil, width: 84)
             NectarFlowChip()
         }

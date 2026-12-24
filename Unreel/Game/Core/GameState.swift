@@ -348,6 +348,8 @@ struct GameState: Codable, Equatable {
     var winter: WinterBook?
     /// Swarming: the house hunt, the homes' lasting perks and the daughter colonies (Swarm.swift).
     var swarm: SwarmState?
+    /// The scripted first week of a new hive (FirstWeek.swift). Nil in hives that never had one.
+    var firstWeek: FirstWeekState?
 
     /// A new hive: the four starting chambers stand in the middle of the comb, with
     /// twigs, pebbles and leaves scattered further out, and the intro still to come.

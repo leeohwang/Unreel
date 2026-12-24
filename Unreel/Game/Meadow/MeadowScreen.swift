@@ -24,7 +24,7 @@ struct MeadowScreen: View {
                             VStack(alignment: .leading, spacing: 12) {
                                 dances(game.openDances)
                                 pickedDetail(game.state.meadowNow)
-                                scouts
+                                if game.state.unlocked(.scouts) { scouts }
                             }
                         }
                     }
@@ -35,7 +35,7 @@ struct MeadowScreen: View {
                             dances(game.openDances)
                             map(game.state.meadowNow)
                             pickedDetail(game.state.meadowNow)
-                            scouts
+                            if game.state.unlocked(.scouts) { scouts }
                         }
                         .padding(16)
                     }
