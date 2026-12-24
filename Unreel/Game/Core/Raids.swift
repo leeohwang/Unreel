@@ -140,7 +140,8 @@ extension GameState {
     /// Wasps are sighted once the week reaches Wednesday morning. A hive that is opened
     /// for the first time after the landing hour gets no raid that week: none lands unannounced.
     mutating func sightRaidIfDue(now: Date, calendar: Calendar = .current) {
-        guard var current = week, current.raid == nil, !current.raidSettled else { return }
+        // In a hive's first week the wasps come on their own day (FirstWeek.swift).
+        guard var current = week, current.raid == nil, !current.raidSettled, !firstWeekActive else { return }
         let sighted = GameState.weekMoment(day: RaidBalance.sightedDay, hour: RaidBalance.sightedHour, inWeekOf: now, calendar: calendar)
         let lands = GameState.weekMoment(day: RaidBalance.landsDay, hour: RaidBalance.landsHour, inWeekOf: now, calendar: calendar)
         guard now >= sighted else { return }
@@ -197,7 +198,7 @@ extension GameState {
             return [PlannedAlert(id: "raid-\(day)", fireAt: raid.landsAt, title: "The wasps are here",
                                  body: "\(raid.wasps) wasps reached the hive. See how your guards did.")]
         }
-        guard week?.raidSettled != true else { return [] }
+        guard week?.raidSettled != true, !firstWeekActive else { return [] }
         let sighted = GameState.weekMoment(day: RaidBalance.sightedDay, hour: RaidBalance.sightedHour, inWeekOf: now, calendar: calendar)
         guard sighted > now, sighted.timeIntervalSince(createdAt) >= RaidBalance.minHiveAge else { return [] }
         return [PlannedAlert(id: "wasps-\(GameState.day(of: sighted, calendar: calendar))", fireAt: sighted,
