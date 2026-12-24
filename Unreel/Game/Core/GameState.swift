@@ -255,6 +255,8 @@ struct MorningReport: Codable, Equatable {
     var streak: Int
     /// The very first report of a new hive: a welcome, with no night behind it.
     var isFirstDay = false
+    /// Who grew up, who left and what the night shift did. Missing in reports from before roles.
+    var colony: ColonyNews?
 }
 
 /// Things that happened while time passed, for the hive screen to show.
@@ -316,6 +318,18 @@ struct GameState: Codable, Equatable {
     var lastReportDay: String?
     var streak = Streak()
     var tally = Tally()
+
+    // Roles, the night shift and the field guide (Roles.swift, NightShift.swift, FieldGuide.swift).
+    /// The bees by hatch day. Read them through `cohorts(at:)`, which also covers saves without it.
+    var beeCohorts: [BeeCohort]?
+    /// Bees that left of old age since the last morning report.
+    var retiredSinceReport: Int?
+    /// What the builders got done in the latest night shift.
+    var lastNight: NightSummary?
+    /// Field guide entries the player has met, and when.
+    var fieldGuide: [String: Date]?
+    /// Entries the player has opened.
+    var fieldGuideRead: [String]?
 
     /// A new hive: the four starting chambers stand in the middle of the comb, with
     /// twigs, pebbles and leaves scattered further out, and the intro still to come.

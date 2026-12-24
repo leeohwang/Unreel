@@ -196,7 +196,9 @@ struct MorningReportView: View {
                     ResourceIcon(resource: .bees, size: 34)
                 }
             }
-            if report.nightShiftKept {
+            ColonyReportCard(colony: report.colony)
+            // Only when the colony's news has no time gained to show.
+            if report.nightShiftKept, (report.colony?.night?.extra ?? 0) < ColonyReportCard.leastExtra {
                 ReportTile(value: NightShiftBadge.multiplier, label: Text("Night shift, builders' speed")) {
                     Image(systemName: "moon.stars.fill").foregroundStyle(GameUI.Palette.blue)
                 }
@@ -335,16 +337,18 @@ private struct CombCell: Shape {
     }
 }
 
-/// One result: a big symbol and its number.
-private struct ReportTile<Icon: View>: View {
+/// One result: a big symbol and its number, with a name under it if the symbol needs one.
+struct ReportTile<Icon: View>: View {
     let value: String
     let label: Text
+    let caption: String?
     let valueColor: Color
     let icon: Icon
 
-    init(value: String, label: Text, valueColor: Color = Art.ink, @ViewBuilder icon: () -> Icon) {
+    init(value: String, label: Text, caption: String? = nil, valueColor: Color = Art.ink, @ViewBuilder icon: () -> Icon) {
         self.value = value
         self.label = label
+        self.caption = caption
         self.valueColor = valueColor
         self.icon = icon()
     }
@@ -354,11 +358,16 @@ private struct ReportTile<Icon: View>: View {
             icon
                 .font(.system(size: 28, weight: .heavy))
                 .frame(width: 38, height: 38)
-            Text(verbatim: value)
-                .font(GameUI.font(26))
-                .foregroundStyle(valueColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: value)
+                    .font(GameUI.font(caption == nil ? 26 : 20))
+                    .foregroundStyle(valueColor)
+                if let caption {
+                    Text(verbatim: caption).font(GameUI.font(13))
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
             Spacer(minLength: 0)
         }
         .gamePanel(padding: 12)

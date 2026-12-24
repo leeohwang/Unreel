@@ -73,6 +73,12 @@ struct HiveScreen: View {
             HiveSettingsView()
         case .instagram:
             SettingsView()
+        case .colony:
+            ColonyScreen()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        case .fieldGuide:
+            FieldGuideScreen()
         }
     }
 
@@ -223,6 +229,7 @@ struct HiveScreen: View {
             if game.isAsleep {
                 HiveBanner(symbol: "moon.zzz.fill") { Text("Asleep") }
             }
+            NightShiftBanner()
             if game.state.foragersWaiting {
                 HiveBanner(symbol: "exclamationmark.circle.fill") {
                     HStack(spacing: 4) {
@@ -282,6 +289,10 @@ struct HiveScreen: View {
 
     private var gearMenu: some View {
         Menu {
+            if game.state.introDone {
+                Button { guide.openSheet = .colony } label: { Label("Colony", systemImage: "person.3.fill") }
+                Button { guide.openSheet = .fieldGuide } label: { Label("Field guide", systemImage: "book.fill") }
+            }
             Button { guide.openSheet = .sleep } label: { Label("Settings", systemImage: "moon.zzz") }
             Button { guide.openSheet = .instagram } label: { Label("Instagram settings", systemImage: "paperplane") }
             Button { guide.setRearranging(!guide.isRearranging) } label: {

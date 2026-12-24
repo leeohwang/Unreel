@@ -66,7 +66,7 @@ struct HiveHUD: View {
             ResourceBar(resource: .nectar, value: state.nectar, cap: state.nectarCap)
             ResourceBar(resource: .honey, value: state.honey, cap: state.honeyCap)
             ResourceBar(resource: .pollen, value: state.pollen, cap: state.pollenCap)
-            ResourceBar(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap), width: 104)
+            ColonyButton { ResourceBar(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap), width: 104) }
             ResourceBar(resource: .royalJelly, value: Double(state.royalJelly), cap: nil, width: 84)
         }
     }

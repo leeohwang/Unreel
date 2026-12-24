@@ -65,6 +65,7 @@ extension GameState {
 
     func buildSpeed(at date: Date, calendar: Calendar = .current) -> Double {
         vigorMultiplier(at: date, calendar: calendar) * (nightShiftActive(at: date) ? Balance.nightShiftMultiplier : 1)
+            * buildMultiplier(roster(at: date, calendar: calendar))
     }
 
     var ripenPerHourBase: Double {
@@ -112,6 +113,8 @@ extension GameState {
         var guardCount = 0
         while clock < now && guardCount < 10_000 {
             guardCount += 1
+            settleAges(at: clock, calendar: calendar)
+            let roster = roster(at: clock, calendar: calendar)
             var until = min(now, nextSpeedChange(after: clock, calendar: calendar))
             if let nextTrip = trips.map(\.returnsAt).filter({ $0 > clock }).min() { until = min(until, nextTrip) }
             let speed = buildSpeed(at: clock, calendar: calendar)
@@ -124,6 +127,8 @@ extension GameState {
             let vigorNow = vigorMultiplier(at: clock, calendar: calendar)
 
             // Builders.
+            let finishedBefore = tally.buildsFinished.count
+            noteNightWork(dt: dt, speed: speed)
             for i in builds.indices { builds[i].remainingWork -= dt * speed }
             for build in builds where build.remainingWork <= 0.001 { finish(build, events: &events) }
             builds.removeAll { $0.remainingWork <= 0.001 }
@@ -138,10 +143,11 @@ extension GameState {
                 list.removeAll { $0.remainingWork <= 0.001 }
                 clears = list
             }
+            noteNightFinished(since: finishedBefore)
 
             // Receivers ripen nectar into honey. Waiting foragers unload as room appears.
             let pool = nectar + nectarWaiting
-            let ripened = max(0, min(pool, ripenPerHourBase * vigorNow * hours, honeyCap - honey))
+            let ripened = max(0, min(pool, ripenPerHourBase * vigorNow * ripenMultiplier(roster) * hours, honeyCap - honey))
             honey += ripened
             tally.honeyRipened += ripened
             settleNectar(pool - ripened)
@@ -157,7 +163,7 @@ extension GameState {
             // Nurses raise brood on pollen.
             let nursery = level(.broodNursery)
             if nursery > 0, bees < beeCap, pollen > 0 {
-                let rate = Balance.hatchPerHourPerNurseryLevel * Double(nursery) * vigorNow
+                let rate = Balance.hatchPerHourPerNurseryLevel * Double(nursery) * vigorNow * hatchMultiplier(roster)
                 let raised = min(rate * hours, pollen / Balance.pollenPerBee, Double(beeCap - bees) - broodProgress)
                 if raised > 0 {
                     pollen -= raised * Balance.pollenPerBee
@@ -165,6 +171,7 @@ extension GameState {
                     let hatched = Int(broodProgress + 1e-9)
                     if hatched > 0 {
                         bees += hatched
+                        noteHatched(hatched, at: clock, calendar: calendar)
                         broodProgress -= Double(hatched)
                         tally.beesHatched += hatched
                         events.append(.beesHatched(hatched))
@@ -183,6 +190,7 @@ extension GameState {
         }
         clock = now
         if let n = nightShift, n.end <= now { nightShift = nil }
+        sweepFieldGuide(now: now, calendar: calendar)
         return events
     }
 
@@ -535,7 +543,7 @@ extension GameState {
                 if habits[h].run % 7 == 0 { pay += Balance.habitWeekBonusNectar }
             }
         }
-        pay *= 1 + min(Balance.maxForagerBonus, Double(bees) * Balance.foragerBonusPerBee)
+        pay *= 1 + foragerBonus(at: now, calendar: calendar)
         pay = pay.rounded()
         tasks[i].completedAt = now
         tasks[i].nectarPaid = pay
@@ -616,7 +624,7 @@ extension GameState {
         journal.append(JournalEntry(day: today, wentWell: wentWell, gotInTheWay: gotInTheWay, sealedAt: now))
         markAction(now: now, calendar: calendar)
         var pay = Balance.nectar(for: .proven, plannedAhead: false)
-        pay = (pay * (1 + min(Balance.maxForagerBonus, Double(bees) * Balance.foragerBonusPerBee))).rounded()
+        pay = (pay * (1 + foragerBonus(at: now, calendar: calendar))).rounded()
         return sendForagers(nectar: pay, title: "Evening journal", now: now, tripMinutes: tripMinutes)
     }
 
@@ -662,10 +670,11 @@ extension GameState {
         }
         prepareDay(now: now, calendar: calendar)
         setVigor(from: night, now: now, calendar: calendar)
-        let report = MorningReport(day: today, vigor: vigor ?? Vigor(level: .resting, day: today, score: 0),
+        var report = MorningReport(day: today, vigor: vigor ?? Vigor(level: .resting, day: today, score: 0),
                                    sleep: night, tally: isFirstDay ? Tally() : tally,
                                    nightShiftKept: keptNightShift, streak: streak.count, isFirstDay: isFirstDay)
         tally = Tally()
+        if !isFirstDay { report.colony = takeColonyNews(now: now, nightShiftKept: keptNightShift, calendar: calendar) }
         return report
     }
 
