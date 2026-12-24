@@ -90,7 +90,10 @@ struct HiveScreen: View {
             world
             VStack(spacing: 8) {
                 // Banners go between the two corners.
-                HiveHUD { WeekOverlay(canShow: canShowEvents && !isPlacing) }
+                HiveHUD {
+                    WeekOverlay(canShow: canShowEvents && !isPlacing)
+                    SwarmOverlay(canShow: canShowEvents && !isPlacing)
+                }
                     .overlay(alignment: .top) { if !game.state.isWintering { banners } }
                 Spacer(minLength: 0)
                 if isPlacing {
@@ -399,6 +402,8 @@ private struct HiveGearMenu: UIViewRepresentable {
             item("Away 20 days") { game.debugAway(days: 20) },
             item("Wasps land in 8 seconds") { game.debugRaid() },
             item("Season +10 petals") { game.debugPetals(10) },
+            item("Fill the hive (swarm fever)") { game.debugSwarmFever() },
+            item("Scouts reach a quorum") { game.debugSwarmQuorum() },
             item("Play wasp raid") {
                 guide.focusOnRaid()
                 guide.playRaid(wasps: 5) {}
