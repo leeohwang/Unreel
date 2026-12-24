@@ -28,8 +28,8 @@ enum FirstWeekScript {
         case .raidWarning:
             return [
                 IntroLine(.buzzkillTaunt, "Miss me? I'm coming back, and this time I'm hungry."),
-                IntroLine(.huneeAlarmed, "Wasps sighted! They land in two days."),
-                IntroLine(.huneeCalm, "Guard Posts near our stores turn them away, so check the shield."),
+                IntroLine(.huneeAlarmed, waspLine(state)),
+                IntroLine(.huneeCalm, "Guard Posts near our stores turn them away, so keep them close."),
             ]
         case .weeklyGoal:
             return [
@@ -42,6 +42,17 @@ enum FirstWeekScript {
                 IntroLine(.huneeCalm, "Out there the season is in bloom, and every good day moves us along."),
                 IntroLine(.huneeCalm, "The Queen sends royal jelly with her thanks. The hive is all yours now!"),
             ]
+        }
+    }
+
+    /// When the wasps land, as it stands when the bubble is read.
+    private static func waspLine(_ state: GameState) -> String {
+        guard let lands = state.raidComing?.landsAt else { return "Wasps were sighted near the hive! They'll be back every week." }
+        let days = GameState.days(from: GameState.day(of: Date()), to: GameState.day(of: lands))
+        switch days {
+        case ...0: return "Wasps sighted! They land today."
+        case 1: return "Wasps sighted! They land tomorrow."
+        default: return "Wasps sighted! They land in \(days) days."
         }
     }
 

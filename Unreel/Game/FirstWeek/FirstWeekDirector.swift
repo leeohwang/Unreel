@@ -27,15 +27,26 @@ final class FirstWeekDirector: ObservableObject {
 
     private init() {}
 
-    /// Starts the lesson that is waiting, if the hive is free for it.
+    /// Starts the lesson that is waiting, if the hive is free for it. Called about once a
+    /// second while the game shows, so a lesson that had to wait starts as soon as it can.
     func showIfDue() {
-        guard !isReading, IntroDirector.shared.mode == .off, let day = game.state.firstWeekLesson,
-              // A raid that just landed plays first.
-              game.state.raidToShow == nil,
-              game.report == nil, Shell.shared.tab == .hive, !Shell.shared.showInstagram,
+        let state = game.state
+        let guide = HiveGuide.shared
+        guard !isReading, IntroDirector.shared.mode == .off, let day = state.firstWeekLesson,
+              // A raid that just landed, a goal just met and the morning report go first.
+              state.raidToShow == nil, !(state.week?.goal.map { $0.isMet && !$0.metSeen } ?? false),
+              game.report == nil, !state.morningReportDue(now: Date()),
+              Shell.shared.tab == .hive, !Shell.shared.showInstagram,
               UIApplication.shared.applicationState == .active,
-              HiveGuide.shared.placement == nil, HiveGuide.shared.openSheet == nil else { return }
+              guide.placement == nil, guide.openSheet == nil, !guide.isRearranging,
+              !isSheetUp else { return }
         start(day, replay: false)
+    }
+
+    /// Whether any sheet covers the game (some screens keep their sheets to themselves).
+    private var isSheetUp: Bool {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        return windows.contains { $0.windowLevel == .normal && $0.rootViewController?.presentedViewController != nil }
     }
 
     /// Shows a day's bubbles again, from the first week's card.

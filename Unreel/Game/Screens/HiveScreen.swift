@@ -307,7 +307,10 @@ struct HiveScreen: View {
     private var gearMenu: some View {
         Menu {
             if game.state.introDone, game.state.unlocked(.colony) {
-                Button { guide.openSheet = .colony } label: { Label("Colony", systemImage: "person.3.fill") }
+                Button {
+                    FirstWeekDirector.shared.used(.colony)
+                    guide.openSheet = .colony
+                } label: { Label("Colony", systemImage: "person.3.fill") }
                 Button { guide.openSheet = .fieldGuide } label: { Label("Field guide", systemImage: "book.fill") }
             }
             Button { guide.openSheet = .sleep } label: { Label("Settings", systemImage: "moon.zzz") }
