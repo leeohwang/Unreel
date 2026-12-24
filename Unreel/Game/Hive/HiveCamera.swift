@@ -183,7 +183,13 @@ extension HiveScene: UIGestureRecognizerDelegate {
     var homeScale: CGFloat { min(scale(cellsAcross: HiveLayout.cellsAcrossAtHome), scaleLimits.far) }
 
     /// The middle of all the chambers, wherever the player has put them.
+    /// In winter it is the cluster around the queen, from a little closer.
     private var homeGoal: CameraGoal {
+        if snapshot?.isWintering == true, let queen = figures.values.first(where: { $0.kind == .queensChamber }) {
+            let scale = max(homeScale / 1.3, scaleLimits.near)
+            let middle = CGPoint(x: queen.middle.x, y: queen.middle.y + 20)
+            return CameraGoal(center: center(showing: middle, at: freeMiddle, scale: scale), scale: scale)
+        }
         var box = CGRect.null
         for figure in figures.values where !figure.kind.isInstant {
             box = box.union(CGRect(x: figure.middle.x, y: figure.middle.y, width: 1, height: 1))
@@ -224,6 +230,12 @@ extension HiveScene: UIGestureRecognizerDelegate {
             moveCamera(to: homeGoal)
             isAtHome = true
         }
+    }
+
+    /// To wherever home is now.
+    func goHome() {
+        moveCamera(to: homeGoal)
+        isAtHome = true
     }
 
     /// Brings a structure to the middle, for when its sheet closes again.

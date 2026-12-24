@@ -19,7 +19,9 @@ struct HiveScreen: View {
     /// Whether the hive is really in front of the user.
     private var isInFront: Bool { isVisible && scenePhase == .active && !shell.showInstagram }
     /// Toasts wait until nothing covers the hive.
-    private var canShowEvents: Bool { isInFront && guide.openSheet == nil && game.report == nil }
+    private var canShowEvents: Bool { isInFront && guide.openSheet == nil && game.report == nil && !isWinterInFront }
+    /// The hive winters, or the welcome back from winter shows.
+    private var isWinterInFront: Bool { game.state.isWintering || game.state.winterWakeToShow != nil }
 
     var body: some View {
         layers
@@ -88,7 +90,7 @@ struct HiveScreen: View {
             VStack(spacing: 8) {
                 // Banners go between the two corners.
                 HiveHUD { WeekOverlay(canShow: canShowEvents && !isPlacing) }
-                    .overlay(alignment: .top) { banners }
+                    .overlay(alignment: .top) { if !game.state.isWintering { banners } }
                 Spacer(minLength: 0)
                 if isPlacing {
                     PlacingBar()
@@ -101,6 +103,8 @@ struct HiveScreen: View {
                     }
                     // Above the tabs.
                     .overlay(alignment: .bottom) { messages.padding(.bottom, 66) }
+                    // None of them work in winter.
+                    .opacity(game.state.isWintering ? 0 : 1)
                 }
             }
             .padding(.horizontal, 12)
@@ -227,9 +231,10 @@ struct HiveScreen: View {
             return twig
         }
         return HiveSnapshot(items: items, twigs: twigs, bees: state.bees, trips: state.trips.map(\.id),
-                            hasNectar: state.nectar >= 1, foragersWaiting: state.foragersWaiting,
+                            hasNectar: state.nectar >= 1, foragersWaiting: state.foragersWaiting && !state.isWintering,
                             isAsleep: game.isAsleep,
-                            pace: state.vigorMultiplier(at: Date()), reduceMotion: reduceMotion)
+                            pace: state.vigorMultiplier(at: Date()), reduceMotion: reduceMotion,
+                            isWintering: state.isWintering)
     }
 
     // MARK: Banners and toasts
@@ -317,6 +322,8 @@ struct HiveScreen: View {
             Divider()
             Button("Skip 1 hour") { game.debugSkip(hours: 1) }
             Button("Skip 8 hours") { game.debugSkip(hours: 8) }
+            Button("Away 4 days") { game.debugAway(days: 4) }
+            Button("Away 20 days") { game.debugAway(days: 20) }
             Button("Wasps land in 8 seconds") { game.debugRaid() }
             Button("Play wasp raid") {
                 guide.focusOnRaid()
