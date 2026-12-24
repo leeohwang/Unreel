@@ -485,6 +485,8 @@ extension GameState {
         levels = [:]
         nectar = 0
         nectarWaiting = 0
+        ripeHoney = nil
+        pollenWaiting = nil
         pollen = 0
         broodProgress = 0
         bees = newBees

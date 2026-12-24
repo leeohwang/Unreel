@@ -369,8 +369,10 @@ extension GameState {
 
     /// Why foragers can't unload.
     enum TrembleCause: Equatable {
-        /// The honey stores are full, so nothing can ripen and the cells stay full.
+        /// The honey stores are full, so ripe honey can't be carried out of the cells.
         case honeyFull
+        /// Ripe honey is taking up the cells and is waiting to be collected.
+        case honeyWaiting
         /// Nectar comes in faster than the receivers ripen it.
         case cellsFull
     }
@@ -378,7 +380,8 @@ extension GameState {
     /// Set while foragers stand trembling at the gate with nectar they can't put down.
     var trembleCause: TrembleCause? {
         guard foragersWaiting else { return nil }
-        return honey >= honeyCap - 0.5 ? .honeyFull : .cellsFull
+        guard waiting(.honey) >= 1 else { return .cellsFull }
+        return storesFull(for: .honey) ? .honeyFull : .honeyWaiting
     }
 
     /// When foragers now out will come home to full cells, if nothing changes before then.

@@ -169,12 +169,12 @@ final class MeadowTests: XCTestCase {
         // 140 less an hour's ripening (15) plus 60 is over the 150 the cells hold.
         let start = s.trembleStart(after: at(5, 9), calendar: cal)
         XCTAssertEqual(start?.at, at(5, 10))
-        XCTAssertEqual(start?.cause, .cellsFull)
+        XCTAssertEqual(start?.cause, .honeyWaiting)
         let alerts = s.plannedAlerts(now: at(5, 9), calendar: cal)
         XCTAssertEqual(alerts.first { $0.id.hasPrefix("tremble-") }?.fireAt, at(5, 10))
 
         s.advance(to: at(5, 10), calendar: cal)
-        XCTAssertEqual(s.trembleCause, .cellsFull)
+        XCTAssertEqual(s.trembleCause, .honeyWaiting)
         // Already trembling: no second alert.
         XCTAssertNil(s.trembleStart(after: at(5, 10), calendar: cal))
 
