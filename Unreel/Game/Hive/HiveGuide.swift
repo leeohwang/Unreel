@@ -294,6 +294,7 @@ final class HiveGuide: ObservableObject {
             return false
         }
         cancelPlacement(force: true)
+        scene.staysWhenSheetCloses()
         openSheet = nil
         lastPlaced = nil
         begin(HivePlacement(kind: kind, variant: kind == .decoration ? variant : 0, at: spot), level: 1)
@@ -303,6 +304,7 @@ final class HiveGuide: ObservableObject {
     /// Picks up a structure that already stands.
     func startMoving(_ id: UUID) {
         guard allows(.move(id)), placement == nil, let structure = GameStore.shared.state.structure(id) else { return }
+        scene.staysWhenSheetCloses()
         openSheet = nil
         begin(HivePlacement(kind: structure.kind, variant: structure.variant ?? 0, moving: id, at: structure.at),
               level: structure.level)

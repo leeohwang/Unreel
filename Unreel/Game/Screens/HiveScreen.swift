@@ -437,7 +437,8 @@ private struct HiveGearPanel: View {
             }
             // Also the way to every chamber with VoiceOver.
             item(Text("Chambers"), "list.bullet", GameUI.Palette.green) { guide.openSheet = .chambers }
-            item(Text("Whole hive"), "scope", GameUI.Palette.green) { guide.scene.recenter() }
+            item(Text("Whole hive"), "scope", GameUI.Palette.green) { guide.scene.showWholeHive() }
+            item(Text("Home view"), "house.fill", GameUI.Palette.green) { guide.scene.goHome() }
             item(Text("Settings"), "moon.zzz.fill", GameUI.Palette.blue) { guide.openSheet = .sleep }
             item(Text("Instagram settings"), "paperplane.fill", GameUI.Palette.blue) { guide.openSheet = .instagram }
             if isRearranging {

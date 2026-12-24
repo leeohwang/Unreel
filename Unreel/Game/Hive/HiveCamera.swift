@@ -262,6 +262,13 @@ extension HiveScene: UIGestureRecognizerDelegate {
         }
     }
 
+    /// Out to the whole comb, from wherever the camera is.
+    func showWholeHive() {
+        let far = scaleLimits.far
+        moveCamera(to: CameraGoal(center: center(showing: .zero, at: freeMiddle, scale: far), scale: far))
+        isAtHome = false
+    }
+
     /// To wherever home is now.
     func goHome() {
         moveCamera(to: homeGoal)

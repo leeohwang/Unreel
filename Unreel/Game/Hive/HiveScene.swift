@@ -32,6 +32,8 @@ final class HiveScene: SKScene {
 
     var snapshot: HiveSnapshot?
     private(set) var selected: UUID?
+    /// The camera was at home when a chamber's sheet opened, so it goes back there when the sheet closes.
+    private var wasHomeBeforeSheet = false
     private let selection = FootprintMark()
 
     // Called on the main thread.
@@ -192,13 +194,22 @@ final class HiveScene: SKScene {
     /// brings it into view above the sheet.
     func highlight(_ id: UUID?) {
         guard id != selected else { return }
+        if selected == nil { wasHomeBeforeSheet = isAtHome }
         selected = id
         updateTags(animated: true)
         showSelection()
+        if id == nil, isBuilt, wasHomeBeforeSheet, placement == nil {
+            // Back to the view of the whole village, with the queen and the bubbles in sight.
+            wasHomeBeforeSheet = false
+            goHome()
+        }
         guard isBuilt, let id, let figure = figures[id] else { return }
         if snapshot?.reduceMotion != true { figure.node.bounce(big: false) }
         reveal(figure.middle)
     }
+
+    /// The sheet is closing to place or move something: the camera stays where it is.
+    func staysWhenSheetCloses() { wasHomeBeforeSheet = false }
 
     private func showSelection() {
         guard let selected, let figure = figures[selected], placement == nil else {
