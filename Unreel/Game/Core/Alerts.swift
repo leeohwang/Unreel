@@ -30,6 +30,8 @@ extension GameState {
                                 title: "The hive is waking up",
                                 body: "See how last night's sleep set today's vigor."))
 
+        all += weekAlerts(now: now, calendar: calendar)
+
         var perDay: [String: Int] = [:]
         var kept: [PlannedAlert] = []
         for alert in all.sorted(by: { $0.fireAt < $1.fireAt }) where alert.fireAt > now {

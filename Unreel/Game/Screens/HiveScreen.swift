@@ -88,6 +88,7 @@ struct HiveScreen: View {
             VStack(spacing: 8) {
                 // Banners go between the two corners.
                 HiveHUD().overlay(alignment: .top) { banners }
+                WeekOverlay(canShow: canShowEvents && !isPlacing)
                 Spacer(minLength: 0)
                 if isPlacing {
                     PlacingBar()
@@ -304,6 +305,7 @@ struct HiveScreen: View {
             Divider()
             Button("Skip 1 hour") { game.debugSkip(hours: 1) }
             Button("Skip 8 hours") { game.debugSkip(hours: 8) }
+            Button("Wasps land in 8 seconds") { game.debugRaid() }
             Button("Play wasp raid") {
                 guide.focus(on: .zero)
                 guide.playRaid(wasps: 5) {}
