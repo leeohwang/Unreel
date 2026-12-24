@@ -350,6 +350,7 @@ extension GameState {
             m.scouts[dance.scout] = record
         }
         markAction(now: now, calendar: calendar)
+        earnPetals(.dance, now: now, calendar: calendar)
         guard right else { return .wrong(answer: dance.patchID) }
         let total = nectar + nectarWaiting + dance.bonus
         nectar = min(nectarCap, total)

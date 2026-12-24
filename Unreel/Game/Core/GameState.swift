@@ -342,6 +342,10 @@ struct GameState: Codable, Equatable {
     var fieldGuide: [String: Date]?
     /// Entries the player has opened.
     var fieldGuideRead: [String]?
+    /// The month's bloom track and the keepsakes earned from past ones (Seasons.swift).
+    var season: SeasonBook?
+    /// Winter mode, the last time the game was open, and any nectar flow (Winter.swift).
+    var winter: WinterBook?
 
     /// A new hive: the four starting chambers stand in the middle of the comb, with
     /// twigs, pebbles and leaves scattered further out, and the intro still to come.

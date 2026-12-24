@@ -13,7 +13,10 @@ extension GameState {
     /// At most three a day, each about something the user's own action caused
     /// or something ready for them, and none while the hive is asleep.
     func plannedAlerts(now: Date, calendar: Calendar = .current) -> [PlannedAlert] {
+        // A wintering hive is quiet.
+        if isWintering { return winterAlerts(now: now, calendar: calendar) }
         var all: [PlannedAlert] = []
+        if let cluster = clusterAlert(now: now, calendar: calendar) { all.append(cluster) }
         for build in builds {
             all.append(PlannedAlert(id: "build-\(build.id.uuidString)", fireAt: projectedFinish(of: build, calendar: calendar),
                                     title: "\(build.kind.name) is ready",
