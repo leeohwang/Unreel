@@ -131,6 +131,7 @@ struct TodayScreen: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("The hive is asleep. Ticks count again in the morning."))
             }
+            NectarFlowChip()
             Spacer(minLength: 0)
             ResourceBar(resource: .nectar, value: game.state.nectar, cap: game.state.nectarCap, width: 116)
         }

@@ -40,6 +40,7 @@ struct HiveScreen: View {
             }
             .onChange(of: canShowEvents, initial: true) { _, _ in takeEvents() }
             .onChange(of: game.events) { _, _ in takeEvents() }
+            .onChange(of: hasNewSeasonStep, initial: true) { _, _ in showSeasonStep() }
             .onChange(of: game.report?.day) { _, day in
                 // The morning report needs the screen to itself.
                 if day != nil {
@@ -175,8 +176,13 @@ struct HiveScreen: View {
     private var buttons: some View {
         VStack(alignment: .leading, spacing: 8) {
             // The meadow map, with the scouts and their dances. Not during the intro.
-            // In a row of its own: four buttons in one row run into the tabs.
-            if game.state.introDone { MeadowButton() }
+            // In a row of its own, with the season: four buttons in one row run into the tabs.
+            if game.state.introDone {
+                HStack(spacing: 8) {
+                    MeadowButton()
+                    SeasonButton()
+                }
+            }
             tools
         }
     }
@@ -286,6 +292,14 @@ struct HiveScreen: View {
         show(HiveToast.make(from: events))
     }
 
+    private var hasNewSeasonStep: Bool { canShowEvents && game.state.unseenSeasonSteps > 0 }
+
+    private func showSeasonStep() {
+        guard hasNewSeasonStep, let progress = game.seasonProgress else { return }
+        game.markSeasonSeen()
+        show([HiveToast.season(progress)])
+    }
+
     private func show(_ new: [HiveToast]) {
         withAnimation { toasts.append(contentsOf: new) }
         for toast in new { AccessibilityNotification.Announcement(toast.spoken ?? toast.text).post() }
@@ -318,6 +332,7 @@ struct HiveScreen: View {
             Button("Skip 1 hour") { game.debugSkip(hours: 1) }
             Button("Skip 8 hours") { game.debugSkip(hours: 8) }
             Button("Wasps land in 8 seconds") { game.debugRaid() }
+            Button("Season +10 petals") { game.debugPetals(10) }
             Button("Play wasp raid") {
                 guide.focusOnRaid()
                 guide.playRaid(wasps: 5) {}

@@ -116,11 +116,12 @@ struct BuildList: View {
             .padding(.bottom, 4)
     }
 
-    /// The eight decorations to choose from. Choosing one goes straight on to placing it.
+    /// The season's flowers the hive owns, then the eight usual decorations. Choosing one
+    /// goes straight on to placing it.
     private func looks(isOpen: Bool) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(0..<Balance.decorationVariants, id: \.self) { look in
+                ForEach(game.state.seasonDecorations + Array(0..<Balance.decorationVariants), id: \.self) { look in
                     Button {
                         variant = look
                         guide.startPlacing(.decoration, variant: look)
