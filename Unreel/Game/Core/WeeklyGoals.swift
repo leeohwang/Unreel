@@ -46,6 +46,8 @@ struct WeeklyGoal: Codable, Equatable {
     var target: Int
     /// Royal jelly paid when the target is reached.
     var jelly: Int
+    /// Honey paid with it (nil for none, and in goals saved before honey was paid).
+    var honey: Double?
     var pickedAt: Date
     /// Set when the goal was reached and paid.
     var metAt: Date?
@@ -61,6 +63,8 @@ struct GoalOffer: Equatable, Identifiable {
     var size: GoalSize
     var target: Int
     var jelly: Int
+    /// Honey paid on top, 0 for none.
+    var honey: Double
     /// False when there are not enough days left in the week to reach it.
     var reachable: Bool
 
@@ -140,7 +144,8 @@ extension GameState {
             // A hive's first goal is a small one (FirstWeek.swift).
             let target = firstWeekActive ? FirstWeekBalance.goalTarget(kind, size) : GoalBalance.target(kind, size)
             let jelly = firstWeekActive ? FirstWeekBalance.goalJelly(size) : GoalBalance.jelly(size)
-            return GoalOffer(kind: kind, size: size, target: target, jelly: jelly, reachable: target <= ceiling)
+            let honey = firstWeekActive ? FirstWeekBalance.goalHoney(size) : 0
+            return GoalOffer(kind: kind, size: size, target: target, jelly: jelly, honey: honey, reachable: target <= ceiling)
         }
     }
 
@@ -152,7 +157,8 @@ extension GameState {
         guard var current = week, current.goal == nil,
               let offer = goalOffers(now: now, calendar: calendar).first(where: { $0.size == size }), offer.reachable
         else { return false }
-        current.goal = WeeklyGoal(kind: offer.kind, size: size, target: offer.target, jelly: offer.jelly, pickedAt: now)
+        current.goal = WeeklyGoal(kind: offer.kind, size: size, target: offer.target, jelly: offer.jelly,
+                                  honey: offer.honey > 0 ? offer.honey : nil, pickedAt: now)
         week = current
         payGoalIfMet(now: now, calendar: calendar)
         return true
@@ -165,7 +171,7 @@ extension GameState {
         return min(goal.target, weekProgress(goal.kind, now: now, calendar: calendar))
     }
 
-    /// Pays the royal jelly the moment the target is reached.
+    /// Pays the reward the moment the target is reached.
     mutating func payGoalIfMet(now: Date, calendar: Calendar = .current) {
         guard var current = week, var goal = current.goal, !goal.isMet,
               weekProgress(goal.kind, now: now, calendar: calendar) >= goal.target else { return }
@@ -174,6 +180,9 @@ extension GameState {
         current.goalsMet += 1
         week = current
         royalJelly += goal.jelly
+        // As far as the stores have room.
+        let room = max(0, honeyCap - honey)
+        honey += min(goal.honey ?? 0, room)
     }
 
     /// The hive has shown that the goal was met.

@@ -33,29 +33,8 @@ struct SwarmSheet: View {
             }
         }
         .background(GameUI.Palette.panel.ignoresSafeArea())
-        .overlay { if confirming { confirm } }
-    }
-
-    private var confirm: some View {
-        ZStack {
-            Color.black.opacity(0.5).ignoresSafeArea()
-                .onTapGesture { confirming = false }
-                .accessibilityHidden(true)
-            VStack(spacing: 14) {
-                Text("Leave this hive?").font(GameUI.font(22))
-                Text("Chambers start again at level 1.").font(GameUI.font(16, weight: .semibold))
-                HStack(spacing: 12) {
-                    Button { confirming = false } label: { Text("Not yet") }
-                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.gray, size: .large, isWide: true))
-                    Button { confirming = false; leave() } label: { Text("Swarm") }
-                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.green, size: .large, isWide: true))
-                }
-            }
-            .gamePanel()
-            .frame(width: 380)
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(.isModal)
-        }
+        .gameConfirm(isPresented: $confirming, title: Text("Leave this hive?"),
+                     message: Text("Chambers start again at level 1."), confirm: Text("Swarm")) { leave() }
     }
 
     private func title(_ state: GameState) -> Text {
@@ -107,24 +86,76 @@ struct SwarmSheet: View {
     // MARK: Fever
 
     private func fever(_ state: GameState) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            fullHive(state)
+            // Where the swarm could go, and what each place is good for.
+            VStack(spacing: 8) {
+                ForEach(state.sitesOnOffer, id: \.self) { site in
+                    HStack(spacing: 8) {
+                        Image(systemName: "house.fill")
+                            .font(.system(size: 17, weight: .black))
+                            .foregroundStyle(GameUI.Palette.honey)
+                            .accessibilityHidden(true)
+                        Text(verbatim: site.name).font(GameUI.font(16)).lineLimit(1).minimumScaleFactor(0.7)
+                        Spacer(minLength: 4)
+                        PerkBadge(perk: site.perk, size: 16)
+                    }
+                    .gamePanel(padding: 10)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// The crowded hive, what it holds, and the button that raises the new queen.
+    private func fullHive(_ state: GameState) -> some View {
         let block = state.raiseQueenBlock()
-        return HStack(spacing: 16) {
-            Image(systemName: "crown.fill")
-                .font(.system(size: 40, weight: .black))
-                .foregroundStyle(Art.Resource.royalJelly.color)
-                .gameOutline()
-                .accessibilityHidden(true)
-            Text("The hive is full").font(GameUI.font(19))
-            Spacer(minLength: 0)
+        return VStack(spacing: 10) {
+            HStack(spacing: 16) {
+                ZStack {
+                    HexShape().fill(GameUI.Palette.honey)
+                    HexShape().stroke(GameUI.Palette.edge, lineWidth: 3)
+                    VStack(spacing: 2) {
+                        Image(systemName: "crown.fill")
+                            .font(.system(size: 28, weight: .black))
+                            .foregroundStyle(Art.Resource.royalJelly.color)
+                            .gameOutline()
+                        HStack(spacing: 1) {
+                            ForEach(0..<3, id: \.self) { _ in BeeIcon(size: 18) }
+                        }
+                    }
+                }
+                .frame(width: 96, height: 88)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("The hive is full"))
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        Text(verbatim: "\(state.bees)/\(state.beeCap)").monospacedDigit()
+                        BeeIcon(size: 22)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("\(state.bees) of \(state.beeCap) bees"))
+                    HStack(spacing: 6) {
+                        Text(verbatim: "\(state.royalJelly)/\(Balance.queenJelly)").monospacedDigit()
+                            .foregroundStyle(state.royalJelly >= Balance.queenJelly ? Art.ink : GameUI.Palette.red)
+                        ResourceIcon(resource: .royalJelly, size: 22)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("\(state.royalJelly) of \(Balance.queenJelly) royal jelly"))
+                }
+                .font(GameUI.font(20))
+            }
             Button { game.raiseQueen() } label: {
                 HStack(spacing: 8) {
                     Text("Raise queen")
                     Amount(.royalJelly, Double(Balance.queenJelly), isGain: false, size: 17, isOutlined: true)
                 }
             }
-            .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.green, size: .large))
+            .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.green, size: .large, isWide: true))
             .disabled(block != nil)
         }
+        .frame(maxWidth: .infinity)
         .gamePanel()
     }
 
@@ -214,7 +245,8 @@ struct SwarmSheet: View {
                             Amount(.honey, plan.honeyPerDay, size: 18)
                         }
                     }
-                    TextField(text: $newName, prompt: Text("Name the new hive")) { Text("New hive name") }
+                    // Left empty, the hive gets the name shown in gray.
+                    TextField(text: $newName, prompt: Text(verbatim: state.defaultHiveName(at: site))) { Text("New hive name") }
                         .font(GameUI.font(16))
                         .textInputAutocapitalization(.words)
                         .submitLabel(.done)

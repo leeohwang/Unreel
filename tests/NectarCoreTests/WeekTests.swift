@@ -74,6 +74,7 @@ final class WeekTests: XCTestCase {
         let offers = s.goalOffers(now: at(m, 9), calendar: cal)
         XCTAssertEqual(offers.map(\.target), [10, 20, 30])
         XCTAssertEqual(offers.map(\.jelly), [1, 2, 3])
+        XCTAssertEqual(offers.map(\.honey), [0, 0, 0], "honey only comes with the first week's goal")
         XCTAssertTrue(s.pickGoal(.small, now: at(m, 9), calendar: cal))
         XCTAssertFalse(s.pickGoal(.large, now: at(m, 9), calendar: cal))
         XCTAssertTrue(s.goalOffers(now: at(m, 9), calendar: cal).isEmpty)

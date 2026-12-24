@@ -70,11 +70,8 @@ struct FocusScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { GameBackdrop() }
-        // An alert, because a dialog in landscape shows no way to say no.
-        .alert(Text("Give up this session?"), isPresented: $givingUp) {
-            Button("Give up", role: .destructive, action: giveUp)
-            Button("Keep going", role: .cancel) {}
-        }
+        .gameConfirm(isPresented: $givingUp, title: Text("Give up this session?"), confirm: Text("Give up"),
+                     confirmColor: GameUI.Palette.red, cancel: Text("Keep going")) { giveUp() }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = keepsAwake }
         .onChange(of: keepsAwake) { _, awake in UIApplication.shared.isIdleTimerDisabled = awake }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }

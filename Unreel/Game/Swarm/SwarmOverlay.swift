@@ -21,6 +21,7 @@ struct SwarmOverlay: View {
                 Button { isOpen = true } label: { chip(state) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(label(state))
+                    .accessibilityValue(value(state))
             }
         }
         .fixedSize()
@@ -61,13 +62,30 @@ struct SwarmOverlay: View {
         case .fever:
             SwarmChip(symbol: "crown.fill", tint: Art.Resource.royalJelly.color) { Text("Swarm") }
         case .hunting:
-            let top = state.swarm?.hunt?.sites.map(\.scouts).max() ?? 0
+            // The player's own site, not the leading one.
             SwarmChip(symbol: "binoculars.fill", tint: GameUI.Palette.blue) {
-                Text(verbatim: "\(top)/\(Balance.quorum)")
+                Text(verbatim: "\(favoriteScouts(state))/\(Balance.quorum)")
+                BeeIcon(size: 14)
+                if rivalLeads(state) {
+                    Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.white, GameUI.Palette.red)
+                }
             }
         case .ready:
             SwarmChip(symbol: "checkmark.seal.fill", tint: GameUI.Palette.green) { Text("Swarm") }
         }
+    }
+
+    /// Scouts at the site the player picked (0 before a pick).
+    private func favoriteScouts(_ state: GameState) -> Int {
+        guard let hunt = state.swarm?.hunt, let favorite = hunt.favorite else { return 0 }
+        return hunt.scouts(at: favorite)
+    }
+
+    /// Whether more scouts are at some other site than at the player's.
+    private func rivalLeads(_ state: GameState) -> Bool {
+        guard let hunt = state.swarm?.hunt else { return false }
+        let mine = favoriteScouts(state)
+        return hunt.sites.contains { $0.site != hunt.favorite && $0.scouts > mine }
     }
 
     private func label(_ state: GameState) -> Text {
@@ -77,6 +95,14 @@ struct SwarmOverlay: View {
         case .hunting: return Text("Scouts are house hunting")
         case .ready(let site): return Text("The swarm is ready to leave for \(site.name)")
         }
+    }
+
+    private func value(_ state: GameState) -> Text {
+        guard state.swarmPhase == .hunting else { return Text(verbatim: "") }
+        let scouts = favoriteScouts(state)
+        return rivalLeads(state)
+            ? Text("\(scouts) of \(Balance.quorum) scouts, another site leads")
+            : Text("\(scouts) of \(Balance.quorum) scouts")
     }
 
     /// Changes when there is something new to show: fever begins, a site wins, the swarm lands.

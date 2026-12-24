@@ -248,14 +248,19 @@ extension GameState {
         return nil
     }
 
+    /// The sites the scouts will propose for the next swarm. Known before the queen is raised.
+    var sitesOnOffer: [HomeSite] {
+        GameState.proposeSites(generation: generation, livedIn: swarm?.homes ?? [],
+                               seed: UInt64(abs(createdAt.timeIntervalSince1970.rounded())))
+    }
+
     /// Raises a new queen and sends the scouts out. Costs royal jelly. Call `advance(to:)` first.
     @discardableResult
     mutating func raiseQueen(now: Date, calendar: Calendar = .current) -> SwarmBlock? {
         if let block = raiseQueenBlock() { return block }
         royalJelly -= Balance.queenJelly
+        let sites = sitesOnOffer
         var s = swarm ?? SwarmState()
-        let sites = GameState.proposeSites(generation: s.generation, livedIn: s.homes,
-                                           seed: UInt64(abs(createdAt.timeIntervalSince1970.rounded())))
         s.hunt = HouseHunt(startedAt: now, sites: sites.map { SiteOffer(site: $0) },
                            settledThrough: GameState.day(of: now, calendar: calendar))
         swarm = s
@@ -426,6 +431,20 @@ extension GameState {
                          honeyPerDay: Double(daughters.count + 1) * Balance.daughterHoneyPerDay)
     }
 
+    /// What a new hive at `site` is called when the player types no name: "Hollow Oak Hive",
+    /// or "Hollow Oak Hive 2" when a hive of that name is already there.
+    func defaultHiveName(at site: HomeSite) -> String {
+        let base = "\(site.name) Hive"
+        let taken = Set(daughters.map(\.name) + [hiveName].compactMap { $0 })
+        var name = base
+        var n = 2
+        while taken.contains(name) {
+            name = "\(base) \(n)"
+            n += 1
+        }
+        return name
+    }
+
     /// The swarm leaves. The old hive becomes a daughter colony and the player starts a new,
     /// small hive at the winning site. Tasks, habits, the journal, the streak, royal jelly, the
     /// meadow and the field guide all come along. Call `advance(to:)` first.
@@ -434,6 +453,9 @@ extension GameState {
         guard var s = swarm, s.hunt != nil else { return .noHunt }
         guard let plan = swarmPlan else { return .noQuorum }
         let today = GameState.day(of: now, calendar: calendar)
+        let trimmed = (newName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // Worked out before anything changes, so it differs from the old hive's name too.
+        let nextName = trimmed.isEmpty ? defaultHiveName(at: plan.site) : String(trimmed.prefix(24))
         let oldName = hiveName ?? (s.generation == 0 ? "First hive" : "Hive \(s.generation + 1)")
         let lived = GameState.days(from: GameState.day(of: hiveStartedAt, calendar: calendar), to: today, calendar: calendar)
         s.daughters.append(DaughterColony(name: oldName, site: s.homes.last, leftOn: today, bees: plan.beesStaying,
@@ -447,8 +469,7 @@ extension GameState {
                                  daughter: oldName, at: now)
         swarm = s
         startFresh(bees: plan.beesGoing, honey: Balance.startingHoney + plan.honeyCarried, now: now)
-        let trimmed = (newName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty { hiveName = String(trimmed.prefix(24)) }
+        hiveName = nextName
         return nil
     }
 

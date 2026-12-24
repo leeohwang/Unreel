@@ -106,6 +106,14 @@ struct MeadowPlot {
 
     func radius(_ metres: Double) -> CGFloat { CGFloat(metres / 3000) * side / 2 * 0.82 }
 
+    /// Closer in than this, a flower would cover the hive in the middle.
+    static let clearOfHive: CGFloat = 26
+
+    /// Where a patch's flower is drawn: its true direction, and its distance unless that is under the hive.
+    func spot(_ patch: FlowerPatch) -> CGPoint {
+        point(bearing: patch.bearing, radius: max(radius(patch.distance), MeadowPlot.clearOfHive))
+    }
+
     func point(bearing: Double, distance: Double) -> CGPoint { point(bearing: bearing, radius: radius(distance)) }
 
     func point(bearing: Double, radius: CGFloat) -> CGPoint {
@@ -137,10 +145,13 @@ struct MeadowMap: View {
             north(plot)
             sun(plot)
             hive.position(x: plot.side / 2, y: plot.side / 2)
+                // Over the flowers, but a tap goes through to them.
+                .zIndex(2)
+                .allowsHitTesting(false)
             // Keyed by place in the list, so a marker stays put while the game refreshes.
             ForEach(Array(patches.enumerated()), id: \.offset) { item in
                 marker(item.element)
-                    .position(plot.point(bearing: item.element.bearing, distance: item.element.distance))
+                    .position(plot.spot(item.element))
                     .zIndex(highlighted.contains(item.element.id) || selected == item.element.id ? 1 : 0)
             }
         }
@@ -181,7 +192,7 @@ struct MeadowMap: View {
 
     /// The place on a ring farthest from every flower, the sun and the N, so nothing covers its distance.
     private func emptiestSpot(on radius: CGFloat, _ plot: MeadowPlot) -> CGPoint {
-        var taken: [CGPoint] = patches.map { plot.point(bearing: $0.bearing, distance: $0.distance) }
+        var taken: [CGPoint] = patches.map { plot.spot($0) }
         taken.append(plot.point(bearing: 0, radius: plot.side / 2))
         if let sunBearing { taken.append(sunSpot(sunBearing, plot)) }
         func room(_ spot: CGPoint) -> CGFloat { taken.map { hypot($0.x - spot.x, $0.y - spot.y) }.min() ?? 0 }

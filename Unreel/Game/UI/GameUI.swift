@@ -12,6 +12,7 @@ import SwiftUI
 //   without scrolling.
 // - Resources are stacked bars at the top right, the hive's badge is at the top
 //   left, and the big action buttons sit in the bottom corners.
+// - Ask "are you sure?" with `gameConfirm`, never a system alert or dialog.
 // - Every tappable thing is a `ChunkyButtonStyle` button or a `TileButton`.
 //
 // Everything here is drawn in code. The colors live in `GameUI.Palette`.
@@ -316,6 +317,78 @@ struct GameProgressBar: View {
         .frame(height: height)
         .overlay(Capsule().strokeBorder(GameUI.Palette.edge, lineWidth: 2))
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: Confirming
+
+/// The game's own "are you sure?": a panel over the dimmed screen with two buttons.
+private struct GameConfirm: ViewModifier {
+    @Binding var isPresented: Bool
+    let title: Text
+    let message: Text?
+    let confirm: Text
+    let confirmColor: Color
+    let cancel: Text
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            ZStack {
+                if isPresented {
+                    Color.black.opacity(0.5)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { isPresented = false }
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                    panel
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.15), value: isPresented)
+        }
+    }
+
+    private var panel: some View {
+        VStack(spacing: 14) {
+            title
+                .font(GameUI.font(22))
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            if let message {
+                message
+                    .font(GameUI.font(16, weight: .semibold))
+                    .multilineTextAlignment(.center)
+            }
+            HStack(spacing: 12) {
+                Button { isPresented = false } label: { cancel }
+                    .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.gray, size: .large, isWide: true))
+                Button {
+                    isPresented = false
+                    action()
+                } label: { confirm }
+                    .buttonStyle(ChunkyButtonStyle(color: confirmColor, size: .large, isWide: true))
+            }
+        }
+        .gamePanel()
+        .frame(maxWidth: 380)
+        .padding(16)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { isPresented = false }
+    }
+}
+
+extension View {
+    /// Asks before something that can't be undone, in the game's style. Put it on the whole
+    /// screen, since it covers the view it is on. A tap beside the panel means no.
+    func gameConfirm(isPresented: Binding<Bool>, title: Text, message: Text? = nil, confirm: Text,
+                     confirmColor: Color = GameUI.Palette.green, cancel: Text = Text("Not yet"),
+                     action: @escaping () -> Void) -> some View {
+        modifier(GameConfirm(isPresented: isPresented, title: title, message: message, confirm: confirm,
+                             confirmColor: confirmColor, cancel: cancel, action: action))
     }
 }
 

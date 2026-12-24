@@ -8,18 +8,20 @@ struct HiveScreen: View {
     @ObservedObject private var shell = Shell.shared
     /// Holds the scene, what is open and what is being placed.
     @ObservedObject private var guide = HiveGuide.shared
+    @ObservedObject private var firstWeek = FirstWeekDirector.shared
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var isVisible = false
     @State private var toasts: [HiveToast] = []
+    @State private var isGearOpen = false
 
     private var isDark: Bool { game.isAsleep || colorScheme == .dark }
     /// Whether the hive is really in front of the user.
     private var isInFront: Bool { isVisible && scenePhase == .active && !shell.showInstagram }
     /// Toasts wait until nothing covers the hive.
-    private var canShowEvents: Bool { isInFront && guide.openSheet == nil && game.report == nil && !isWinterInFront }
+    private var canShowEvents: Bool { isInFront && !isGearOpen && guide.openSheet == nil && game.report == nil && !isWinterInFront }
     /// The hive winters, or the welcome back from winter shows.
     private var isWinterInFront: Bool { game.state.isWintering || game.state.winterWakeToShow != nil }
 
@@ -116,6 +118,10 @@ struct HiveScreen: View {
             .padding(.top, 12)
             .padding(.bottom, 6)
             if guide.placement != nil { PlacingControls() }
+            if isGearOpen { gearPanel }
+        }
+        .onChange(of: gearMustClose) { _, must in
+            if must { isGearOpen = false }
         }
     }
 
@@ -325,102 +331,151 @@ struct HiveScreen: View {
     // MARK: Menu
 
     private var gearMenu: some View {
-        Image(systemName: "gearshape.fill")
-            .font(.system(size: 19, weight: .heavy))
-            .foregroundStyle(GameUI.Palette.edge)
-            .frame(width: 46, height: 46)
-            .background { ChunkySlab(color: GameUI.Palette.tile, radius: 14, lip: 5) }
-            .padding(.bottom, 5)
-            .accessibilityHidden(true)
-            .overlay {
-                HiveGearMenu(introDone: game.state.introDone && game.state.unlocked(.colony),
-                             isRearranging: guide.isRearranging,
-                             isEnabled: guide.allows(.gear)) { toasts = [] }
-            }
+        HiveRoundButton(symbol: "gearshape.fill", label: Text("Hive menu")) { isGearOpen = true }
+            .disabled(!guide.allows(.gear))
             .hiveFrame(.gear)
+    }
+
+    /// The menu makes way for anything else that wants the screen.
+    private var gearMustClose: Bool {
+        !isInFront || isPlacing || guide.openSheet != nil || game.report != nil || isWinterInFront
+            || firstWeek.isReading || !guide.allows(.gear) || !guide.shows(.gear)
+    }
+
+    private var gearPanel: some View {
+        ZStack(alignment: .bottomLeading) {
+            Color.black.opacity(0.35)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { isGearOpen = false }
+                .accessibilityHidden(true)
+            HiveGearPanel(showsColony: game.state.introDone && game.state.unlocked(.colony),
+                          isRearranging: guide.isRearranging,
+                          onClose: { isGearOpen = false },
+                          onReset: { toasts = [] })
+                .padding(.leading, 12)
+                // Just above the gear, and clear of the tabs.
+                .padding(.bottom, 72)
+        }
     }
 }
 
-/// The menu of the gear button. The hive screen redraws every second, and each time a SwiftUI
-/// `Menu` that is open is rebuilt: it flickers, scrolls back and closes its submenus. So this
-/// is a clear UIKit button whose menu is only made anew when what it shows changes.
-private struct HiveGearMenu: UIViewRepresentable {
-    let introDone: Bool
+/// What the gear button opens. The hive screen redraws every second, so this watches nothing
+/// itself and holds only plain buttons.
+private struct HiveGearPanel: View {
+    /// Whether the colony and the field guide are open to the player yet.
+    let showsColony: Bool
     let isRearranging: Bool
-    let isEnabled: Bool
+    let onClose: () -> Void
     /// Debug builds only: the hive starts over.
     let onReset: () -> Void
 
-    final class Coordinator { var shown: [Bool]? }
+    /// Only ever true in debug builds.
+    @State private var showsDebug = false
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    private static let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 2)
 
-    func makeUIView(context: Context) -> UIButton {
-        let button = UIButton(type: .custom)
-        button.showsMenuAsPrimaryAction = true
-        button.accessibilityLabel = String(localized: "Hive menu")
-        return button
-    }
-
-    func updateUIView(_ button: UIButton, context: Context) {
-        if button.isEnabled != isEnabled { button.isEnabled = isEnabled }
-        let shows = [introDone, isRearranging]
-        guard context.coordinator.shown != shows else { return }
-        context.coordinator.shown = shows
-        button.menu = menu
-    }
-
-    private var menu: UIMenu {
-        let guide = HiveGuide.shared
-        var items: [UIMenuElement] = []
-        if introDone {
-            items.append(item(String(localized: "Colony"), "person.3.fill") {
-                FirstWeekDirector.shared.used(.colony)
-                guide.openSheet = .colony
-            })
-            items.append(item(String(localized: "Field guide"), "book.fill") { guide.openSheet = .fieldGuide })
+    var body: some View {
+        VStack(spacing: 8) {
+            // One or the other: in landscape there is no room for both.
+            if !showsDebug { items }
+            #if DEBUG
+            Button { showsDebug.toggle() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "ladybug.fill")
+                    Text(verbatim: "Debug")
+                    Image(systemName: showsDebug ? "chevron.down" : "chevron.right")
+                }
+            }
+            .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.gray, size: .small, isWide: true))
+            if showsDebug { debugItems }
+            #endif
         }
-        items.append(item(String(localized: "Settings"), "moon.zzz") { guide.openSheet = .sleep })
-        items.append(item(String(localized: "Instagram settings"), "paperplane") { guide.openSheet = .instagram })
-        items.append(isRearranging
-            ? item(String(localized: "Stop rearranging"), "checkmark") { guide.setRearranging(false) }
-            : item(String(localized: "Rearrange"), "square.grid.3x3") { guide.setRearranging(true) })
-        #if DEBUG
-        items.append(debugMenu)
-        #endif
-        return UIMenu(children: items)
+        .gamePanel(padding: 12)
+        .frame(width: 360)
+        .dynamicTypeSize(.large)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Hive menu"))
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { onClose() }
     }
 
-    private func item(_ title: String, _ symbol: String? = nil, attributes: UIMenuElement.Attributes = [],
-                      _ action: @escaping () -> Void) -> UIAction {
-        UIAction(title: title, image: symbol.flatMap { UIImage(systemName: $0)?.withTintColor(UIColor(GameUI.Palette.honey), renderingMode: .alwaysOriginal) }, attributes: attributes) { _ in action() }
+    private var items: some View {
+        let guide = HiveGuide.shared
+        return LazyVGrid(columns: HiveGearPanel.columns, spacing: 8) {
+            if showsColony {
+                item(Text("Colony"), "person.3.fill", GameUI.Palette.honey) {
+                    FirstWeekDirector.shared.used(.colony)
+                    guide.openSheet = .colony
+                }
+                item(Text("Field guide"), "book.fill", GameUI.Palette.honey) { guide.openSheet = .fieldGuide }
+            }
+            item(Text("Settings"), "moon.zzz.fill", GameUI.Palette.blue) { guide.openSheet = .sleep }
+            item(Text("Instagram settings"), "paperplane.fill", GameUI.Palette.blue) { guide.openSheet = .instagram }
+            if isRearranging {
+                item(Text("Stop rearranging"), "checkmark", GameUI.Palette.green) { guide.setRearranging(false) }
+            } else {
+                item(Text("Rearrange"), "square.grid.3x3.fill", GameUI.Palette.green) { guide.setRearranging(true) }
+            }
+        }
+    }
+
+    /// A button that closes the menu, then does its thing.
+    private func item(_ title: Text, _ symbol: String, _ color: Color, action: @escaping () -> Void) -> some View {
+        Button {
+            onClose()
+            action()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).accessibilityHidden(true)
+                title
+            }
+        }
+        .buttonStyle(ChunkyButtonStyle(color: color, size: .small, isWide: true))
     }
 
     #if DEBUG
-    /// In a menu of its own: in landscape one long menu does not fit.
-    private var debugMenu: UIMenu {
+    private var debugItems: some View {
         let game = GameStore.shared
         let guide = HiveGuide.shared
-        return UIMenu(title: "Debug", children: [
-            item("Skip 1 hour") { game.debugSkip(hours: 1) },
-            item("Skip 8 hours") { game.debugSkip(hours: 8) },
-            item("Away 4 days") { game.debugAway(days: 4) },
-            item("Away 20 days") { game.debugAway(days: 20) },
-            item("Wasps land in 8 seconds") { game.debugRaid() },
-            item("Season +10 petals") { game.debugPetals(10) },
-            item("Fill the hive (swarm fever)") { game.debugSwarmFever() },
-            item("Scouts reach a quorum") { game.debugSwarmQuorum() },
-            item("First week: start, or next day") { game.debugFirstWeek() },
-            item("Play wasp raid") {
-                guide.focusOnRaid()
-                guide.playRaid(wasps: 5) {}
-            },
-            item("Reset hive", attributes: .destructive) {
-                game.debugReset()
-                game.clearEvents()
-                onReset()
-            },
-        ])
+        return ScrollView {
+            LazyVGrid(columns: HiveGearPanel.columns, spacing: 8) {
+                // In two groups: a view builder takes ten views at most.
+                Group {
+                    debugItem("Skip 1 hour") { game.debugSkip(hours: 1) }
+                    debugItem("Skip 8 hours") { game.debugSkip(hours: 8) }
+                    debugItem("Away 4 days") { game.debugAway(days: 4) }
+                    debugItem("Away 20 days") { game.debugAway(days: 20) }
+                    debugItem("Wasps land in 8 seconds") { game.debugRaid() }
+                    debugItem("Season +10 petals") { game.debugPetals(10) }
+                }
+                Group {
+                    debugItem("Fill the hive (swarm fever)") { game.debugSwarmFever() }
+                    debugItem("Scouts reach a quorum") { game.debugSwarmQuorum() }
+                    debugItem("First week: start, or next day") { game.debugFirstWeek() }
+                    debugItem("Play wasp raid") {
+                        guide.focusOnRaid()
+                        guide.playRaid(wasps: 5) {}
+                    }
+                    debugItem("Reset hive", color: GameUI.Palette.red) {
+                        game.debugReset()
+                        game.clearEvents()
+                        onReset()
+                    }
+                }
+            }
+        }
+        .frame(height: 180)
+    }
+
+    private func debugItem(_ title: String, color: Color = GameUI.Palette.honey, action: @escaping () -> Void) -> some View {
+        Button {
+            onClose()
+            action()
+        } label: {
+            Text(verbatim: title).minimumScaleFactor(0.5)
+        }
+        .buttonStyle(ChunkyButtonStyle(color: color, size: .small, isWide: true))
     }
     #endif
 }

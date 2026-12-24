@@ -236,6 +236,24 @@ final class SwarmTests: XCTestCase {
         XCTAssertNil(s.swarm?.arrival)
     }
 
+    func testAnUnnamedHiveIsNamedAfterItsSite() {
+        var (s, site, day) = readyToGo()
+        s.hiveName = "Maple"
+        XCTAssertNil(s.liftOff(newName: "   ", now: at(day, 10), calendar: cal))
+        XCTAssertEqual(s.hiveName, "\(site.name) Hive")
+        XCTAssertEqual(s.daughters.map(\.name), ["Maple"])
+        XCTAssertEqual(s.swarm?.arrival?.daughter, "Maple")
+        // A second hive at the same place gets a name of its own.
+        XCTAssertEqual(s.defaultHiveName(at: site), "\(site.name) Hive 2")
+    }
+
+    func testTheSitesOnOfferAreTheOnesTheHuntGets() {
+        var s = fullHive()
+        let offered = s.sitesOnOffer
+        XCTAssertNil(s.raiseQueen(now: at(1, 9), calendar: cal))
+        XCTAssertEqual(s.swarm!.hunt!.sites.map(\.site), offered)
+    }
+
     func testThePerkLastsAndStacks() {
         var s = GameState(now: at(1, 9))
         XCTAssertEqual(s.swarmBoost(.ripening), 1)

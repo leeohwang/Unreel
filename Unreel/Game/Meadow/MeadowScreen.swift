@@ -55,23 +55,46 @@ struct MeadowScreen: View {
         if !open.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
-                    ForEach(open) { dance in danceChip(dance) }
+                    ForEach(open) { dance in danceChip(dance, number: number(of: dance, in: open)) }
                 }
             }
         }
     }
 
-    private func danceChip(_ dance: Dance) -> some View {
+    /// 1, 2... when the same scout has more than one dance waiting, so they can be told apart.
+    private func number(of dance: Dance, in open: [Dance]) -> Int? {
+        let hers = open.filter { $0.scout == dance.scout }
+        guard hers.count > 1, let i = hers.firstIndex(where: { $0.id == dance.id }) else { return nil }
+        return i + 1
+    }
+
+    /// "2, +5 Nectar"
+    private func spokenDetail(_ dance: Dance, number: Int?) -> String {
+        let bonus = "+\(GameUI.whole(dance.bonus)) \(Art.Resource.nectar.name)"
+        guard let number else { return bonus }
+        return "\(number), \(bonus)"
+    }
+
+    private func danceChip(_ dance: Dance, number: Int?) -> some View {
         Button {
             dancing = dance
         } label: {
             HStack(spacing: 8) {
                 BeeIcon(size: 26)
                 Text(verbatim: dance.scout)
+                if let number {
+                    Text(verbatim: "\(number)")
+                        .font(GameUI.font(14))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(GameUI.Palette.header))
+                        .overlay(Circle().strokeBorder(GameUI.Palette.edge, lineWidth: 2))
+                }
+                Amount(.nectar, dance.bonus, size: 15, isOutlined: true)
             }
         }
         .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey))
         .accessibilityLabel(Text("\(dance.scout) is dancing"))
+        .accessibilityValue(Text(verbatim: spokenDetail(dance, number: number)))
     }
 
     // MARK: The map

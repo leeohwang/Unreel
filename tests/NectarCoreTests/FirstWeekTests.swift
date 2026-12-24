@@ -199,6 +199,25 @@ final class FirstWeekTests: XCTestCase {
         XCTAssertEqual(s.goalOffers(now: at(11, 9), calendar: cal).first?.target, GoalBalance.target(GameState.goalKind(inWeekOf: at(11, 9), calendar: cal), .small))
     }
 
+    func testEveryFirstGoalPaysMoreThanTheOneBefore() {
+        var s = newHive()
+        for day in 5...9 { open(&s, day) }
+        let offers = s.goalOffers(now: at(9, 12), calendar: cal)
+        XCTAssertEqual(offers.map(\.jelly), [1, 1, 2])
+        XCTAssertEqual(offers.map(\.honey), [0, 30, 60])
+
+        XCTAssertTrue(s.pickGoal(.medium, now: at(9, 12), calendar: cal))
+        XCTAssertEqual(s.week?.goal?.honey, 30)
+        let jelly = s.royalJelly
+        s.honey = 100
+        // Whatever the week counts, the target is now reached.
+        s.week?.goal?.target = 0
+        s.payGoalIfMet(now: at(9, 12), calendar: cal)
+        s.payGoalIfMet(now: at(9, 12), calendar: cal)
+        XCTAssertEqual(s.royalJelly, jelly + 1)
+        XCTAssertEqual(s.honey, 130)
+    }
+
     func testFinishingPaysOnce() {
         var s = newHive()
         for day in 5...9 { open(&s, day) }

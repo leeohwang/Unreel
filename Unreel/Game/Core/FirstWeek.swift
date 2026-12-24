@@ -91,6 +91,15 @@ enum FirstWeekBalance {
     }
 
     static func goalJelly(_ size: GoalSize) -> Int { size == .large ? 2 : 1 }
+
+    /// A little honey on top, so each size pays more than the one before it.
+    static func goalHoney(_ size: GoalSize) -> Double {
+        switch size {
+        case .small: return 0
+        case .medium: return 30
+        case .large: return 60
+        }
+    }
 }
 
 extension GameState {

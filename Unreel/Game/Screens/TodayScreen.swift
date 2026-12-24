@@ -84,14 +84,14 @@ struct TodayScreen: View {
             }
         }
         .background { GameBackdrop() }
-        .confirmationDialog(Text("Delete daily task?"), isPresented: $askingAboutHabit,
-                            titleVisibility: .visible, presenting: habitToRemove) { task in
-            Button("Stop repeating", role: .destructive) {
-                endFocus(of: task)
-                game.removeTask(task, stopRepeating: true)
-            }
-            Button("Keep", role: .cancel) {}
+        .gameConfirm(isPresented: $askingAboutHabit, title: Text("Delete daily task?"), confirm: Text("Stop repeating"),
+                     confirmColor: GameUI.Palette.red, cancel: Text("Keep")) {
+            guard let task = habitToRemove else { return }
+            endFocus(of: task)
+            game.removeTask(task, stopRepeating: true)
         }
+        // The tabs stay in reach beside the panel: leaving the screen means no.
+        .onDisappear { askingAboutHabit = false }
         .sheet(isPresented: $pickingMeasured) {
             MeasuredTaskPicker().environmentObject(game)
         }

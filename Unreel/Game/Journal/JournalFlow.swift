@@ -70,9 +70,8 @@ struct JournalFlow: View {
             }
         }
         .background(GameBackdrop())
-        .confirmationDialog(Text("It's still early"), isPresented: $confirmingEarlyBed, titleVisibility: .visible) {
-            Button("Go to bed now") { finish(goingToBed: true) }
-            Button("Not yet", role: .cancel) {}
+        .gameConfirm(isPresented: $confirmingEarlyBed, title: Text("It's still early"), confirm: Text("Go to bed now")) {
+            finish(goingToBed: true)
         }
         .tint(TaskStyle.accent)
         // A swipe down shouldn't throw away what was written.
