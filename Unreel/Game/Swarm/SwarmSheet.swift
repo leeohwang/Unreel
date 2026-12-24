@@ -33,11 +33,28 @@ struct SwarmSheet: View {
             }
         }
         .background(GameUI.Palette.panel.ignoresSafeArea())
-        .confirmationDialog(Text("Leave this hive?"), isPresented: $confirming, titleVisibility: .visible) {
-            Button("Swarm") { leave() }
-            Button("Not yet", role: .cancel) {}
-        } message: {
-            Text("Your chambers start again at level 1. Tasks, journal, streak and royal jelly come with you.")
+        .overlay { if confirming { confirm } }
+    }
+
+    private var confirm: some View {
+        ZStack {
+            Color.black.opacity(0.5).ignoresSafeArea()
+                .onTapGesture { confirming = false }
+                .accessibilityHidden(true)
+            VStack(spacing: 14) {
+                Text("Leave this hive?").font(GameUI.font(22))
+                Text("Chambers start again at level 1.").font(GameUI.font(16, weight: .semibold))
+                HStack(spacing: 12) {
+                    Button { confirming = false } label: { Text("Not yet") }
+                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.gray, size: .large, isWide: true))
+                    Button { confirming = false; leave() } label: { Text("Swarm") }
+                        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.green, size: .large, isWide: true))
+                }
+            }
+            .gamePanel()
+            .frame(width: 380)
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
         }
     }
 
@@ -97,12 +114,7 @@ struct SwarmSheet: View {
                 .foregroundStyle(Art.Resource.royalJelly.color)
                 .gameOutline()
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("The hive is full").font(GameUI.font(19))
-                Text("Raise a new queen and your scouts look for a better home.")
-                    .font(GameUI.font(14, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text("The hive is full").font(GameUI.font(19))
             Spacer(minLength: 0)
             Button { game.raiseQueen() } label: {
                 HStack(spacing: 8) {
@@ -130,11 +142,17 @@ struct SwarmSheet: View {
             HStack(spacing: 6) {
                 Text(verbatim: "+\(state.scoutsForAction(at: Date()))").font(GameUI.font(16))
                 BeeIcon(size: 18)
-                Text(sentToday(state) ? "sent today" : "when you finish a task or journal today")
-                    .font(GameUI.font(14, weight: .semibold))
+                if sentToday(state) {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(GameUI.Palette.green)
+                } else {
+                    Image(systemName: "checklist")
+                    Image(systemName: "book.closed.fill")
+                }
             }
+            .font(.system(size: 17, weight: .black))
             .foregroundStyle(GameUI.Palette.header)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(sentToday(state) ? Text("Scouts sent today") : Text("Finish a task or journal to send scouts"))
         }
     }
 
@@ -182,10 +200,6 @@ struct SwarmSheet: View {
                 VStack(spacing: 8) {
                     Text(verbatim: site.name).font(GameUI.font(20))
                     PerkBadge(perk: site.perk, size: 22)
-                    Text(verbatim: site.blurb)
-                        .font(GameUI.font(13, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity)
                 .gamePanel()

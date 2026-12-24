@@ -188,7 +188,7 @@ struct HiveScreen: View {
             // In a hive's first week each arrives on its day.
             if game.state.introDone {
                 HStack(spacing: 8) {
-                    if game.state.unlocked(.dance) { MeadowButton().firstWeekSpotlight(.dance) }
+                    if game.state.unlocked(.dance) { MeadowButton().firstWeekSpotlight(.dance).firstWeekSpotlight(.scouts) }
                     SeasonButton().firstWeekSpotlight(.season)
                 }
             }
