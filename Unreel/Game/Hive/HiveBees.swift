@@ -37,6 +37,11 @@ extension HiveScene {
             left -= 1
         }
 
+        if hive.isWintering {
+            // Nobody works and nobody is out: they all keep the queen warm.
+            for i in 0..<left { add(.cluster(i)) }
+            return roles
+        }
         let sites = hive.items.filter { $0.progress != nil }.map(\.id) + hive.twigs.filter { $0.progress != nil }.map(\.id)
         for site in sites { for i in 0..<(left > 8 ? 3 : 2) { add(.builder(site, i)) } }
         if hive.isAsleep {
@@ -222,6 +227,8 @@ extension HiveScene {
             // A little out of line, so they don't look parked.
             let shift = CGFloat((i * 7) % 5 - 2)
             return (CGPoint(x: p.x + shift * 5, y: p.y + shift * 2 - 6), 0, i % 2 == 0 ? 1 : -1)
+        case .cluster(let i):
+            return clusterSpot(i)
         }
     }
 
@@ -285,7 +292,7 @@ extension HiveScene {
                 startsOver = !map.isFree(HiveLayout.hex(at: bee.target ?? bee.position)) || bee.route.contains { !map.isFree($0) }
             case .builder(let id, _), .lookout(let id, _):
                 startsOver = changed.contains(id)
-            case .nurse, .fanner, .sleeper:
+            case .nurse, .fanner, .sleeper, .cluster:
                 startsOver = bee.target.map { $0 != post(bee.role).point } ?? false
             case .carrier:
                 startsOver = changed.contains { id in
@@ -335,6 +342,7 @@ extension HiveScene {
         case .fanner: fan(bee)
         case .carrier: ferry(bee)
         case .sleeper: sleep(bee)
+        case .cluster: huddle(bee)
         }
     }
 
@@ -505,6 +513,22 @@ extension HiveScene {
                 self?.snore(at: CGPoint(x: place.point.x + 12, y: place.point.y + 34))
             })
         }
+        carryOut(steps, by: bee)
+    }
+
+    /// Takes its place in the winter cluster and shivers.
+    private func huddle(_ bee: BeeNode) {
+        let place = post(bee.role)
+        bee.target = place.point
+        var steps: [SKAction] = []
+        if hypot(place.point.x - bee.position.x, place.point.y - bee.position.y) > 4 || abs(place.altitude - bee.altitude) > 1 {
+            steps += flight(bee, from: bee.position, to: place.point, altitude: place.altitude)
+        }
+        steps.append(SKAction.run { [weak bee] in
+            bee?.face(place.faces * 10)
+            bee?.set(.shivering)
+        })
+        steps.append(pause(6, 12))
         carryOut(steps, by: bee)
     }
 
@@ -742,9 +766,9 @@ extension HiveScene {
 
     // MARK: The queen and the waiting foragers
 
-    /// From level 2 the queen steps out of her chamber now and then, by day.
+    /// From level 2 the queen steps out of her chamber now and then, by day. Not in winter.
     func showQueen() {
-        let isOut = (snapshot?.level(.queensChamber) ?? 0) >= 2 && snapshot?.isAsleep == false
+        let isOut = (snapshot?.level(.queensChamber) ?? 0) >= 2 && snapshot?.isAsleep == false && snapshot?.isWintering == false
         guard isOut else {
             queen?.removeFromParent()
             queen = nil

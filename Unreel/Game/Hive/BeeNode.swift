@@ -16,10 +16,12 @@ final class BeeNode: SKNode {
         case fanner(Int)
         case carrier
         case sleeper(Int)
+        /// In the winter cluster around the queen.
+        case cluster(Int)
     }
 
     enum Motion {
-        case still, walking, flying, fanning, asleep
+        case still, walking, flying, fanning, asleep, shivering
     }
 
     static let usualScale: CGFloat = 1.15
@@ -132,6 +134,8 @@ final class BeeNode: SKNode {
             picture.zRotation = -0.12 * facing
         case .asleep:
             picture.run(BeeNode.breathe)
+        case .shivering:
+            picture.run(BeeNode.shiver)
         }
     }
 
@@ -160,6 +164,13 @@ final class BeeNode: SKNode {
     ]))
     private static let hover = SKAction.repeatForever(SKAction.sequence([
         SKAction.moveBy(x: 0, y: 4, duration: 0.32), SKAction.moveBy(x: 0, y: -4, duration: 0.32),
+    ]))
+    /// Flight muscles at work without the wings: how bees keep warm.
+    private static let shiver = SKAction.repeatForever(SKAction.sequence([
+        SKAction.repeat(SKAction.sequence([
+            SKAction.rotate(toAngle: 0.04, duration: 0.06), SKAction.rotate(toAngle: -0.04, duration: 0.06),
+        ]), count: 5),
+        SKAction.rotate(toAngle: 0, duration: 0.06), SKAction.wait(forDuration: 0.5),
     ]))
     private static let breathe = SKAction.repeatForever(SKAction.sequence([
         SKAction.scaleY(to: 1.07, duration: 1.7), SKAction.scaleY(to: 0.97, duration: 1.9),

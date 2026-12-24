@@ -83,7 +83,13 @@ struct AppShell: View {
             }
             .tint(Art.Resource.honey.color)
             // While the intro dims the hive, VoiceOver stays with the intro.
-            .accessibilityHidden(intro.coversHive)
+            .accessibilityHidden(intro.coversHive || isWinterInFront)
+            .allowsHitTesting(!isWinterInFront)
+
+            // Under the tabs, so Instagram stays in reach.
+            if game.state.isWintering {
+                WinterOverlay(isOverHive: shell.tab == .hive, bottomRoom: GameTabBar.height + 16)
+            }
 
             if showsTabs {
                 GameTabBar(tab: tabSelection)
@@ -92,6 +98,8 @@ struct AppShell: View {
                     .ignoresSafeArea(.keyboard)
                     .accessibilityHidden(intro.coversHive)
             }
+
+            if let wake = game.state.winterWakeToShow { WinterWakeCard(wake: wake) }
 
             // The first-run intro. Its arrows are in a window of their own (IntroWindow).
             IntroOverlay()
@@ -133,9 +141,17 @@ struct AppShell: View {
             if phase == .background { game.focusScene(active: false) } else if phase == .active { game.focusScene(active: true) }
             if phase != .active { game.save() }
         }
-        .sheet(item: $game.report) { report in
+        .sheet(item: morningReport) { report in
             MorningReportView(report: report)
         }
+    }
+
+    /// The hive winters, or has just woken and says so.
+    private var isWinterInFront: Bool { game.state.isWintering || game.state.winterWakeToShow != nil }
+
+    /// The morning report waits for the welcome back from winter.
+    private var morningReport: Binding<MorningReport?> {
+        Binding(get: { isWinterInFront ? nil : game.report }, set: { game.report = $0 })
     }
 
     /// During the intro there is only the hive. The tabs also make way for the keyboard

@@ -23,6 +23,7 @@ struct HiveSettingsView: View {
                     VStack(spacing: 14) {
                         healthCard
                         notificationsCard
+                        WinterButton { dismiss() }
                         introButton
                     }
                 }
