@@ -5,6 +5,9 @@ struct AddTaskSection: View {
     @EnvironmentObject private var game: GameStore
     @State private var title = ""
     @State private var repeats = false
+    /// How the new task is confirmed: nil is a plain tick.
+    @State private var proofKind: ProofKind?
+    @State private var focusMinutes = 25
     @FocusState private var focused: Bool
     private let onAddMeasured: () -> Void
 
@@ -43,6 +46,7 @@ struct AddTaskSection: View {
                     .disabled(trimmed.isEmpty)
                     .accessibilityLabel(Text("Add task"))
                 }
+                ProofChoice(kind: $proofKind, minutes: $focusMinutes)
                 HStack(spacing: 10) {
                     Button { repeats.toggle() } label: {
                         Label("Daily", systemImage: repeats ? "checkmark" : "repeat")
@@ -64,9 +68,14 @@ struct AddTaskSection: View {
 
     private func add() {
         guard !trimmed.isEmpty else { return }
-        game.addTask(trimmed, repeats: repeats)
+        switch proofKind {
+        case .focus?: game.addProvenTask(trimmed, proof: .focus(minutes: focusMinutes), repeats: repeats)
+        case .photo?: game.addProvenTask(trimmed, proof: .photo, repeats: repeats)
+        case nil: game.addTask(trimmed, repeats: repeats)
+        }
         title = ""
         repeats = false
+        proofKind = nil
         focused = false
     }
 }

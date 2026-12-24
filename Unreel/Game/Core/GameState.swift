@@ -47,7 +47,7 @@ enum StructureKind: String, Codable, CaseIterable, Hashable {
 enum Confirmation: String, Codable {
     /// The user ticks it off.
     case selfReported
-    /// Done inside the app (the evening journal).
+    /// Done inside the app (the evening journal, a focus timer, a photo).
     case proven
     /// The phone records it (Apple Health, the Instagram lock).
     case measured
@@ -82,6 +82,8 @@ struct TaskItem: Codable, Identifiable, Equatable {
     var habitID: UUID?
     var completedAt: Date?
     var nectarPaid: Double = 0
+    /// For proven tasks: the focus timer or photo it asks for (see Proof.swift).
+    var proof: ProofPlan?
 
     var isDone: Bool { completedAt != nil }
 }
@@ -95,6 +97,8 @@ struct Habit: Codable, Identifiable, Equatable {
     /// Days in a row it was completed.
     var run = 0
     var lastDoneDay: String?
+    /// For proven habits: the focus timer or photo each day's task asks for.
+    var proof: ProofPlan?
 }
 
 /// Foragers out after a ticked task. Their nectar lands when they return.
@@ -311,6 +315,8 @@ struct GameState: Codable, Equatable {
     var habits: [Habit] = []
     var lastTickAt: Date?
     var journal: [JournalEntry] = []
+    /// The focus timer, skipped habits and the Journal Comb's collection (see Proof.swift).
+    var records: HiveRecords?
 
     var targets = SleepTargets()
     var vigor: Vigor?

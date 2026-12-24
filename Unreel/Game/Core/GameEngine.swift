@@ -417,7 +417,8 @@ extension GameState {
     /// Makes today's tasks from the repeating habits, once per day.
     mutating func prepareDay(now: Date, calendar: Calendar = .current) {
         let today = GameState.day(of: now, calendar: calendar)
-        for habit in habits where !tasks.contains(where: { $0.habitID == habit.id && $0.day == today }) {
+        for habit in habits where !tasks.contains(where: { $0.habitID == habit.id && $0.day == today })
+            && !isSkipped(habit.id, on: today) {
             tasks.append(TaskItem(title: habit.title, confirm: habit.confirm, measure: habit.measure,
                                   day: today, createdAt: now, plannedAhead: true, habitID: habit.id))
         }
@@ -446,6 +447,7 @@ extension GameState {
     mutating func removeTask(_ id: UUID, stopRepeating: Bool = false) {
         guard let task = tasks.first(where: { $0.id == id }), !task.isDone else { return }
         tasks.removeAll { $0.id == id }
+        if records?.focus?.taskID == id { records?.focus = nil }
         if stopRepeating, let habitID = task.habitID { habits.removeAll { $0.id == habitID } }
     }
 
@@ -470,6 +472,8 @@ extension GameState {
         case notToday
         /// Measured tasks are confirmed by the phone, not by a tap.
         case needsMeasurement
+        /// Proven tasks are finished with their focus timer or photo, not by a tap.
+        case needsProof
         case hiveAsleep
         case tooNew(until: Date)
         case tooSoon(until: Date)
@@ -480,6 +484,7 @@ extension GameState {
         if task.isDone { return .alreadyDone }
         if task.day != GameState.day(of: now, calendar: calendar) { return .notToday }
         if task.confirm == .measured { return .needsMeasurement }
+        if task.confirm == .proven { return .needsProof }
         if isAsleep(at: now, calendar: calendar) { return .hiveAsleep }
         let ready = task.createdAt.addingTimeInterval(Balance.minAgeBeforeTick)
         if !task.plannedAhead, now < ready { return .tooNew(until: ready) }
@@ -529,7 +534,8 @@ extension GameState {
         return complete(at: i, now: now, tripMinutes: tripMinutes, calendar: calendar)
     }
 
-    private mutating func complete(at i: Int, now: Date, tripMinutes: Int?, calendar: Calendar) -> ForagerTrip {
+    /// Also used by the focus timer and photo proof (Proof.swift).
+    mutating func complete(at i: Int, now: Date, tripMinutes: Int?, calendar: Calendar) -> ForagerTrip {
         let today = GameState.day(of: now, calendar: calendar)
         var pay = Balance.nectar(for: tasks[i].confirm, plannedAhead: tasks[i].plannedAhead)
         if tasks[i].confirm == .selfReported {

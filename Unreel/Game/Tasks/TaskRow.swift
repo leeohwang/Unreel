@@ -32,7 +32,7 @@ struct TaskRow: View {
                 HStack(spacing: 8) {
                     GameChip { Amount(.nectar, pay) }
                     if task.confirm == .proven {
-                        mark("book.closed.fill").accessibilityHidden(true)
+                        mark(task.proof.map { ProofText.symbol($0.kind) } ?? "book.closed.fill").accessibilityHidden(true)
                     }
                     if task.habitID != nil {
                         mark("repeat").accessibilityLabel(Text("Repeats every day"))

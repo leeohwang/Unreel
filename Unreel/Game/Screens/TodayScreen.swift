@@ -12,10 +12,14 @@ struct TodayScreen: View {
     @State private var habitToRemove: TaskItem?
     @State private var askingAboutHabit = false
     @State private var pickingMeasured = false
+    @State private var focusTask: TaskItem?
+    @State private var photoTask: TaskItem?
 
     private struct Notice: Equatable {
         let id = UUID()
-        let result: GameState.TickResult
+        var result: GameState.TickResult?
+        /// For a proven task that has to wait.
+        var block: GameState.ProofBlock?
     }
 
     private var fullPayLeft: Int {
@@ -38,13 +42,17 @@ struct TodayScreen: View {
                     Section {
                         if tasks.isEmpty { emptyState }
                         ForEach(open) { task in
-                            TaskRow(task: task, block: game.state.tickBlock(task, now: now),
-                                    fullPay: fullPayLeft > 0, now: now) { tick(task) }
+                            openRow(task, now: now)
                                 .taskCard()
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button { remove(task) } label: { Label("Delete", systemImage: "trash") }
                                         .tint(.red)
                                 }
+                                .swipeActions(edge: .leading, allowsFullSwipe: false) { skipButton(task) }
+                        }
+                        ForEach(game.skippedToday) { habit in
+                            SkippedRow(habit: habit) { withAnimation { game.unskipHabit(habit) } }
+                                .taskCard()
                         }
                         ForEach(done) { task in
                             TaskRow(task: task, block: .alreadyDone, fullPay: true, now: now) {}
@@ -79,12 +87,19 @@ struct TodayScreen: View {
         .confirmationDialog(Text("Delete daily task?"), isPresented: $askingAboutHabit,
                             titleVisibility: .visible, presenting: habitToRemove) { task in
             Button("Stop repeating", role: .destructive) {
+                endFocus(of: task)
                 game.removeTask(task, stopRepeating: true)
             }
             Button("Keep", role: .cancel) {}
         }
         .sheet(isPresented: $pickingMeasured) {
             MeasuredTaskPicker().environmentObject(game)
+        }
+        .fullScreenCover(item: $focusTask) { task in
+            FocusScreen(task: task).environmentObject(game)
+        }
+        .fullScreenCover(item: $photoTask) { task in
+            PhotoProofSheet(task: task) { photoDone($0) }.environmentObject(game)
         }
         .task(id: notice?.id) {
             guard notice != nil else { return }
@@ -137,13 +152,47 @@ struct TodayScreen: View {
 
     @ViewBuilder private var noticeBar: some View {
         if let notice {
-            GameChip { noticeContent(notice.result) }
-                .padding(.bottom, 10)
-                .contentShape(Rectangle())
-                .onTapGesture { withAnimation { self.notice = nil } }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: TaskText.explanation(notice.result, now: Date())))
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+            GameChip {
+                if let result = notice.result { noticeContent(result) }
+                if let block = notice.block { blockContent(block) }
+            }
+            .padding(.bottom, 10)
+            .contentShape(Rectangle())
+            .onTapGesture { withAnimation { self.notice = nil } }
+            .accessibilityElement(children: .combine)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    /// Two words on why a proven task has to wait.
+    @ViewBuilder private func blockContent(_ block: GameState.ProofBlock) -> some View {
+        Image(systemName: block == .hiveAsleep ? "moon.fill" : "clock.fill")
+        if let reason = ProofText.reason(block) {
+            Text(verbatim: reason).font(GameUI.font(18))
+        }
+        if let wait = ProofText.wait(block, now: Date()) {
+            Text(verbatim: wait).font(GameUI.font(18)).monospacedDigit()
+        }
+    }
+
+    @ViewBuilder private func openRow(_ task: TaskItem, now: Date) -> some View {
+        if let plan = game.state.proof(of: task) {
+            ProofTaskRow(task: task, plan: plan, block: game.proofBlock(task), now: now) { prove(task, plan) }
+        } else {
+            TaskRow(task: task, block: game.state.tickBlock(task, now: now),
+                    fullPay: fullPayLeft > 0, now: now) { tick(task) }
+        }
+    }
+
+    /// Only for daily tasks, and not while their focus timer runs.
+    @ViewBuilder private func skipButton(_ task: TaskItem) -> some View {
+        if task.habitID != nil, game.state.focus?.taskID != task.id {
+            Button {
+                withAnimation { _ = game.skipHabit(task) }
+            } label: {
+                Label("Skip today", systemImage: "forward.end.fill")
+            }
+            .tint(GameUI.Palette.blue)
         }
     }
 
@@ -179,11 +228,45 @@ struct TodayScreen: View {
         UIAccessibility.post(notification: .announcement, argument: text)
     }
 
+    /// Opens a proven task's focus timer or camera, or says why it has to wait.
+    private func prove(_ task: TaskItem, _ plan: ProofPlan) {
+        // A session whose task is gone would keep every other timer from starting.
+        if game.state.focus != nil, game.focusTask == nil { game.cancelFocus() }
+        if game.state.focus?.taskID == task.id {
+            focusTask = task
+        } else if let block = game.proofBlock(task) {
+            withAnimation { notice = Notice(block: block) }
+        } else if plan.kind == .focus {
+            focusTask = task
+        } else {
+            photoTask = task
+        }
+    }
+
+    private func photoDone(_ result: GameState.PhotoResult?) {
+        photoTask = nil
+        switch result {
+        case .sent(let trip)?:
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation { notice = Notice(result: .sent(trip)) }
+        case .blocked(let block)?:
+            withAnimation { notice = Notice(block: block) }
+        case nil:
+            break
+        }
+    }
+
+    /// Stops the focus timer of a task that is about to be deleted.
+    private func endFocus(of task: TaskItem) {
+        if game.state.focus?.taskID == task.id { game.cancelFocus() }
+    }
+
     private func remove(_ task: TaskItem) {
         if task.habitID != nil {
             habitToRemove = task
             askingAboutHabit = true
         } else {
+            endFocus(of: task)
             withAnimation { game.removeTask(task) }
         }
     }

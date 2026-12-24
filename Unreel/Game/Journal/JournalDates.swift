@@ -15,6 +15,42 @@ enum JournalDates {
     }
 
     static func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
+
+    // MARK: Months ("2026-12")
+
+    /// "December 2026".
+    static func monthTitle(_ month: String) -> String {
+        JournalDates.date(month + "-01")?.formatted(.dateTime.month(.wide).year()) ?? month
+    }
+
+    /// "Dec 2026".
+    static func shortMonthTitle(_ month: String) -> String {
+        JournalDates.date(month + "-01")?.formatted(.dateTime.month(.abbreviated).year()) ?? month
+    }
+
+    /// "December".
+    static func monthName(_ month: String) -> String {
+        JournalDates.date(month + "-01")?.formatted(.dateTime.month(.wide)) ?? month
+    }
+
+    /// Every month from `first` to `last`, both included, or just `last` if `first` is later.
+    static func months(from first: String, to last: String) -> [String] {
+        guard let start = monthNumber(first), let end = monthNumber(last), start < end else { return [last] }
+        return (start...end).map { String(format: "%04d-%02d", $0 / 12, $0 % 12 + 1) }
+    }
+
+    /// How many months `later` comes after `earlier` (never less than 0).
+    static func monthsBetween(_ earlier: String, _ later: String) -> Int {
+        guard let start = monthNumber(earlier), let end = monthNumber(later) else { return 0 }
+        return max(0, end - start)
+    }
+
+    /// Months counted from year 0, so they can be stepped through.
+    private static func monthNumber(_ month: String) -> Int? {
+        let parts = month.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 2 else { return nil }
+        return parts[0] * 12 + parts[1] - 1
+    }
 }
 
 /// One month of the Journal Comb.
