@@ -20,9 +20,22 @@ extension GameState {
                                     body: "Your builders finished level \(build.toLevel) and are free for the next job."))
         }
         for trip in trips {
+            // With a patch to dance for, the alert says where she found it.
+            let patch = trip.patchID.flatMap { meadow?.patch($0) }
             all.append(PlannedAlert(id: "trip-\(trip.id.uuidString)", fireAt: trip.returnsAt,
-                                    title: "\(trip.scout) found nectar",
-                                    body: "Foragers are back from \"\(trip.taskTitle)\" with \(Int(trip.nectar)) nectar."))
+                                    title: patch.map { "\(trip.scout) found \($0.flower.name.lowercased()) to the \($0.direction)" }
+                                        ?? "\(trip.scout) found nectar",
+                                    body: patch == nil
+                                        ? "Foragers are back from \"\(trip.taskTitle)\" with \(Int(trip.nectar)) nectar."
+                                        : "She is dancing. Read her dance for \(Int((Balance.danceBonusShare * 100).rounded()))% more nectar."))
+        }
+        // Foragers about to come home to full cells.
+        if let tremble = trembleStart(after: now, calendar: calendar) {
+            all.append(PlannedAlert(id: "tremble-\(GameState.day(of: tremble.at, calendar: calendar))", fireAt: tremble.at,
+                                    title: "Foragers are waiting",
+                                    body: tremble.cause == .honeyFull
+                                        ? "The honey stores are full, so they can't unload. Spend honey or add room."
+                                        : "The nectar cells are full, so they can't unload. More cells or a bigger Ripening Gallery will help."))
         }
         // The morning report, at the target wake time.
         let wake = GameState.next(minutes: targets.wakeMinutes, after: now, calendar: calendar)

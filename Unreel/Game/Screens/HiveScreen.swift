@@ -181,6 +181,8 @@ struct HiveScreen: View {
                     .disabled(!guide.allows(.chambersButton))
                     .hiveFrame(.chambersButton)
             }
+            // The meadow map, with the scouts and their dances. Not during the intro.
+            if game.state.introDone { MeadowButton() }
             if guide.shows(.recenterButton) {
                 HiveRoundButton(symbol: "scope", label: Text("Show the whole hive")) { guide.scene.recenter() }
                     .disabled(!guide.allows(.recenterButton))
@@ -234,12 +236,15 @@ struct HiveScreen: View {
             if game.state.foragersWaiting {
                 HiveBanner(symbol: "exclamationmark.circle.fill") {
                     HStack(spacing: 4) {
-                        ResourceIcon(resource: .nectar, size: 16)
+                        // Whichever store is in the way: the honey stores, or the nectar cells.
+                        ResourceIcon(resource: game.state.trembleCause == .honeyFull ? .honey : .nectar, size: 16)
                         Text("Full")
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Foragers are waiting: the nectar cells are full"))
+                .accessibilityLabel(game.state.trembleCause == .honeyFull
+                    ? Text("Foragers are trembling: the honey stores are full")
+                    : Text("Foragers are trembling: the nectar cells are full"))
             }
         }
         .allowsHitTesting(false)

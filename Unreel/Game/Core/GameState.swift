@@ -105,6 +105,8 @@ struct ForagerTrip: Codable, Identifiable, Equatable {
     var leftAt: Date
     var returnsAt: Date
     var taskTitle: String
+    /// The flower patch the scout is leading them to (missing in older saves).
+    var patchID: UUID?
 }
 
 /// A cell of the comb, in axial hex coordinates. (0, 0) is the middle of the hive.
@@ -301,6 +303,8 @@ struct GameState: Codable, Equatable {
     var intro: IntroProgress?
     /// The weekly goal and the wasp raid (Week.swift). Nil in saves from before weeks existed.
     var week: WeekState?
+    /// Flower patches, scouts' records and dances waiting to be read (Meadow.swift).
+    var meadow: Meadow?
     var trips: [ForagerTrip] = []
 
     var tasks: [TaskItem] = []
