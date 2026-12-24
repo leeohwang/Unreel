@@ -106,6 +106,13 @@ enum FieldGuide {
         e("flower-sunflower", .flower, "Sunflower", "A sunflower head is hundreds of tiny flowers that open ring by ring from the outside in."),
         e("flower-heather", .flower, "Heather", "Heather honey is so thick that it sets like jelly in the comb and turns liquid when stirred."),
         e("flower-goldenrod", .flower, "Goldenrod", "In North America, goldenrod is the last big harvest before winter."),
+        // Plants that only come up as a month's bloom (Seasons.swift).
+        e("flower-snowdrop", .flower, "Snowdrop", "Snowdrops open while snow is still on the ground. On a mild winter day, bees fly out to them for the first fresh pollen of the year."),
+        e("flower-crocus", .flower, "Crocus", "Crocus flowers close at night and in the cold, and open again in the sun, when bees crowd in for pollen."),
+        e("flower-willow", .flower, "Willow", "Willow catkins are among the most important early foods of the year, rich in both pollen and nectar."),
+        e("flower-ivy", .flower, "Ivy", "Ivy flowers in autumn, when almost nothing else does. Its honey sets hard in the comb within days."),
+        e("flower-mahonia", .flower, "Mahonia", "Mahonia flowers from late autumn through winter, a rare meal for bees that fly on mild days."),
+        e("flower-hellebore", .flower, "Hellebore", "Hellebores flower in the depth of winter and offer nectar whenever a warm spell lets bees fly."),
     ]
 }
 

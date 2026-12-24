@@ -101,10 +101,22 @@ extension GameState {
 
     /// Moves the hive forward to `now`. `lockOnSince` is when the Instagram lock
     /// was last switched on, or nil while it is off; locked hours earn pollen.
+    ///
+    /// A wintering hive stands still (Winter.swift), and a hive nobody has opened for
+    /// three days runs up to that moment and then clusters by itself.
     @discardableResult
     mutating func advance(to now: Date, lockOnSince: Date? = nil, calendar: Calendar = .current) -> [GameEvent] {
-        var events: [GameEvent] = []
         migrate()
+        if isWintering { return [] }
+        guard let stop = clusterDue(by: now) else { return pass(to: now, lockOnSince: lockOnSince, calendar: calendar) }
+        let events = stop > clock ? pass(to: stop, lockOnSince: lockOnSince, calendar: calendar) : []
+        beginCluster(at: stop, auto: true)
+        return events
+    }
+
+    /// The hive's time passing from `clock` to `now`.
+    private mutating func pass(to now: Date, lockOnSince: Date?, calendar: Calendar) -> [GameEvent] {
+        var events: [GameEvent] = []
         guard now > clock else { return events }
 
         // Missed days are settled first, from the honey there was when they were missed.
@@ -195,6 +207,7 @@ extension GameState {
         clock = now
         if let n = nightShift, n.end <= now { nightShift = nil }
         settleWeek(now: now, calendar: calendar)
+        settleSeason(now: now, calendar: calendar)
         sweepFieldGuide(now: now, calendar: calendar)
         return events
     }
@@ -333,6 +346,8 @@ extension GameState {
     mutating func place(_ kind: StructureKind, at: Hex, variant: Int? = nil, now: Date, work: TimeInterval? = nil) -> BuildBlock? {
         if let block = placeBlock(kind) { return block }
         guard fits(kind, at: at) else { return .doesNotFit }
+        // A season's flowers can only be set down by a hive that earned them.
+        if kind == .decoration, let variant, !ownsDecoration(variant) { return .doesNotFit }
         let cost = Balance.cost(kind, toLevel: 1)
         honey -= cost.honey
         var s = Structure(kind: kind, level: kind.isInstant ? 1 : 0, at: at)
@@ -539,11 +554,14 @@ extension GameState {
 
     /// Also used by the focus timer and photo proof (Proof.swift).
     mutating func complete(at i: Int, now: Date, tripMinutes: Int?, calendar: Calendar) -> ForagerTrip {
+        // Doing something wakes a wintering hive.
+        wakeFromWinter(now: now, calendar: calendar)
         let today = GameState.day(of: now, calendar: calendar)
         var pay = Balance.nectar(for: tasks[i].confirm, plannedAhead: tasks[i].plannedAhead)
+        var fullPay = true
         if tasks[i].confirm == .selfReported {
             let doneToday = tasks.filter { $0.day == today && $0.isDone && $0.confirm == .selfReported }.count
-            if doneToday >= Balance.selfReportedFullPayPerDay { pay = Balance.selfReportedOverLimitNectar }
+            if doneToday >= Balance.selfReportedFullPayPerDay { pay = Balance.selfReportedOverLimitNectar; fullPay = false }
         }
         // A habit kept a week pays a bonus.
         if let habitID = tasks[i].habitID, let h = habits.firstIndex(where: { $0.id == habitID }) {
@@ -555,7 +573,9 @@ extension GameState {
             }
         }
         pay *= 1 + foragerBonus(at: now, calendar: calendar)
+        pay *= 1 + flowBonus(at: now, calendar: calendar)
         pay = pay.rounded()
+        if fullPay { earnPetals(.task, now: now, calendar: calendar) }
         tasks[i].completedAt = now
         tasks[i].nectarPaid = pay
         // Only something the user did on purpose keeps the streak; synced sleep does not.
@@ -583,6 +603,7 @@ extension GameState {
         streak.count += 1
         streak.best = max(streak.best, streak.count)
         streak.lastActionDay = today
+        earnPetals(.streakDay, now: now, calendar: calendar)
         if Balance.streakMilestones.contains(streak.count), !streak.milestonesPaid.contains(streak.count) {
             streak.milestonesPaid.append(streak.count)
             royalJelly += Balance.royalJellyPerMilestone
@@ -634,10 +655,12 @@ extension GameState {
             journal[i].gotInTheWay = gotInTheWay
             return nil
         }
+        wakeFromWinter(now: now, calendar: calendar)
         journal.append(JournalEntry(day: today, wentWell: wentWell, gotInTheWay: gotInTheWay, sealedAt: now))
         markAction(now: now, calendar: calendar)
+        earnPetals(.journal, now: now, calendar: calendar)
         var pay = Balance.nectar(for: .proven, plannedAhead: false)
-        pay = (pay * (1 + foragerBonus(at: now, calendar: calendar))).rounded()
+        pay = (pay * (1 + foragerBonus(at: now, calendar: calendar)) * (1 + flowBonus(at: now, calendar: calendar))).rounded()
         return sendForagers(nectar: pay, title: "Evening journal", now: now, tripMinutes: tripMinutes)
     }
 
@@ -710,5 +733,6 @@ extension GameState {
         if !first, let current = vigor, current.level >= level, current.score >= score { return }
         thrivingRun = level >= .thriving ? runBefore + 1 : 0
         vigor = Vigor(level: level, day: today, score: score)
+        if level >= .steady { earnPetals(.steadyNight, now: now, calendar: calendar) }
     }
 }

@@ -520,6 +520,8 @@ struct HiveStructureArt {
         case 4: plants.draw(6)
         case 5: dewBowl()
         case 6: cairn()
+        case Balance.firstSeasonVariant...:
+            if let season = SeasonBook.look(ofVariant: variant) { plants.season(season.bloom, slot: season.slot) }
         default: honeyLantern()
         }
         cg.restoreGState()

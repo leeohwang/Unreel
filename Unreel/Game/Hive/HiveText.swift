@@ -8,6 +8,7 @@ enum HiveText {
     ]
 
     static func name(_ kind: StructureKind, variant: Int?) -> String {
+        if kind == .decoration, let variant, let season = SeasonBook.look(ofVariant: variant) { return season.bloom.name }
         guard kind == .decoration, let variant, decorations.indices.contains(variant) else { return kind.name }
         return decorations[variant]
     }

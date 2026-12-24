@@ -141,6 +141,23 @@ struct HivePlantArt {
         }
     }
 
+    /// A bloom season's flower for the comb: slot 1 is a single one, slot 2 a cluster of three.
+    func season(_ bloom: Bloom, slot: Int) {
+        let color = HiveInk(hex: bloom.color)
+        guard slot == 2 else {
+            flower(petals: bloom.petalCount, color, eye: bloom.eye, height: 104, reach: 33)
+            return
+        }
+        // The tallest stands behind the other two.
+        let stems: [(CGFloat, CGFloat)] = [(0, 112), (-30, 72), (30, 62)]
+        for (x, height) in stems {
+            brush.cg.saveGState()
+            brush.cg.translateBy(x: x, y: 0)
+            flower(petals: bloom.petalCount, color, eye: bloom.eye, height: height, reach: 23)
+            brush.cg.restoreGState()
+        }
+    }
+
     private func stem(to top: CGPoint, bend: CGFloat) {
         let path = CGMutablePath()
         path.move(to: .zero)

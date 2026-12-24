@@ -35,6 +35,8 @@ struct HiveSnapshot: Equatable {
     /// How fast the bees go about their work; 1 is normal.
     var pace: Double
     var reduceMotion: Bool
+    /// The hive is in its winter cluster.
+    var isWintering = false
 
     func level(_ kind: StructureKind) -> Int { items.filter { $0.kind == kind }.map(\.level).max() ?? 0 }
 

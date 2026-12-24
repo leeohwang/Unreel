@@ -33,7 +33,8 @@ import UIKit
 ///   number adds 1 for a wall to the right, 2 upper right, 4 upper left, 8 left,
 ///   16 lower left, 32 lower right. "structure-wall" alone is used for all of them.
 /// - Decorations: "structure-decoration-0" to "-7" are the daisy, poppy, cornflower,
-///   clover, bluebells, dew bowl, pebble stack and honey lantern.
+///   clover, bluebells, dew bowl, pebble stack and honey lantern. A season's two flowers
+///   are "structure-decoration-snowdrop-1" and "-2", with the season's `Bloom.key`.
 /// - Bees and wasps face right, seen from the side, wings included: "bee-worker"
 ///   46 x 36, "bee-queen" 60 x 36, "wasp" 64 x 38.
 /// - "hive-comb" replaces the drawn cells: 1920 x 1280 points around the middle of the comb.
@@ -85,7 +86,11 @@ enum HiveTextures {
     }
 
     private static func pictureName(_ kind: StructureKind, level: Int, variant: Int) -> String {
-        "\(Art.imageName(kind))-\(kind.isInstant ? variant : level)"
+        // A season's flower looks the same every year.
+        if kind == .decoration, let season = SeasonBook.look(ofVariant: variant) {
+            return "\(Art.imageName(kind))-\(season.bloom.key)-\(season.slot)"
+        }
+        return "\(Art.imageName(kind))-\(kind.isInstant ? variant : level)"
     }
 
     private static func drawn(_ kind: StructureKind, level: Int, variant: Int) -> UIImage {

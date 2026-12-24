@@ -41,6 +41,12 @@ struct HiveHUD<Week: View>: View {
                 .frame(width: 40, height: 38)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Queen's Chamber level \(max(1, state.level(.queensChamber)))"))
+                if let bloom = state.shownEmblem {
+                    BloomEmblem(bloom: bloom, size: 28)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("\(bloom.name) emblem"))
+                        .accessibilityHidden(false)
+                }
                 if let name = state.hiveName {
                     Text(verbatim: name)
                         .font(GameUI.font(16)).foregroundStyle(.white).gameOutline()
@@ -73,6 +79,7 @@ struct HiveHUD<Week: View>: View {
             ResourceBar(resource: .pollen, value: state.pollen, cap: state.pollenCap)
             ColonyButton { ResourceBar(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap), width: 104) }
             ResourceBar(resource: .royalJelly, value: Double(state.royalJelly), cap: nil, width: 84)
+            NectarFlowChip()
         }
     }
 }

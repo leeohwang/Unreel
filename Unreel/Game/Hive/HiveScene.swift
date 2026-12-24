@@ -15,6 +15,8 @@ final class HiveScene: SKScene {
     /// Structures, plants and bees, sorted by how near they are (`HiveLayout.depth`).
     let stage = SKNode()
     let night = SKSpriteNode(color: UIColor(red: 0.04, green: 0.07, blue: 0.24, alpha: 1), size: HiveLayout.worldSize)
+    /// The cold and the snow (Winter/HiveWinter.swift).
+    let winter = WinterWeather()
     let glows = SKNode()
     /// The structure in the player's hand, over everything but the labels.
     let hand = SKNode()
@@ -113,6 +115,8 @@ final class HiveScene: SKScene {
         night.alpha = 0
         addChild(raidClock)
         addChild(eye)
+        addChild(winter)
+        eye.addChild(winter.snow)
         camera = eye
     }
 
@@ -139,6 +143,7 @@ final class HiveScene: SKScene {
     override func didChangeSize(_ oldSize: CGSize) {
         super.didChangeSize(oldSize)
         guard isBuilt else { return }
+        winter.fit(size)
         cameraLimitsChanged()
     }
 
@@ -219,6 +224,14 @@ final class HiveScene: SKScene {
         if old?.isAsleep != new.isAsleep { showNight(new.isAsleep, animated: old != nil) }
         if old?.foragersWaiting != new.foragersWaiting { showWaitingForagers(new.foragersWaiting) }
         if old?.reduceMotion != new.reduceMotion { moveClouds(!new.reduceMotion) }
+        if old?.isWintering != new.isWintering || old?.reduceMotion != new.reduceMotion {
+            showWinter(new.isWintering, animated: old != nil)
+        }
+        // To the queen when winter comes, and back to the whole hive when it ends.
+        if let old, old.isWintering != new.isWintering {
+            goHome()
+            updateTags(animated: true)
+        }
         if old?.pace != new.pace || old?.reduceMotion != new.reduceMotion {
             // Everyone starts over at the new speed.
             restartBees()
@@ -494,8 +507,8 @@ final class HiveScene: SKScene {
 
     /// Labels grow with the visible area, so they stay about the same size on screen.
     var tagScale: CGFloat { min(max(eye.xScale, 0.8), 2.6) }
-    /// From close up every chamber shows its name.
-    private var showsNames: Bool { eye.xScale < 1.6 }
+    /// From close up every chamber shows its name. Not in winter, when they would run under the Wake button.
+    private var showsNames: Bool { eye.xScale < 1.6 && snapshot?.isWintering != true }
 
     /// Called whenever the zoom or the selection changes.
     func updateTags(animated: Bool) {
