@@ -222,8 +222,8 @@ final class HiveGuide: ObservableObject {
     // MARK: Collecting
 
     private let collectFeedback = UIImpactFeedbackGenerator(style: .medium)
-    /// Counts up with every collection, so the screen can react (the bars pulse).
-    @Published private(set) var collections = 0
+    /// Counts up with every collection of a thing, so its bar can pulse.
+    @Published private(set) var collections: [Harvest: Int] = [:]
     /// Set once the player has collected anything at all: the arrow that teaches it goes away.
     @Published private(set) var hasCollected = UserDefaults.standard.bool(forKey: HiveGuide.collectedKey)
     private static let collectedKey = "nectar.hasCollected"
@@ -242,7 +242,7 @@ final class HiveGuide: ObservableObject {
         }
         collectFeedback.impactOccurred()
         scene.collected(what, amount: moved, from: id)
-        collections += 1
+        collections[what, default: 0] += 1
         if !hasCollected {
             hasCollected = true
             UserDefaults.standard.set(true, forKey: HiveGuide.collectedKey)

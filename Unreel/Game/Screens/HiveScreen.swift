@@ -532,7 +532,14 @@ private struct NextActionArrow: View {
     var body: some View {
         HiveOverlay {
             if canShow, let tip {
-                IntroArrow().position(x: tip.x, y: tip.y - IntroArrow.size.height / 2)
+                if tip.y >= IntroArrow.size.height {
+                    IntroArrow().position(x: tip.x, y: tip.y - IntroArrow.size.height / 2)
+                } else {
+                    // No room above, as over a tall Queen's Chamber: point at the bubble from its left.
+                    IntroArrow().rotationEffect(.degrees(-90))
+                        .position(x: tip.x - CollectBubble.size.width / 2 - 4 - IntroArrow.size.height / 2,
+                                  y: tip.y + 6 + CollectBubble.size.width / 2)
+                }
             }
         }
         .allowsHitTesting(false)

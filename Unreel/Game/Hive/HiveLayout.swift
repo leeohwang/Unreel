@@ -34,6 +34,9 @@ enum HiveLayout {
     /// How many cells fit along the shorter side of the screen (its height, in landscape):
     /// at the usual zoom, as far out and as close as it goes.
     static let cellsAcrossAtHome: CGFloat = 6.6
+    /// Home backs away up to here for a nearby chamber, and up to the next for one to collect from.
+    static let cellsAcrossAtHomeOthers: CGFloat = 7.5
+    static let cellsAcrossAtHomeMost: CGFloat = 10
     static let cellsAcrossFar: CGFloat = 15
     static let cellsAcrossNear: CGFloat = 3.4
 

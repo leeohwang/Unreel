@@ -63,8 +63,9 @@ struct HiveStructureArt {
 
     // MARK: The slab under a structure
 
-    /// A low plate of propolis in the shape of the cells the structure covers.
-    private func slab(_ kind: StructureKind, top: HiveInk = HiveInk(0.80, 0.60, 0.34)) {
+    /// A low plate in the shape of the cells the structure covers. Its top is pale wax, well
+    /// lighter than the floor, so that each chamber stands out on a plot of its own.
+    private func slab(_ kind: StructureKind, top: HiveInk = HiveInk(0.95, 0.83, 0.60)) {
         let height = 13 * HiveLayout.artScale(kind)
         let cells = slabCells(kind)
         let radius = HiveLayout.cellRadius - 2

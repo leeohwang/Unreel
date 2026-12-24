@@ -80,9 +80,9 @@ struct HiveHUD<Week: View>: View {
             // The cells hold fresh nectar and ripe honey together, so the bar counts both.
             ResourceBar(resource: .nectar, value: state.nectar + state.waiting(.honey), cap: state.nectarCap)
             ResourceBar(resource: .honey, value: state.honey, cap: state.honeyCap)
-                .modifier(Landing(count: guide.collections))
+                .modifier(Landing(count: guide.collections[.honey] ?? 0))
             ResourceBar(resource: .pollen, value: state.pollen, cap: state.pollenCap)
-                .modifier(Landing(count: guide.collections))
+                .modifier(Landing(count: guide.collections[.pollen] ?? 0))
             // The two that change least are small and share a row.
             HStack(spacing: 6) {
                 ResourceBar(resource: .royalJelly, value: Double(state.royalJelly), cap: nil, width: 58)

@@ -17,6 +17,8 @@ final class CollectBubble: SKNode {
     private let body = SKNode()
 
     static let size = CGSize(width: 54, height: 62)
+    /// The most room it needs above a roof, at the top of its bob.
+    static let reach: CGFloat = size.height + 14
 
     init(what: Harvest) {
         self.what = what
@@ -175,7 +177,10 @@ extension HiveScene {
         group.position = CGPoint(x: figure.middle.x, y: figure.middle.y + figure.node.topHeight + 30)
         group.zPosition = 10
         let still = snapshot?.reduceMotion == true
-        let rise = still ? SKAction.wait(forDuration: 1.4) : SKAction.moveBy(x: 0, y: 70 * tagScale, duration: 1.4)
+        // Not off the top of the screen, as it would over a tall Queen's Chamber.
+        let room = eye.position.y + size.height / 2 * eye.xScale - group.position.y - 26 * tagScale
+        let height = min(70 * tagScale, max(0, room))
+        let rise = still ? SKAction.wait(forDuration: 1.4) : SKAction.moveBy(x: 0, y: height, duration: 1.4)
         rise.timingMode = .easeOut
         group.run(SKAction.sequence([rise, SKAction.fadeOut(withDuration: 0.4), SKAction.removeFromParent()]))
         tags.addChild(group)

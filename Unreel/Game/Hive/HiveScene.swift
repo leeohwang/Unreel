@@ -545,8 +545,8 @@ final class HiveScene: SKScene {
 
     /// Labels grow with the visible area, so they stay about the same size on screen.
     var tagScale: CGFloat { min(max(eye.xScale, 0.8), 2.6) }
-    /// From close up every chamber shows its name. Not in winter, when they would run under the Wake button.
-    private var showsNames: Bool { eye.xScale < 1.6 && snapshot?.isWintering != true }
+    /// From closer than the usual distance every chamber shows its name. Not in winter, when they would run under the Wake button.
+    private var showsNames: Bool { eye.xScale < homeScale * 0.9 && snapshot?.isWintering != true }
 
     /// Called whenever the zoom or the selection changes.
     func updateTags(animated: Bool) {
