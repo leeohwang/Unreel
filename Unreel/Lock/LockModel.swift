@@ -10,6 +10,7 @@ final class LockModel: ObservableObject {
         didSet {
             LockStore.selection = selection
             LockStore.applyShield()
+            LockStore.noteLockState()
         }
     }
     @Published var showPicker = false
@@ -37,12 +38,14 @@ final class LockModel: ObservableObject {
         LockStore.isEnabled = true
         enabled = true
         if hasApps { LockStore.applyShield() } else { showPicker = true }
+        LockStore.noteLockState()
     }
 
     func turnOff() {
         LockStore.isEnabled = false
         enabled = false
         LockStore.clearShield()
+        LockStore.noteLockState()
     }
 
     /// Re-applies the lock on launch, so it is on even if an older version left it

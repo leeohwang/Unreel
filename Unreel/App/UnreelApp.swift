@@ -6,11 +6,13 @@ struct UnreelApp: App {
     @StateObject private var stats = StatsStore()
     @StateObject private var settings = AppSettings()
     @StateObject private var rules = RulesStore()
+    @StateObject private var game = GameStore.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            AppShell()
+                .environmentObject(game)
                 .environmentObject(stats)
                 .environmentObject(settings)
                 .environmentObject(rules)
@@ -25,6 +27,7 @@ struct UnreelApp: App {
             guard phase == .active else { return }
             MessageAlerts.appBecameActive()
             LockModel.restoreOnLaunch()
+            LockStore.noteLockState()
             if LockStore.takeShieldOpen() { DeepLink.shared.pendingPath = LockStore.shieldLandingPath }
             Task { await rules.refresh() }
             Analytics.sendDailySummaryIfNeeded(stats: stats, settings: settings, rules: rules.rules)

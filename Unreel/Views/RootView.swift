@@ -1,6 +1,11 @@
 import SwiftUI
 
 struct RootView: View {
+    /// False while the hive is in front; Instagram keeps its place underneath.
+    var isShowing = true
+    /// Goes back to the hive.
+    var onHive: (() -> Void)?
+
     @EnvironmentObject private var stats: StatsStore
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var rulesStore: RulesStore
@@ -103,7 +108,7 @@ struct RootView: View {
         .animation(.easeInOut, value: limitReached)
         .onReceive(tick) { date in
             now = date
-            if scenePhase == .active && !limitReached { stats.addUsage(seconds: 1) }
+            if scenePhase == .active && isShowing && !limitReached { stats.addUsage(seconds: 1) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { stats.save() }
@@ -139,7 +144,14 @@ struct RootView: View {
     /// Laid out like Instagram's header: name on the left, icons on the right.
     private var topBar: some View {
         HStack(spacing: 22) {
-            Text("Unreel")
+            if let onHive {
+                Button(action: onHive) {
+                    Image(systemName: "hexagon")
+                        .font(.system(size: 24))
+                }
+                .accessibilityLabel("Back to the hive")
+            }
+            Text("Nectar")
                 .font(.system(size: 26, weight: .semibold, design: .serif))
                 .italic()
                 .foregroundStyle(.primary)

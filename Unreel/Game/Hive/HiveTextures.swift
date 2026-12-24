@@ -1,0 +1,286 @@
+import SpriteKit
+import UIKit
+
+/// SpriteKit textures for the hive: the final image when it is in the asset
+/// catalog, otherwise a drawn placeholder. Each is made once and kept.
+///
+/// ## Final art
+/// Add a transparent image with one of these names to Assets.xcassets and it is used
+/// instead of the placeholder. Export at 3x the size in points. Draw no ground
+/// shadow (except under twigs, pebbles and leaves). Light comes from the upper left.
+///
+/// The anchor is the middle of the cells the structure covers, given in points from the
+/// left and from the bottom of the canvas. A comb cell is a pointy-topped hexagon,
+/// 72 points wide and 52 deep as seen on screen; rows are 39 points apart.
+///
+/// | Names                                              | Covers  | Canvas    | Anchor   |
+/// |----------------------------------------------------|---------|-----------|----------|
+/// | structure-queensChamber                            | 7 cells | 260 x 300 | 130, 80  |
+/// | structure-broodNursery, -ripeningGallery,          |         |           |          |
+/// |   -honeyStores, -waxWorks                          | 4 cells | 190 x 240 | 95, 76   |
+/// | structure-nectarCells, -pollenPantry, -guardPost   | 3 cells | 180 x 200 | 90, 62   |
+/// | structure-wall                                     | 1 cell  | 100 x 120 | 50, 36   |
+/// | structure-decoration                               | 1 cell  | 100 x 120 | 50, 36   |
+/// | hive-twig, hive-pebble, hive-leaf                  | 1 cell  | 100 x 120 | 50, 36   |
+/// | hive-site-7, hive-site-4, hive-site-3 (just begun) | as above| as above  | as above |
+/// | hive-gate                                          | -       | 260 x 300 | 130, 80  |
+///
+/// - Levels: "structure-honeyStores-3" is used for that level only and wins over
+///   "structure-honeyStores", which is used for every level.
+/// - Four cells form a diamond (one behind, two side by side, one in front). Three cells
+///   form a triangle with two behind and one in front.
+/// - Walls: "structure-wall-0" to "structure-wall-63" are the pieces that join up. The
+///   number adds 1 for a wall to the right, 2 upper right, 4 upper left, 8 left,
+///   16 lower left, 32 lower right. "structure-wall" alone is used for all of them.
+/// - Decorations: "structure-decoration-0" to "-7" are the daisy, poppy, cornflower,
+///   clover, bluebells, dew bowl, pebble stack and honey lantern. A season's two flowers
+///   are "structure-decoration-snowdrop-1" and "-2", with the season's `Bloom.key`.
+/// - Bees and wasps face right, seen from the side, wings included: "bee-worker"
+///   46 x 36, "bee-queen" 60 x 36, "wasp" 64 x 38.
+/// - "hive-comb" replaces the drawn cells: 1920 x 1280 points around the middle of the comb.
+/// - "hive-background" replaces the meadow and the comb: 3200 x 2200 points.
+enum HiveTextures {
+    /// The size of a picture and where the middle of the structure's base is in it.
+    struct Canvas {
+        var size: CGSize
+        /// From the left and the bottom, 0...1, as SpriteKit wants it.
+        var anchor: CGPoint
+
+        init(_ width: CGFloat, _ height: CGFloat, foot: CGFloat) {
+            size = CGSize(width: width, height: height)
+            anchor = CGPoint(x: 0.5, y: foot / height)
+        }
+    }
+
+    static let largeCanvas = Canvas(260, 300, foot: 80)
+    static let smallCanvas = Canvas(100, 120, foot: 36)
+
+    static func canvas(_ kind: StructureKind) -> Canvas {
+        switch Balance.footprint(kind).count {
+        case 7: return largeCanvas
+        case 4: return Canvas(190, 240, foot: 76)
+        case 3: return Canvas(180, 200, foot: 62)
+        default: return smallCanvas
+        }
+    }
+
+    private static var cache: [String: SKTexture] = [:]
+    private static var pictures: [String: UIImage] = [:]
+
+    // MARK: Structures
+
+    /// `variant` is the look of a decoration, or which neighbors a wall piece joins.
+    static func structure(_ kind: StructureKind, level: Int, variant: Int = 0) -> SKTexture {
+        cached(pictureName(kind, level: level, variant: variant), fallback: Art.imageName(kind)) {
+            drawn(kind, level: level, variant: variant)
+        }
+    }
+
+    /// The same picture for lists and sheets.
+    static func picture(_ kind: StructureKind, level: Int = 1, variant: Int = 0) -> UIImage {
+        let name = pictureName(kind, level: level, variant: variant)
+        if let ready = pictures[name] { return ready }
+        let image = UIImage(named: name) ?? UIImage(named: Art.imageName(kind)) ?? drawn(kind, level: level, variant: variant)
+        pictures[name] = image
+        return image
+    }
+
+    private static func pictureName(_ kind: StructureKind, level: Int, variant: Int) -> String {
+        // A season's flower looks the same every year.
+        if kind == .decoration, let season = SeasonBook.look(ofVariant: variant) {
+            return "\(Art.imageName(kind))-\(season.bloom.key)-\(season.slot)"
+        }
+        return "\(Art.imageName(kind))-\(kind.isInstant ? variant : level)"
+    }
+
+    private static func drawn(_ kind: StructureKind, level: Int, variant: Int) -> UIImage {
+        onCanvas(canvas(kind)) { art in
+            switch kind {
+            case .wall: art.wall(joins: variant)
+            case .decoration: art.decoration(variant)
+            default: art.draw(kind, level: level)
+            }
+        }
+    }
+
+    /// A structure whose first build is under way.
+    static func site(_ kind: StructureKind) -> SKTexture {
+        cached("hive-site-\(Balance.footprint(kind).count)") { onCanvas(canvas(kind)) { $0.site(kind) } }
+    }
+
+    static func scaffold(_ kind: StructureKind, height: CGFloat) -> SKTexture {
+        // A few heights are enough, so upgrades share pictures.
+        let rounded = max(20, (height / 20).rounded() * 20)
+        return cached("hive-scaffold-\(Balance.footprint(kind).count)-\(Int(rounded))") {
+            onCanvas(canvas(kind)) { $0.scaffold(kind, height: rounded) }
+        }
+    }
+
+    static func obstacle(_ look: Int) -> SKTexture {
+        cached(obstacleName(look)) { onCanvas(smallCanvas) { $0.obstacle(look) } }
+    }
+
+    static func obstaclePicture(_ look: Int) -> UIImage {
+        let name = obstacleName(look)
+        if let ready = pictures[name] { return ready }
+        let image = UIImage(named: name) ?? onCanvas(smallCanvas) { $0.obstacle(look) }
+        pictures[name] = image
+        return image
+    }
+
+    private static func obstacleName(_ look: Int) -> String {
+        switch look {
+        case 0: return "hive-twig"
+        case 1: return "hive-pebble"
+        default: return "hive-leaf"
+        }
+    }
+
+    static var gate: SKTexture { cached("hive-gate") { onCanvas(largeCanvas) { $0.gate() } } }
+
+    // MARK: Ground
+
+    static let backgroundImage: SKTexture? = {
+        guard let image = UIImage(named: Art.hiveBackgroundImageName) else { return nil }
+        return SKTexture(image: image)
+    }()
+    static let combImage: SKTexture? = {
+        guard let image = UIImage(named: "hive-comb") else { return nil }
+        return SKTexture(image: image)
+    }()
+
+    /// The meadow, drawn small and stretched: it is only soft patches of color.
+    static var meadow: SKTexture {
+        cached("hive-meadow") {
+            let size = CGSize(width: 320, height: 220)
+            return draw(size) { brush in
+                brush.fill(CGPath(rect: CGRect(origin: .zero, size: size), transform: nil), meadowInk)
+                var random = HiveRandom(7)
+                for i in 0..<90 {
+                    let w = random.between(30, 95)
+                    let spot = CGRect(x: random.between(-30, 300), y: random.between(-20, 210), width: w, height: w * 0.6)
+                    brush.glow(spot, i % 2 == 0 ? HiveInk(0.68, 0.84, 0.36, 0.45) : HiveInk(0.28, 0.52, 0.24, 0.40))
+                }
+                // Warm bare earth around the comb, and sunlight from the upper left.
+                brush.glow(CGRect(x: 38, y: 30, width: 244, height: 160), HiveInk(0.80, 0.68, 0.36, 0.95))
+                brush.glow(CGRect(x: -40, y: -50, width: 250, height: 200), HiveInk(1, 0.97, 0.70, 0.30))
+                // A stand-in for the comb, until its cells are drawn (see HiveGround). One point is ten in the world.
+                let comb = HiveLayout.combRect
+                let middle = CGPoint(x: size.width / 2, y: size.height / 2)
+                // A little smaller than the comb, so it stays hidden behind the cells later.
+                let halfWidth = comb.width / 20 * 0.95, halfHeight = comb.height / 20 * 0.95
+                brush.fill(brush.polygon([
+                    CGPoint(x: middle.x - halfWidth, y: middle.y), CGPoint(x: middle.x - halfWidth / 2, y: middle.y - halfHeight),
+                    CGPoint(x: middle.x + halfWidth / 2, y: middle.y - halfHeight), CGPoint(x: middle.x + halfWidth, y: middle.y),
+                    CGPoint(x: middle.x + halfWidth / 2, y: middle.y + halfHeight), CGPoint(x: middle.x - halfWidth / 2, y: middle.y + halfHeight),
+                ]), HiveInk(0.91, 0.77, 0.46))
+            }
+        }
+    }
+    static let meadowInk = HiveInk(0.49, 0.71, 0.31)
+
+    /// One cell, white, to be tinted: footprints and highlights.
+    static let cellMarkSize = CGSize(width: 76, height: 56)
+    static var cellMark: SKTexture {
+        cached("hive-cell-mark") {
+            draw(cellMarkSize) { brush in
+                brush.cg.translateBy(x: cellMarkSize.width / 2, y: cellMarkSize.height / 2)
+                let shape = brush.polygon(brush.cellCorners(HiveLayout.cellRadius - 2))
+                brush.fill(shape, HiveInk(1, 1, 1, 0.50))
+                brush.stroke(shape, HiveInk(1, 1, 1, 0.95), 3)
+            }
+        }
+    }
+
+    static let plantCount = 8
+    /// Meadow plants, tall as trees next to a bee. The foot is at the bottom middle.
+    static func plant(_ variant: Int) -> SKTexture {
+        cached("hive-plant-\(variant)") {
+            draw(CGSize(width: 100, height: 150)) { brush in
+                brush.cg.translateBy(x: 50, y: 144)
+                HivePlantArt(brush: brush).draw(variant)
+            }
+        }
+    }
+
+    // MARK: Bees and what they carry
+
+    static let beeSize = CGSize(width: 46, height: 36)
+    static let queenSize = CGSize(width: 60, height: 36)
+    /// Final bee art has its wings in the picture, so none are added.
+    static let hasBeeImage = UIImage(named: Art.beeImageName) != nil
+    static let hasQueenImage = UIImage(named: "bee-queen") != nil
+    static let waspSize = CGSize(width: 64, height: 38)
+    static let hasWaspImage = UIImage(named: "wasp") != nil
+
+    static var bee: SKTexture { cached(Art.beeImageName) { draw(beeSize) { HiveBeeArt(brush: $0).worker() } } }
+    static var queen: SKTexture { cached("bee-queen") { draw(queenSize) { HiveBeeArt(brush: $0).queen() } } }
+    static var wasp: SKTexture { cached("wasp") { draw(waspSize) { HiveBeeArt(brush: $0).wasp() } } }
+    /// One wing, pointing up. It turns around its foot.
+    static var wing: SKTexture { cached("hive-wing") { draw(CGSize(width: 18, height: 24)) { HiveBeeArt(brush: $0).wing() } } }
+
+    static func drop(_ load: BeeLoad) -> SKTexture {
+        cached("hive-drop-\(load.rawValue)") { draw(CGSize(width: 16, height: 18)) { HiveBeeArt(brush: $0).load(load) } }
+    }
+
+    // MARK: Effects
+
+    /// A soft white spot. Sprites tint it.
+    static var glow: SKTexture {
+        cached("hive-glow") {
+            draw(CGSize(width: 64, height: 64)) { $0.glow(CGRect(x: 0, y: 0, width: 64, height: 64), HiveInk(1, 1, 1)) }
+        }
+    }
+    /// A puff of dust, for the scuffle with the wasps.
+    static var puff: SKTexture {
+        cached("hive-puff") {
+            draw(CGSize(width: 48, height: 48)) { brush in
+                for (x, y, w) in [(17.0, 27.0, 26.0), (31.0, 28.0, 24.0), (24.0, 17.0, 26.0)] {
+                    let ball = brush.oval(CGPoint(x: CGFloat(x), y: CGFloat(y)), CGFloat(w), CGFloat(w))
+                    brush.shade(ball, HiveInk(1, 0.98, 0.90), HiveInk(0.93, 0.84, 0.66))
+                }
+            }
+        }
+    }
+    static var shadow: SKTexture {
+        cached("hive-shadow") {
+            draw(CGSize(width: 64, height: 40)) { brush in
+                brush.glow(CGRect(x: 0, y: 0, width: 64, height: 40), HiveInk(0.15, 0.10, 0.05, 0.75))
+            }
+        }
+    }
+    static var sparkle: SKTexture {
+        cached("hive-sparkle") {
+            draw(CGSize(width: 24, height: 24)) { brush in
+                let path = CGMutablePath()
+                path.move(to: CGPoint(x: 12, y: 0))
+                for corner in [CGPoint(x: 24, y: 12), CGPoint(x: 12, y: 24), CGPoint(x: 0, y: 12), CGPoint(x: 12, y: 0)] {
+                    path.addQuadCurve(to: corner, control: CGPoint(x: 12, y: 12))
+                }
+                path.closeSubpath()
+                brush.fill(path, HiveInk(1, 0.96, 0.72))
+            }
+        }
+    }
+
+    // MARK: Making textures
+
+    private static func cached(_ name: String, fallback: String? = nil, _ make: () -> UIImage) -> SKTexture {
+        if let ready = cache[name] { return ready }
+        let image = UIImage(named: name) ?? fallback.flatMap { UIImage(named: $0) } ?? make()
+        let texture = SKTexture(image: image)
+        cache[name] = texture
+        return texture
+    }
+
+    private static func draw(_ size: CGSize, _ body: (HiveBrush) -> Void) -> UIImage {
+        UIGraphicsImageRenderer(size: size).image { body(HiveBrush(cg: $0.cgContext)) }
+    }
+
+    private static func onCanvas(_ canvas: Canvas, _ body: (HiveStructureArt) -> Void) -> UIImage {
+        draw(canvas.size) { brush in
+            brush.cg.translateBy(x: canvas.size.width * canvas.anchor.x, y: canvas.size.height * (1 - canvas.anchor.y))
+            body(HiveStructureArt(brush: brush))
+        }
+    }
+}

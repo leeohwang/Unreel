@@ -22,6 +22,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    /// Landscape for the game, portrait while Instagram is open over it.
+    func application(_ application: UIApplication,
+                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        Orientation.allowed
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .sound])
@@ -31,7 +37,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let path = response.notification.request.content.userInfo["path"] as? String
         Task { @MainActor in
-            if let path, path.hasPrefix("/") { DeepLink.shared.pendingPath = path }
+            if let path, path.hasPrefix("/") {
+                DeepLink.shared.pendingPath = path
+            } else if response.notification.request.identifier.hasPrefix(GameAlerts.prefix) {
+                // A hive notification (build done, foragers back, morning report).
+                Shell.shared.showInstagram = false
+                Shell.shared.tab = .hive
+            }
             completionHandler()
         }
     }

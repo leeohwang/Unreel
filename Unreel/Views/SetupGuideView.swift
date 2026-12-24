@@ -25,7 +25,11 @@ struct SetupGuideView: View {
     var onFinish: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var page = 0
+
+    /// Landscape (opened from the game): the clip and its words side by side.
+    private var isWide: Bool { verticalSizeClass == .compact }
 
     private var title: LocalizedStringKey {
         switch guide {
@@ -61,75 +65,69 @@ struct SetupGuideView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text(title).font(.headline)
-                Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 17, weight: .semibold))
-                }
-                .accessibilityLabel("Close")
-            }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
+            GameHeader(title: Text(title), onClose: { dismiss() })
 
             TabView(selection: $page) {
                 ForEach(steps.indices, id: \.self) { index in
-                    stepView(steps[index], number: index + 1, isCurrent: index == page).tag(index)
+                    stepView(steps[index], isCurrent: index == page).tag(index)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
 
-            HStack(spacing: 6) {
-                ForEach(steps.indices, id: \.self) { index in
-                    Capsule()
-                        .fill(index == page ? Color.primary : Color.secondary.opacity(0.3))
-                        .frame(width: index == page ? 18 : 6, height: 6)
+            HStack(spacing: 14) {
+                dots
+                Spacer(minLength: 0)
+                Button {
+                    if page < steps.count - 1 {
+                        withAnimation { page += 1 }
+                    } else {
+                        onFinish()
+                        dismiss()
+                    }
+                } label: {
+                    Text(page < steps.count - 1 ? "Next" : finishTitle)
                 }
-            }
-            .animation(.easeInOut(duration: 0.2), value: page)
-            .padding(.vertical, 16)
-
-            Button {
-                if page < steps.count - 1 {
-                    withAnimation { page += 1 }
-                } else {
-                    onFinish()
-                    dismiss()
-                }
-            } label: {
-                Text(page < steps.count - 1 ? "Next" : finishTitle)
-                    .font(.system(size: 15, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .foregroundStyle(.white)
-                    .background(Color(red: 0, green: 0.584, blue: 0.965), in: RoundedRectangle(cornerRadius: 8))
+                .buttonStyle(ChunkyButtonStyle())
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 20)
+            .padding(.vertical, 10)
         }
-        .background(Color(.systemBackground))
+        .background(GameBackdrop())
     }
 
-    private func stepView(_ step: Step, number: Int, isCurrent: Bool) -> some View {
-        VStack(spacing: 18) {
-            screenshot(step, isCurrent: isCurrent)
-                .frame(maxHeight: .infinity)
-            VStack(spacing: 6) {
-                Text("Step \(number)")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Text(step.title)
-                    .font(.system(size: 22, weight: .bold))
-                Text(step.detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    // Same height on every step so the screenshot doesn't jump while swiping.
-                    .lineLimit(3, reservesSpace: true)
+    private var dots: some View {
+        HStack(spacing: 6) {
+            ForEach(steps.indices, id: \.self) { index in
+                Capsule()
+                    .fill(index == page ? GameUI.Palette.honey : GameUI.Palette.gray)
+                    .overlay(Capsule().strokeBorder(GameUI.Palette.edge, lineWidth: 1.5))
+                    .frame(width: index == page ? 26 : 12, height: 12)
             }
-            .padding(.horizontal, 28)
         }
-        .padding(.top, 4)
+        .animation(.easeInOut(duration: 0.2), value: page)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Step \(page + 1)"))
+    }
+
+    private func stepView(_ step: Step, isCurrent: Bool) -> some View {
+        let layout = isWide
+            ? AnyLayout(HStackLayout(spacing: 20))
+            : AnyLayout(VStackLayout(spacing: 14))
+        return layout {
+            screenshot(step, isCurrent: isCurrent)
+                .padding(.horizontal, isWide ? 0 : 48)
+                .frame(maxHeight: .infinity)
+            JournalCard {
+                Text(step.title)
+                    .font(GameUI.font(20))
+                Text(step.detail)
+                    .font(GameUI.font(15, weight: .semibold))
+                    // Same height on every step so the screenshot doesn't jump while swiping.
+                    .lineLimit(4, reservesSpace: !isWide)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
     }
 
     /// The clip or screenshot in a thin phone-like frame, or a placeholder until one is bundled.
@@ -151,7 +149,6 @@ struct SetupGuideView: View {
                 .overlay(Image(systemName: step.symbol)
                     .font(.system(size: 44, weight: .light))
                     .foregroundStyle(.secondary))
-                .padding(.horizontal, 48)
         }
     }
 }
@@ -161,9 +158,7 @@ private struct PhoneFrame: ViewModifier {
         content
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1))
-            .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
-            .padding(.horizontal, 48)
+                .strokeBorder(GameUI.Palette.edge, lineWidth: 2.5))
     }
 }
 

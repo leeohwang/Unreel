@@ -56,20 +56,26 @@ targets:
       path: Unreel/Unreel.entitlements
       properties:
         com.apple.developer.family-controls: true
+        com.apple.developer.healthkit: true
         com.apple.security.application-groups:
           - group.com.leeohwang.unreel
     info:
       path: Unreel/Info.plist
       properties:
-        CFBundleDisplayName: Unreel
+        CFBundleDisplayName: Nectar
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.productivity
-        NSCameraUsageDescription: Take a photo or video to post.
+        NSCameraUsageDescription: Take a photo to post, or as proof that a task is done. Proof photos stay on your phone.
+        NSHealthShareUsageDescription: Nectar reads your sleep, heart rate and activity from Apple Health to set your hive's daily vigor and confirm your goals. This data stays on your phone.
+        NSFaceIDUsageDescription: Unlock your journal with Face ID.
         NSMicrophoneUsageDescription: Record video with sound to post.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
+          # The game is landscape, Instagram portrait (see Orientation.swift).
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationPortrait
         # Message alerts: a best-effort inbox check when iOS allows (see MessageAlerts.swift).
         UIBackgroundModes:
