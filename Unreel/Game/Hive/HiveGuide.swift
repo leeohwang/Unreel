@@ -187,6 +187,9 @@ final class HiveGuide: ObservableObject {
     /// Moves the camera to a cell. `zoom` 1 is the usual distance, 2 is twice as close, nil keeps it.
     func focus(on hex: Hex, zoom: CGFloat? = nil) { scene.focus(on: HiveLayout.point(hex), zoom: zoom) }
 
+    /// Moves the camera to where a raid is fought.
+    func focusOnRaid() { scene.focusOnRaid() }
+
     func playRaid(wasps: Int, completion: @escaping () -> Void) {
         scene.playRaid(wasps: wasps, completion: completion)
     }

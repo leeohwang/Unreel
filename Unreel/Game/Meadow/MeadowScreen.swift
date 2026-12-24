@@ -67,15 +67,10 @@ struct MeadowScreen: View {
         } label: {
             HStack(spacing: 8) {
                 BeeIcon(size: 26)
-                Text(verbatim: dance.scout).font(.headline)
+                Text(verbatim: dance.scout)
             }
-            .foregroundStyle(Art.ink)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 48)
-            .background(Art.Resource.nectar.color, in: Capsule())
-            .overlay(Capsule().strokeBorder(Art.ink.opacity(0.5), lineWidth: 2))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey))
         .accessibilityLabel(Text("\(dance.scout) is dancing"))
     }
 
@@ -98,7 +93,7 @@ struct MeadowScreen: View {
 
     private func counter(found: Int, total: Int) -> some View {
         Text("\(found) of \(total)")
-            .font(.caption.weight(.bold).monospacedDigit())
+            .font(GameUI.font(12))
             .foregroundStyle(Art.ink)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
@@ -111,24 +106,28 @@ struct MeadowScreen: View {
     private func detail(_ patch: FlowerPatch) -> some View {
         HStack(spacing: 12) {
             FlowerIcon(flower: patch.flower, size: 40)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: patch.flower.name).font(.headline)
-                Text(verbatim: "\(patch.direction) · \(MeadowFormat.distance(patch.distance))")
-                    .font(.subheadline)
-                if let scout = patch.foundBy {
-                    Text("Found by \(scout)").font(.subheadline)
-                }
-            }
+            Text(verbatim: patch.flower.name).font(GameUI.font(17))
             Spacer(minLength: 8)
+            Text(verbatim: MeadowFormat.distance(patch.distance)).font(GameUI.font(15))
             trips(patch.visits)
-                .font(.subheadline.weight(.semibold).monospacedDigit())
         }
+        .foregroundStyle(Art.ink)
         .gamePanel(cornerRadius: 16, padding: 12)
         .accessibilityElement(children: .combine)
     }
 
-    private func trips(_ count: Int) -> Text {
-        count == 1 ? Text("1 trip") : Text("\(count) trips")
+    private func trips(_ count: Int) -> some View {
+        fact(BeeRole.forager.symbol, "\(count)", spoken: count == 1 ? Text("1 trip") : Text("\(count) trips"))
+    }
+
+    private func fact(_ symbol: String, _ value: String, spoken: Text) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+            Text(verbatim: value)
+        }
+        .font(GameUI.font(15))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
     }
 
     // MARK: Scouts
@@ -148,19 +147,15 @@ struct MeadowScreen: View {
     private func scoutRow(_ scout: ScoutProfile, record: ScoutRecord) -> some View {
         HStack(spacing: 12) {
             BeeIcon(size: 38)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: scout.name).font(.headline)
-                Text(verbatim: scout.trait)
-                    .font(.subheadline)
-                    .foregroundStyle(Art.ink.opacity(0.7))
-                if record.trips > 0 { stats(record) }
-            }
+            Text(verbatim: scout.name).font(GameUI.font(17))
             Spacer(minLength: 8)
+            if record.trips > 0 { stats(record) }
             FlowerIcon(flower: scout.favorite, size: 30)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Favorite flower: \(scout.favorite.name)"))
                 .accessibilityHidden(false)
         }
+        .foregroundStyle(Art.ink)
         .gamePanel(cornerRadius: 16, padding: 12)
         .accessibilityElement(children: .combine)
     }
@@ -169,10 +164,10 @@ struct MeadowScreen: View {
         HStack(spacing: 12) {
             trips(record.trips)
             if record.dancesRead > 0 {
-                Text("\(record.readRight)/\(record.dancesRead) dances read right")
+                fact("checkmark.circle.fill", "\(record.readRight)/\(record.dancesRead)",
+                     spoken: Text("\(record.readRight)/\(record.dancesRead) dances read right"))
             }
         }
-        .font(.footnote.weight(.semibold).monospacedDigit())
     }
 }
 

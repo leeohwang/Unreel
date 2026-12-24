@@ -87,8 +87,8 @@ struct HiveScreen: View {
             world
             VStack(spacing: 8) {
                 // Banners go between the two corners.
-                HiveHUD().overlay(alignment: .top) { banners }
-                WeekOverlay(canShow: canShowEvents && !isPlacing)
+                HiveHUD { WeekOverlay(canShow: canShowEvents && !isPlacing) }
+                    .overlay(alignment: .top) { banners }
                 Spacer(minLength: 0)
                 if isPlacing {
                     PlacingBar()
@@ -173,6 +173,15 @@ struct HiveScreen: View {
     }
 
     private var buttons: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // The meadow map, with the scouts and their dances. Not during the intro.
+            // In a row of its own: four buttons in one row run into the tabs.
+            if game.state.introDone { MeadowButton() }
+            tools
+        }
+    }
+
+    private var tools: some View {
         HStack(alignment: .bottom, spacing: 8) {
             if guide.shows(.gear) { gearMenu }
             if guide.shows(.chambersButton) {
@@ -181,8 +190,6 @@ struct HiveScreen: View {
                     .disabled(!guide.allows(.chambersButton))
                     .hiveFrame(.chambersButton)
             }
-            // The meadow map, with the scouts and their dances. Not during the intro.
-            if game.state.introDone { MeadowButton() }
             if guide.shows(.recenterButton) {
                 HiveRoundButton(symbol: "scope", label: Text("Show the whole hive")) { guide.scene.recenter() }
                     .disabled(!guide.allows(.recenterButton))
@@ -312,7 +319,7 @@ struct HiveScreen: View {
             Button("Skip 8 hours") { game.debugSkip(hours: 8) }
             Button("Wasps land in 8 seconds") { game.debugRaid() }
             Button("Play wasp raid") {
-                guide.focus(on: Hex(1, -2), zoom: 1)
+                guide.focusOnRaid()
                 guide.playRaid(wasps: 5) {}
             }
             Button("Reset hive", role: .destructive) {

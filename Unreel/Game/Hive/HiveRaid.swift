@@ -66,12 +66,21 @@ extension HiveScene {
         if isBuilt { startRaid(count) } else { waitingRaid = count }
     }
 
+    /// Just behind the chamber, so the scuffle is over its roof on screen.
+    private var raidField: CGPoint {
+        let middle = figures.values.first { $0.kind == .queensChamber }?.middle ?? .zero
+        return CGPoint(x: middle.x, y: middle.y + 70)
+    }
+
+    /// Puts the scuffle in the middle of the screen. Everyone in it flies well above the ground.
+    func focusOnRaid() {
+        focus(on: CGPoint(x: raidField.x, y: raidField.y + 100), zoom: 1)
+    }
+
     func startRaid(_ count: Int) {
         let count = min(max(count, 1), 12)
         let chamber = figures.values.first { $0.kind == .queensChamber }
-        let middle = chamber?.middle ?? .zero
-        // Just behind the chamber, so the scuffle is over its roof on screen.
-        let field = CGPoint(x: middle.x, y: middle.y + 70)
+        let field = raidField
 
         if snapshot?.reduceMotion == true {
             showStillRaid(count, at: field)

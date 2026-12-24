@@ -27,7 +27,7 @@ struct DanceScreen: View {
                         HStack(spacing: 8) {
                             closeButton
                             Spacer(minLength: 0)
-                            bonus
+                            if result == nil { bonus }
                             helpButton
                         }
                         title
@@ -78,7 +78,7 @@ struct DanceScreen: View {
         HStack(spacing: 8) {
             closeButton
             title
-            bonus
+            if result == nil { bonus }
             helpButton
         }
     }
@@ -184,7 +184,7 @@ struct DanceScreen: View {
         case .wrong(let answer):
             wrongAnswer(answer)
         case .gone:
-            Text("She has stopped dancing").font(.headline)
+            Text("She has stopped dancing").font(GameUI.font(16))
         }
     }
 
@@ -199,7 +199,7 @@ struct DanceScreen: View {
             .font(.title2.bold())
             if let truth = patch(dance.patchID) {
                 Text(verbatim: "\(truth.flower.name), \(truth.direction)")
-                    .font(.headline)
+                    .font(GameUI.font(16))
             }
         }
     }
@@ -208,9 +208,13 @@ struct DanceScreen: View {
     private func wrongAnswer(_ answer: UUID) -> some View {
         if let truth = patch(answer) {
             HStack(spacing: 8) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.title2.bold())
+                    .foregroundStyle(GameUI.Palette.red)
+                    .accessibilityLabel(Text("Wrong"))
                 FlowerIcon(flower: truth.flower, size: 28)
-                Text("She meant \(truth.flower.name), \(truth.direction)")
-                    .font(.headline)
+                Text(verbatim: "\(truth.flower.name), \(truth.direction)")
+                    .font(GameUI.font(16))
             }
         }
     }

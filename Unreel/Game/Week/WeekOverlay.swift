@@ -25,8 +25,8 @@ struct WeekOverlay: View {
                 goalChip
                 if let raid = state.raidComing { raidChip(raid) }
             }
-            Spacer(minLength: 0)
         }
+        .fixedSize()
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .onChange(of: canShow, initial: true) { _, _ in showNews() }
         .onChange(of: state.raidToShow?.id) { _, _ in showNews() }
@@ -75,8 +75,7 @@ struct WeekOverlay: View {
         guard canShow, sheet == nil, !playing else { return }
         if let outcome = game.state.raidToShow {
             playing = true
-            // The scuffle is drawn above the Queen's Chamber, so look a little higher than the chamber.
-            guide.focus(on: Hex(1, -2))
+            guide.focusOnRaid()
             guide.playRaid(wasps: outcome.wasps) {
                 playing = false
                 game.markRaidSeen()

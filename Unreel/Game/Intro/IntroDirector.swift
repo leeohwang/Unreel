@@ -533,8 +533,7 @@ final class IntroDirector: ObservableObject {
         act(nil)
         if !hasStartedRaid {
             hasStartedRaid = true
-            // The fight is drawn above her chamber, so the camera aims a little higher.
-            guide.focus(on: (queen?.at ?? .zero) + Hex(1, -2), zoom: 1)
+            guide.focusOnRaid()
             let now = run
             later(0.7) { [weak self] in
                 self?.guide.playRaid(wasps: 3) { [weak self] in

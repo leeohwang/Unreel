@@ -179,6 +179,9 @@ extension GameState {
                 }
             }
 
+            // Rounding can leave it a hair below zero, which would show as -1.
+            pollen = max(0, pollen)
+
             clock = until
 
             // Foragers home.

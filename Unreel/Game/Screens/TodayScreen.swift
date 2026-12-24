@@ -156,6 +156,8 @@ struct TodayScreen: View {
                 if let result = notice.result { noticeContent(result) }
                 if let block = notice.block { blockContent(block) }
             }
+            // Over the list it would otherwise be squeezed, and the amount cut to dots.
+            .fixedSize()
             .padding(.bottom, 10)
             .contentShape(Rectangle())
             .onTapGesture { withAnimation { self.notice = nil } }

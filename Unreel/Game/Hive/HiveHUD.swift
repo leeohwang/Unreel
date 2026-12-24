@@ -2,9 +2,11 @@ import SwiftUI
 
 /// What floats over the top of the hive: the hive's badge on the left, the
 /// resources stacked as bars on the right.
-struct HiveHUD: View {
+struct HiveHUD<Week: View>: View {
     @EnvironmentObject private var game: GameStore
     @ObservedObject private var guide = HiveGuide.shared
+    /// The week's chips, under the badge.
+    @ViewBuilder var week: Week
 
     private var vigor: VigorLevel {
         guard let vigor = game.state.vigor, vigor.day == game.today else { return .resting }
@@ -13,7 +15,10 @@ struct HiveHUD: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            if guide.shows(.resources) { badge }
+            VStack(alignment: .leading, spacing: 6) {
+                if guide.shows(.resources) { badge }
+                week
+            }
             Spacer(minLength: 0)
             if guide.shows(.resources) { bars }
         }
