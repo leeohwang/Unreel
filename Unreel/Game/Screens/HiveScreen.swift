@@ -21,7 +21,7 @@ struct HiveScreen: View {
     /// Whether the hive is really in front of the user.
     private var isInFront: Bool { isVisible && scenePhase == .active && !shell.showInstagram }
     /// Toasts wait until nothing covers the hive.
-    private var canShowEvents: Bool { isInFront && !isGearOpen && guide.openSheet == nil && game.report == nil && !isWinterInFront }
+    private var canShowEvents: Bool { isInFront && shell.hasTurned && !isGearOpen && guide.openSheet == nil && game.report == nil && !isWinterInFront }
     /// The hive winters, or the welcome back from winter shows.
     private var isWinterInFront: Bool { game.state.isWintering || game.state.winterWakeToShow != nil }
 

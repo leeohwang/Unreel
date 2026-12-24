@@ -22,6 +22,8 @@ struct GoalSheet: View {
                             }
                             week(goal, state, now: now)
                         }
+                        // Two panels of one height.
+                        .fixedSize(horizontal: false, vertical: true)
                     } else {
                         HStack(alignment: .top, spacing: 10) {
                             ForEach(state.goalOffers(now: now)) { offer in offerButton(offer) }
@@ -80,7 +82,7 @@ struct GoalSheet: View {
             GameProgressBar(share: Double(done) / Double(max(goal.target, 1)), color: Art.Resource.royalJelly.color, height: 22)
             reward(jelly: goal.jelly, honey: goal.honey ?? 0, size: 24)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gamePanel()
     }
 
@@ -93,7 +95,7 @@ struct GoalSheet: View {
                 .accessibilityLabel(Text("Goal met"))
             reward(jelly: goal.jelly, honey: goal.honey ?? 0, size: 36)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gamePanel()
     }
 
@@ -130,7 +132,7 @@ struct GoalSheet: View {
                 tally("shield.fill", Art.color(.guardPost), state.week?.raidsDrivenOff ?? 0, Text("Raids driven off"))
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gamePanel()
     }
 

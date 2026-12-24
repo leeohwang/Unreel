@@ -10,6 +10,9 @@ final class Shell: ObservableObject {
     @Published var tab: Tab = .hive
     /// Instagram (with Reels blocked) covers the game while this is on.
     @Published var showInstagram = false
+    /// The screen has finished turning to landscape. A sheet opened during the turn
+    /// (the app starts upright) keeps the upright screen's margins, so news waits for this.
+    @Published var hasTurned = false
 }
 
 /// The tabs, as a strip of the game's own along the bottom. (The system's bar is pale
@@ -150,14 +153,25 @@ struct AppShell: View {
         .sheet(item: morningReport) { report in
             MorningReportView(report: report)
         }
+        .background {
+            GeometryReader { proxy in
+                let isLandscape = proxy.size.width > proxy.size.height
+                Color.clear.task(id: isLandscape) {
+                    shell.hasTurned = false
+                    guard isLandscape, (try? await Task.sleep(for: .seconds(0.6))) != nil else { return }
+                    shell.hasTurned = true
+                }
+            }
+            .ignoresSafeArea()
+        }
     }
 
     /// The hive winters, or has just woken and says so.
     private var isWinterInFront: Bool { game.state.isWintering || game.state.winterWakeToShow != nil }
 
-    /// The morning report waits for the welcome back from winter.
+    /// The morning report waits for the screen to turn and for the welcome back from winter.
     private var morningReport: Binding<MorningReport?> {
-        Binding(get: { isWinterInFront ? nil : game.report }, set: { game.report = $0 })
+        Binding(get: { isWinterInFront || !shell.hasTurned ? nil : game.report }, set: { game.report = $0 })
     }
 
     /// During the intro there is only the hive. The tabs also make way for the keyboard

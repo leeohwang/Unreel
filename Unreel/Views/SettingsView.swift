@@ -11,6 +11,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var confirmLogout = false
+    @State private var alertsDenied = false
 
     private let limitOptions = [0, 10, 15, 20, 30, 45, 60, 90]
 
@@ -30,7 +31,7 @@ struct SettingsView: View {
                         VStack(spacing: 14) {
                             statsCard
                             blockingCard
-                            MessageAlertsCard()
+                            MessageAlertsCard(showDenied: $alertsDenied)
                         }
                         .frame(maxWidth: .infinity)
                         VStack(spacing: 14) {
@@ -44,6 +45,11 @@ struct SettingsView: View {
                 }
             }
             .background(GameBackdrop())
+            .gameConfirm(isPresented: $confirmLogout, title: Text("Log out and clear website data?"),
+                         message: Text("Close and reopen the app afterwards."), confirm: Text("Log out"),
+                         confirmColor: GameUI.Palette.red, cancel: Text("Cancel")) { logout() }
+            .gameConfirm(isPresented: $alertsDenied, title: Text("Notifications are off for Unreel"),
+                         confirm: Text("Open Settings"), cancel: Text("Cancel")) { SystemSettings.open() }
             .toolbar(.hidden, for: .navigationBar)
         }
     }
@@ -112,11 +118,6 @@ struct SettingsView: View {
     private var logoutButton: some View {
         Button("Log out of Instagram", role: .destructive) { confirmLogout = true }
             .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.red, isWide: true))
-            .confirmationDialog("Log out and clear website data?", isPresented: $confirmLogout, titleVisibility: .visible) {
-                Button("Log out", role: .destructive) { logout() }
-            } message: {
-                Text("Close and reopen the app afterwards.")
-            }
     }
 
     private func logout() {
@@ -180,7 +181,8 @@ private struct SettingsWarning: View {
 /// Turns message alerts on, and shows whether iOS is giving the app background time at all.
 private struct MessageAlertsCard: View {
     @State private var enabled = MessageAlerts.isEnabled
-    @State private var showDenied = false
+    /// Asks on the whole page: iOS has notifications off for the app.
+    @Binding var showDenied: Bool
     @State private var refreshStatus = UIApplication.shared.backgroundRefreshStatus
 
     var body: some View {
@@ -197,19 +199,13 @@ private struct MessageAlertsCard: View {
                 SettingsWarning(
                     title: Text("Background App Refresh is off"),
                     explanation: Text("Background App Refresh is off for Unreel, so it can't check. Turn it on in the Settings app under General > Background App Refresh."))
-                Button("Open Settings") { openSystemSettings() }
+                Button("Open Settings") { SystemSettings.open() }
                     .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.blue, size: .small))
             }
             if enabled { status }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.backgroundRefreshStatusDidChangeNotification)) { _ in
             refreshStatus = UIApplication.shared.backgroundRefreshStatus
-        }
-        .alert("Notifications are off for Unreel", isPresented: $showDenied) {
-            Button("Open Settings") { openSystemSettings() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Allow notifications for Unreel in the Settings app to get message alerts.")
         }
     }
 
@@ -263,8 +259,12 @@ private struct MessageAlertsCard: View {
                 }
             })
     }
+}
 
-    private func openSystemSettings() {
+/// This app's page in the Settings app.
+@MainActor
+private enum SystemSettings {
+    static func open() {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 }

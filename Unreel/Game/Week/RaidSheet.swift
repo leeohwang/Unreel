@@ -46,7 +46,7 @@ struct RaidSheet: View {
                 big("shield.lefthalf.filled", defenceTint(outcome.defence, against: outcome.wasps), outcome.defence, Text("Defence"))
                 strength(outcome.defence, against: outcome.wasps)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .gamePanel()
 
             VStack(spacing: 12) {
@@ -58,9 +58,11 @@ struct RaidSheet: View {
                 if outcome.honeyWon > 0 { Amount(.honey, outcome.honeyWon, size: 32) }
                 drivenOffTally
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .gamePanel()
         }
+        // Two panels of one height.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: What is coming
@@ -72,18 +74,9 @@ struct RaidSheet: View {
         return HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 12) {
                 big("ant.fill", GameUI.Palette.red, wasps, Text("Wasps"), size: 48)
-                if let raid = state.raidComing {
-                    let countdown = WeekText.countdown(to: raid.landsAt)
-                    GameChip {
-                        Image(systemName: "clock.fill")
-                        Text(verbatim: countdown).monospacedDigit()
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("Wasps in \(countdown)"))
-                }
                 drivenOffTally
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .gamePanel()
 
             VStack(spacing: 12) {
@@ -99,9 +92,11 @@ struct RaidSheet: View {
                 }
                 if defence.idlePosts > 0 { idlePosts(defence.idlePosts) }
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .gamePanel()
         }
+        // Two panels of one height.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Guard Posts too far out: so many posts, and an arrow to the stores they should stand by.
