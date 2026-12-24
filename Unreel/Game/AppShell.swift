@@ -20,11 +20,18 @@ final class Shell: ObservableObject {
 private struct GameTabBar: View {
     static let height: CGFloat = 54
     @Binding var tab: Shell.Tab
+    /// Today's tasks still to do, shown as a red count on the Today tab.
+    var todayLeft = 0
 
     var body: some View {
         HStack(spacing: 4) {
             item(.hive, "hexagon.fill", Text("Hive"))
             item(.today, "checklist", Text("Today")).hiveFrame(.todayTab)
+                .overlay(alignment: .topTrailing) {
+                    if todayLeft > 0, tab != .today {
+                        CountBadge(count: todayLeft).offset(x: 2, y: -8).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
             item(.journal, "book.closed.fill", Text("Journal"))
             item(.instagram, "paperplane.fill", Text("Instagram"))
         }
@@ -44,7 +51,8 @@ private struct GameTabBar: View {
             .foregroundStyle(.white)
             .gameOutline()
             .frame(width: 76, height: GameTabBar.height - 8)
-            .background { if isOn { ChunkySlab(color: GameUI.Palette.honey, radius: 12, lip: 0) } }
+            // A quiet brown: the Build button is the one yellow thing on the hive screen.
+            .background { if isOn { ChunkySlab(color: GameUI.Palette.header, radius: 12, lip: 0) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(GameRowStyle())
@@ -96,7 +104,8 @@ struct AppShell: View {
             }
 
             if showsTabs {
-                GameTabBar(tab: tabSelection)
+                GameTabBar(tab: tabSelection,
+                           todayLeft: game.state.introDone ? game.state.tasks(on: game.today).filter { !$0.isDone }.count : 0)
                     .padding(.bottom, 6)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .ignoresSafeArea(.keyboard)

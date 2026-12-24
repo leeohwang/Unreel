@@ -37,6 +37,17 @@ struct HiveSnapshot: Equatable {
     var reduceMotion: Bool
     /// The hive is in its winter cluster.
     var isWintering = false
+    /// What waits on the comb to be collected.
+    var harvests: [Waiting] = []
+
+    /// Something a chamber has ready for the player.
+    struct Waiting: Equatable {
+        var what: Harvest
+        /// The chamber can hold no more, so it has stopped making any.
+        var isFull: Bool
+        /// The stores have no room, so a tap would move nothing.
+        var isBlocked: Bool
+    }
 
     func level(_ kind: StructureKind) -> Int { items.filter { $0.kind == kind }.map(\.level).max() ?? 0 }
 

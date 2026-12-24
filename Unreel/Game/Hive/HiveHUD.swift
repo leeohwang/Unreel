@@ -54,18 +54,21 @@ struct HiveHUD<Week: View>: View {
                         .frame(maxWidth: 120, alignment: .leading)
                 }
             }
-            GameChip {
-                Image(systemName: "bolt.fill").foregroundStyle(Art.color(vigor))
-                Text(verbatim: "\(HiveFormat.number(vigor.multiplier, digits: 2))x")
+            // Side by side: one row less down the left edge.
+            HStack(spacing: 6) {
+                GameChip {
+                    Image(systemName: "bolt.fill").foregroundStyle(Art.color(vigor))
+                    Text(verbatim: "\(HiveFormat.number(vigor.multiplier, digits: 2))x")
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Vigor: \(vigor.name), \(HiveFormat.number(vigor.multiplier, digits: 2)) times speed"))
+                GameChip {
+                    Image(systemName: "flame.fill").foregroundStyle(.orange)
+                    Text(verbatim: "\(state.streak.count)")
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Streak: \(state.streak.count) days"))
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Vigor: \(vigor.name), \(HiveFormat.number(vigor.multiplier, digits: 2)) times speed"))
-            GameChip {
-                Image(systemName: "flame.fill").foregroundStyle(.orange)
-                Text(verbatim: "\(state.streak.count)")
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Streak: \(state.streak.count) days"))
         }
     }
 
@@ -74,15 +77,43 @@ struct HiveHUD<Week: View>: View {
     private var bars: some View {
         let state = game.state
         return VStack(alignment: .trailing, spacing: 5) {
-            ResourceBar(resource: .nectar, value: state.nectar, cap: state.nectarCap)
+            // The cells hold fresh nectar and ripe honey together, so the bar counts both.
+            ResourceBar(resource: .nectar, value: state.nectar + state.waiting(.honey), cap: state.nectarCap)
             ResourceBar(resource: .honey, value: state.honey, cap: state.honeyCap)
+                .modifier(Landing(count: guide.collections))
             ResourceBar(resource: .pollen, value: state.pollen, cap: state.pollenCap)
-            ColonyButton { ResourceBar(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap), width: 104) }
-                // The first week's arrow hangs below it, over the next bar.
-                .zIndex(1)
-            ResourceBar(resource: .royalJelly, value: Double(state.royalJelly), cap: nil, width: 84)
+                .modifier(Landing(count: guide.collections))
+            // The two that change least are small and share a row.
+            HStack(spacing: 6) {
+                ResourceBar(resource: .royalJelly, value: Double(state.royalJelly), cap: nil, width: 58)
+                ColonyButton { ResourceBar(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap), width: 84) }
+            }
+            // The first week's arrow hangs below it.
+            .zIndex(1)
             NectarFlowChip()
         }
+    }
+}
+
+/// A bar swells for a moment when what the player collected lands in it.
+private struct Landing: ViewModifier {
+    let count: Int
+    @State private var isBig = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isBig ? 1.12 : 1, anchor: .trailing)
+            .onChange(of: count) { _, _ in
+                guard !reduceMotion else { return }
+                Task {
+                    // When the pieces flying from the chamber arrive.
+                    try? await Task.sleep(nanoseconds: 650_000_000)
+                    withAnimation(.easeOut(duration: 0.12)) { isBig = true }
+                    try? await Task.sleep(nanoseconds: 160_000_000)
+                    withAnimation(.easeIn(duration: 0.2)) { isBig = false }
+                }
+            }
     }
 }
 

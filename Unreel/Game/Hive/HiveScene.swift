@@ -38,6 +38,10 @@ final class HiveScene: SKScene {
     var onTap: ((HiveTarget) -> Void)?
     /// The player holds a finger on a structure, or taps one while rearranging.
     var onPickUp: ((UUID) -> Void)?
+    /// The player tapped a chamber that has something to collect (HiveCollect.swift).
+    var onCollect: ((Harvest, UUID) -> Void)?
+    /// The bubbles over chambers with something to collect, by the chamber's id.
+    var bubbles: [UUID: CollectBubble] = [:]
     /// The thing being placed moved to another cell, or can or can't stand there any more.
     var onPlacement: ((HivePlacement) -> Void)?
     /// The camera or the thing being placed moved, so overlays must follow. At most once a frame.
@@ -237,6 +241,7 @@ final class HiveScene: SKScene {
             restartBees()
         }
         showQueen()
+        showBubbles(new, animated: old != nil)
         needsRoster = true
         // Now it is known where the chambers are.
         if old == nil { cameraLimitsChanged() }
@@ -287,8 +292,18 @@ final class HiveScene: SKScene {
         let node = StructureNode(kind: item.kind, variant: item.variant)
         stage.addChild(node)
         let width = HiveLayout.halfWidth(item.kind) * 2.6
-        let shade = SKSpriteNode(texture: HiveTextures.shadow, size: CGSize(width: width, height: width * 0.62))
+        // A wide, firm shadow sets each chamber apart from the floor.
+        let shade = SKSpriteNode(texture: HiveTextures.shadow, size: CGSize(width: width * 1.12, height: width * 0.72))
         shadows.addChild(shade)
+        var plot: FootprintMark?
+        if !item.kind.isInstant {
+            let cells = FootprintMark()
+            cells.cellScale = 1.04
+            cells.alpha = 0.5
+            cells.zPosition = -1
+            shadows.addChild(cells)
+            plot = cells
+        }
         var tag: StructureTag?
         var light: SKSpriteNode?
         if !item.kind.isInstant {
@@ -302,11 +317,11 @@ final class HiveScene: SKScene {
             lamp.color = UIColor(red: 1, green: 0.72, blue: 0.30, alpha: 1)
             lamp.colorBlendFactor = 1
             lamp.blendMode = .add
-            lamp.alpha = isAsleep ? HiveScene.lampAlpha : 0
             glows.addChild(lamp)
             light = lamp
+            rest(lamp, of: item.kind, isAsleep: isAsleep, duration: 0)
         }
-        let figure = StructureFigure(kind: item.kind, node: node, shade: shade, tag: tag, light: light, at: item.at)
+        let figure = StructureFigure(kind: item.kind, node: node, shade: shade, plot: plot, tag: tag, light: light, at: item.at)
         figure.stand(at: item.at)
         return figure
     }
@@ -343,6 +358,9 @@ final class HiveScene: SKScene {
             } else {
                 let sprite = StructureNode.sprite(HiveTextures.obstacle(twig.look), on: HiveTextures.smallCanvas)
                 sprite.position = HiveLayout.point(twig.at)
+                // Small and quiet: something to tidy up one day, not something to look at.
+                sprite.setScale(0.86)
+                sprite.alpha = 0.82
                 sprite.zPosition = HiveLayout.depth(sprite.position.y)
                 stage.addChild(sprite)
                 figure = TwigFigure(node: sprite, at: twig.at)
@@ -494,8 +512,28 @@ final class HiveScene: SKScene {
         let duration = animated ? 1.2 : 0
         fade(night, to: asleep ? 0.62 : 0, duration)
         for figure in figures.values {
-            if let light = figure.light { fade(light, to: asleep ? HiveScene.lampAlpha : 0, duration) }
+            if let light = figure.light { rest(light, of: figure.kind, isAsleep: asleep, duration: duration) }
         }
+    }
+
+    /// A chamber's light: on at night, off by day. The Queen's Chamber keeps a soft warm glow
+    /// by day that slowly breathes, so the eye finds the heart of the hive first.
+    private func rest(_ light: SKSpriteNode, of kind: StructureKind, isAsleep: Bool, duration: TimeInterval) {
+        light.removeAllActions()
+        guard kind == .queensChamber, !isAsleep else {
+            fade(light, to: isAsleep ? HiveScene.lampAlpha : 0, duration)
+            return
+        }
+        guard snapshot?.reduceMotion != true else {
+            fade(light, to: 0.2, duration)
+            return
+        }
+        let up = SKAction.fadeAlpha(to: 0.3, duration: 1.6)
+        let down = SKAction.fadeAlpha(to: 0.14, duration: 1.6)
+        up.timingMode = .easeInEaseOut
+        down.timingMode = .easeInEaseOut
+        light.run(SKAction.sequence([SKAction.fadeAlpha(to: 0.14, duration: duration),
+                                     SKAction.repeatForever(SKAction.sequence([up, down]))]))
     }
 
     private func fade(_ node: SKNode, to alpha: CGFloat, _ duration: TimeInterval) {
@@ -520,6 +558,7 @@ final class HiveScene: SKScene {
             figure.bar?.setScale(scale)
         }
         for twig in twigs.values { twig.bar?.setScale(scale) }
+        for bubble in bubbles.values { bubble.setScale(scale) }
     }
 
     // MARK: Taps
@@ -549,8 +588,10 @@ final class HiveScene: SKScene {
             // A tap beside the thing being placed moves it there, for those who can't drag.
             let hex = HiveLayout.hex(at: p)
             if !Balance.footprint(placement.kind).contains(where: { $0 + placement.at == hex }) { moveGhost(toward: p) }
+        } else if !isRearranging, let (what, id) = bubble(at: p) {
+            onCollect?(what, id)
         } else if let id = structure(at: p) {
-            if isRearranging { onPickUp?(id) } else { onTap?(.structure(id)) }
+            if isRearranging { onPickUp?(id) } else if let bubble = bubbles[id], !bubble.isBlocked { onCollect?(bubble.what, id) } else { onTap?(.structure(id)) }
         } else if !isRearranging, let id = twig(at: p) {
             onTap?(.obstacle(id))
         }

@@ -94,6 +94,10 @@ final class GameStore: ObservableObject {
     @discardableResult
     func clear(_ obstacle: Obstacle) -> GameState.BuildBlock? { act { s, _ in s.clear(obstacle.id) } }
 
+    /// Carries what waits in a chamber to the stores. Returns how much was moved.
+    @discardableResult
+    func collect(_ what: Harvest) -> Double { act { s, _ in s.collect(what) } }
+
     /// Finishes a build at once for one royal jelly (`free` is for the intro).
     @discardableResult
     func finishNow(_ build: Build, free: Bool = false) -> Bool {

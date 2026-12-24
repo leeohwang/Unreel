@@ -99,7 +99,8 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(s.pollenCap, 60 + 120)
         XCTAssertEqual(s.level(.honeyStores), 2)
         // Clearing a twig takes a builder team and pays pollen.
-        XCTAssertEqual(s.obstacles?.count, 36)
+        XCTAssertEqual(s.obstacles?.count, Balance.startingObstacleCount)
+        XCTAssertTrue(s.obstacles!.allSatisfy { $0.at.distance(to: .zero) >= Balance.obstacleInnerRing })
         let twig = s.obstacles![0]
         XCTAssertFalse(s.fits(.wall, at: twig.at))
         XCTAssertNil(s.clear(twig.id))
@@ -107,7 +108,7 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(s.clear(s.obstacles![1].id), .noFreeBuilders)
         let events = s.advance(to: at(5, 9, 2), calendar: cal)
         XCTAssertEqual(events, [.cleared(pollen: 5)])
-        XCTAssertEqual(s.obstacles?.count, 35)
+        XCTAssertEqual(s.obstacles?.count, Balance.startingObstacleCount - 1)
         XCTAssertTrue(s.fits(.wall, at: twig.at))
         XCTAssertEqual(s.freeBuilderTeams, 1)
     }

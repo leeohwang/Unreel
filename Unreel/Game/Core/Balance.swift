@@ -131,7 +131,10 @@ enum Balance {
         .broodNursery: Hex(2, 2), .ripeningGallery: Hex(-2, -3),
     ]
 
-    /// Twigs, pebbles and leaves on the outer rings. The same for every new hive.
+    /// Twigs, pebbles and leaves near the comb's edge, well away from the chambers, so the
+    /// middle of the hive stays clear. The same for every new hive.
+    static let startingObstacleCount = 24
+    static let obstacleInnerRing = 8
     static var startingObstacles: [Obstacle] {
         var out: [Obstacle] = []
         var seed: UInt64 = 0x9E3779B97F4A7C15
@@ -141,13 +144,13 @@ enum Balance {
         }
         var taken = Set<Hex>()
         var tries = 0
-        while out.count < 36, tries < 2000 {
+        while out.count < startingObstacleCount, tries < 2000 {
             tries += 1
             let q = next() % (2 * combRadius + 1) - combRadius
             let r = next() % (2 * combRadius + 1) - combRadius
             let hex = Hex(q, r)
             let ring = hex.distance(to: .zero)
-            guard ring >= 6, ring <= combRadius, hex.distance(to: gate) > gateClearance + 1, !taken.contains(hex) else { continue }
+            guard ring >= obstacleInnerRing, ring <= combRadius, hex.distance(to: gate) > gateClearance + 1, !taken.contains(hex) else { continue }
             taken.insert(hex)
             out.append(Obstacle(look: next() % 3, at: hex))
         }

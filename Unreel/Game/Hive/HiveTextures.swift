@@ -283,4 +283,71 @@ enum HiveTextures {
             body(HiveStructureArt(brush: brush))
         }
     }
+
+    // MARK: Collecting
+
+    /// Honey or pollen on its own, for bubbles and for the pieces that fly to the bars.
+    static func harvestIcon(_ what: Harvest) -> SKTexture {
+        cached("collect-icon-\(what.rawValue)") {
+            draw(CGSize(width: 48, height: 48)) { brush in
+                brush.cg.translateBy(x: 24, y: 24)
+                drawHarvest(what, with: brush, gray: false)
+            }
+        }
+    }
+
+    /// The bubble over a chamber with something to collect: a pale plate with a tail, and the
+    /// thing itself. Red-rimmed when the chamber is full, gray while the stores have no room.
+    static func bubble(_ what: Harvest, isFull: Bool, isBlocked: Bool) -> SKTexture {
+        let size = CollectBubble.size
+        return cached("collect-bubble-\(what.rawValue)-\(isFull ? 1 : 0)\(isBlocked ? 1 : 0)") {
+            draw(CGSize(width: size.width * 2, height: size.height * 2)) { brush in
+                brush.cg.scaleBy(x: 2, y: 2)
+                let plate = CGMutablePath()
+                plate.addRoundedRect(in: CGRect(x: 3, y: 3, width: size.width - 6, height: size.width - 6), cornerWidth: 15, cornerHeight: 15)
+                let tail = CGMutablePath()
+                tail.move(to: CGPoint(x: size.width / 2 - 9, y: size.width - 5))
+                tail.addLine(to: CGPoint(x: size.width / 2, y: size.height - 2))
+                tail.addLine(to: CGPoint(x: size.width / 2 + 9, y: size.width - 5))
+                tail.closeSubpath()
+                let rim: HiveInk = isBlocked ? HiveInk(0.36, 0.33, 0.30) : isFull ? HiveInk(0.84, 0.20, 0.14) : .ink
+                let face: HiveInk = isBlocked ? HiveInk(0.80, 0.78, 0.74) : HiveInk(1.0, 0.98, 0.90)
+                for shape in [tail, plate] { brush.stroke(shape, rim, isFull && !isBlocked ? 6 : 5) }
+                brush.fill(tail, face.darker(0.08))
+                brush.shade(plate, face, face.darker(0.10))
+                brush.cg.translateBy(x: size.width / 2, y: size.width / 2)
+                brush.cg.scaleBy(x: 0.86, y: 0.86)
+                drawHarvest(what, with: brush, gray: isBlocked)
+            }
+        }
+    }
+
+    /// Drawn around the origin, about 40 points across.
+    private static func drawHarvest(_ what: Harvest, with brush: HiveBrush, gray: Bool) {
+        func tone(_ ink: HiveInk) -> HiveInk {
+            guard gray else { return ink }
+            let v = ink.r * 0.4 + ink.g * 0.45 + ink.b * 0.15
+            return HiveInk(v, v * 0.97, v * 0.92, ink.a)
+        }
+        switch what {
+        case .honey:
+            // A capped cell of honey: a fat hexagon with a shine.
+            let points = (0..<6).map { i -> CGPoint in
+                let angle = (CGFloat(i) * 60 + 30) * .pi / 180
+                return CGPoint(x: 19 * cos(angle), y: 19 * sin(angle))
+            }
+            let cell = brush.polygon(points)
+            brush.shade(cell, tone(HiveInk(1.0, 0.76, 0.18)), tone(HiveInk(0.93, 0.52, 0.06)))
+            brush.stroke(cell, tone(HiveInk(0.45, 0.22, 0.03)), 3)
+            brush.fill(brush.oval(CGPoint(x: -6, y: -8), 11, 6), HiveInk(1, 1, 1, 0.75))
+        case .pollen:
+            // Three balls of pollen, as a forager carries them.
+            for (x, y, w) in [(-9.0, 7.0, 20.0), (10.0, 6.0, 19.0), (0.0, -9.0, 21.0)] {
+                let ball = brush.oval(CGPoint(x: CGFloat(x), y: CGFloat(y)), CGFloat(w), CGFloat(w))
+                brush.shade(ball, tone(HiveInk(1.0, 0.90, 0.30)), tone(HiveInk(0.96, 0.66, 0.10)))
+                brush.stroke(ball, tone(HiveInk(0.50, 0.30, 0.04)), 2.4)
+                brush.fill(brush.oval(CGPoint(x: CGFloat(x) - 4, y: CGFloat(y) - 5), 7, 4), HiveInk(1, 1, 1, 0.7))
+            }
+        }
+    }
 }

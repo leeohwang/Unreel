@@ -45,6 +45,8 @@ import UIKit
 /// The parts of the hive screen a tutorial can allow, one by one.
 enum HiveControl: Hashable {
     case buildButton, chambersButton, recenterButton, gear
+    /// The season's button. Only for pointing at.
+    case seasonButton
     /// Panning and zooming.
     case camera
     /// One line of the build list.
@@ -167,6 +169,7 @@ final class HiveGuide: ObservableObject {
     private init() {
         scene.onTap = { [weak self] target in self?.tapped(target) }
         scene.onPickUp = { [weak self] id in self?.startMoving(id) }
+        scene.onCollect = { [weak self] what, id in self?.collect(what, from: id) }
         scene.onPlacement = { [weak self] placement in self?.placementChanged(placement) }
         scene.onFirstFrame = { [weak self] in self?.hasDrawn = true }
         scene.onViewChange = { [weak self] in self?.tracker.revision += 1 }
@@ -215,6 +218,54 @@ final class HiveGuide: ObservableObject {
             if allows(.obstacle(id)) { openSheet = .obstacle(id) }
         }
     }
+
+    // MARK: Collecting
+
+    private let collectFeedback = UIImpactFeedbackGenerator(style: .medium)
+    /// Counts up with every collection, so the screen can react (the bars pulse).
+    @Published private(set) var collections = 0
+    /// Set once the player has collected anything at all: the arrow that teaches it goes away.
+    @Published private(set) var hasCollected = UserDefaults.standard.bool(forKey: HiveGuide.collectedKey)
+    private static let collectedKey = "nectar.hasCollected"
+
+    /// The player tapped a chamber with something to collect, or its bubble.
+    private func collect(_ what: Harvest, from id: UUID) {
+        guard openSheet == nil, placement == nil, allowed == nil else { return }
+        let game = GameStore.shared
+        let moved = game.collect(what)
+        guard moved >= 0.5 else {
+            if game.state.waiting(what) >= 1 {
+                scene.refuse(id)
+                notice = what == .honey ? String(localized: "Honey Stores full") : String(localized: "No room for pollen")
+            }
+            return
+        }
+        collectFeedback.impactOccurred()
+        scene.collected(what, amount: moved, from: id)
+        collections += 1
+        if !hasCollected {
+            hasCollected = true
+            UserDefaults.standard.set(true, forKey: HiveGuide.collectedKey)
+        }
+    }
+
+    /// Season rewards the player has already been pointed at (they opened the season screen).
+    @Published private(set) var seasonClaimsSeen = UserDefaults.standard.integer(forKey: HiveGuide.seasonSeenKey)
+    private static let seasonSeenKey = "nectar.seasonClaimsSeen"
+
+    /// The season screen was opened with this many rewards to claim.
+    func sawSeason(claims: Int) { setSeasonSeen(claims) }
+    /// Claimed rewards no longer count as seen, so the next new one gets its arrow.
+    func seasonClaimsChanged(to count: Int) { if count < seasonClaimsSeen { setSeasonSeen(count) } }
+
+    private func setSeasonSeen(_ count: Int) {
+        guard count != seasonClaimsSeen else { return }
+        seasonClaimsSeen = count
+        UserDefaults.standard.set(count, forKey: HiveGuide.seasonSeenKey)
+    }
+
+    /// The top of the bubble for `what` on the screen, if one shows.
+    func bubblePoint(for what: Harvest) -> CGPoint? { scene.bubbleTop(of: what).map { scene.viewPoint($0) } }
 
     func openBuildList() {
         guard allows(.buildButton) else { return }
