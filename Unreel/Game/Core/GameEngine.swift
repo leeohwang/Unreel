@@ -65,7 +65,7 @@ extension GameState {
 
     func buildSpeed(at date: Date, calendar: Calendar = .current) -> Double {
         vigorMultiplier(at: date, calendar: calendar) * (nightShiftActive(at: date) ? Balance.nightShiftMultiplier : 1)
-            * buildMultiplier(roster(at: date, calendar: calendar))
+            * buildMultiplier(roster(at: date, calendar: calendar)) * swarmBoost(.building)
     }
 
     var ripenPerHourBase: Double {
@@ -106,6 +106,7 @@ extension GameState {
         var events: [GameEvent] = []
         migrate()
         guard now > clock else { return events }
+        let before = clock
 
         // Missed days are settled first, from the honey there was when they were missed.
         settleStreak(upTo: now, calendar: calendar, events: &events)
@@ -147,7 +148,7 @@ extension GameState {
 
             // Receivers ripen nectar into honey. Waiting foragers unload as room appears.
             let pool = nectar + nectarWaiting
-            let ripened = max(0, min(pool, ripenPerHourBase * vigorNow * ripenMultiplier(roster) * hours, honeyCap - honey))
+            let ripened = max(0, min(pool, ripenPerHourBase * vigorNow * ripenMultiplier(roster) * swarmBoost(.ripening) * hours, honeyCap - honey))
             honey += ripened
             tally.honeyRipened += ripened
             settleNectar(pool - ripened)
@@ -155,7 +156,7 @@ extension GameState {
             // Locked hours become pollen.
             if let since = lockOnSince, until > since {
                 let lockedHours = until.timeIntervalSince(max(clock, since)) / 3600
-                let earned = max(0, min(lockedHours * Balance.pollenPerLockedHour, pollenCap - pollen))
+                let earned = max(0, min(lockedHours * Balance.pollenPerLockedHour * swarmBoost(.pollen), pollenCap - pollen))
                 pollen += earned
                 tally.pollenEarned += earned
             }
@@ -163,7 +164,7 @@ extension GameState {
             // Nurses raise brood on pollen.
             let nursery = level(.broodNursery)
             if nursery > 0, bees < beeCap, pollen > 0 {
-                let rate = Balance.hatchPerHourPerNurseryLevel * Double(nursery) * vigorNow * hatchMultiplier(roster)
+                let rate = Balance.hatchPerHourPerNurseryLevel * Double(nursery) * vigorNow * hatchMultiplier(roster) * swarmBoost(.hatching)
                 let raised = min(rate * hours, pollen / Balance.pollenPerBee, Double(beeCap - bees) - broodProgress)
                 if raised > 0 {
                     pollen -= raised * Balance.pollenPerBee
@@ -195,6 +196,7 @@ extension GameState {
         clock = now
         if let n = nightShift, n.end <= now { nightShift = nil }
         settleWeek(now: now, calendar: calendar)
+        settleSwarm(from: before, now: now, calendar: calendar)
         sweepFieldGuide(now: now, calendar: calendar)
         return events
     }
@@ -554,7 +556,7 @@ extension GameState {
                 if habits[h].run % 7 == 0 { pay += Balance.habitWeekBonusNectar }
             }
         }
-        pay *= 1 + foragerBonus(at: now, calendar: calendar)
+        pay *= (1 + foragerBonus(at: now, calendar: calendar)) * swarmBoost(.nectar)
         pay = pay.rounded()
         tasks[i].completedAt = now
         tasks[i].nectarPaid = pay
@@ -587,6 +589,7 @@ extension GameState {
             streak.milestonesPaid.append(streak.count)
             royalJelly += Balance.royalJellyPerMilestone
         }
+        sendSwarmScouts(now: now, calendar: calendar)
     }
 
     /// A streak milestone reached today that the hive screen should celebrate, if any.
@@ -637,7 +640,7 @@ extension GameState {
         journal.append(JournalEntry(day: today, wentWell: wentWell, gotInTheWay: gotInTheWay, sealedAt: now))
         markAction(now: now, calendar: calendar)
         var pay = Balance.nectar(for: .proven, plannedAhead: false)
-        pay = (pay * (1 + foragerBonus(at: now, calendar: calendar))).rounded()
+        pay = (pay * (1 + foragerBonus(at: now, calendar: calendar)) * swarmBoost(.nectar)).rounded()
         return sendForagers(nectar: pay, title: "Evening journal", now: now, tripMinutes: tripMinutes)
     }
 

@@ -342,6 +342,8 @@ struct GameState: Codable, Equatable {
     var fieldGuide: [String: Date]?
     /// Entries the player has opened.
     var fieldGuideRead: [String]?
+    /// Swarming: the house hunt, the homes' lasting perks and the daughter colonies (Swarm.swift).
+    var swarm: SwarmState?
 
     /// A new hive: the four starting chambers stand in the middle of the comb, with
     /// twigs, pebbles and leaves scattered further out, and the intro still to come.
@@ -365,7 +367,7 @@ struct GameState: Codable, Equatable {
 
     /// Several Nectar Cells or Honey Stores add their room together.
     var nectarCap: Double { max(Balance.nectarCap(cellsLevel: 1), built(.nectarCells).reduce(0) { $0 + Balance.nectarCap(cellsLevel: $1.level) }) }
-    var honeyCap: Double { max(Balance.honeyCap(storesLevel: 1), built(.honeyStores).reduce(0) { $0 + Balance.honeyCap(storesLevel: $1.level) }) }
+    var honeyCap: Double { max(Balance.honeyCap(storesLevel: 1), built(.honeyStores).reduce(0) { $0 + Balance.honeyCap(storesLevel: $1.level) }) * swarmBoost(.honeyRoom) }
     var pollenCap: Double {
         Balance.pollenCap(nurseryLevel: level(.broodNursery)) + built(.pollenPantry).reduce(0) { $0 + Balance.pantryPollen(level: $1.level) }
     }
