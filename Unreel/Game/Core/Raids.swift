@@ -81,12 +81,8 @@ enum RaidBalance {
 extension GameState {
     // MARK: Defence
 
-    /// Bees on guard duty. A stand-in until bee roles exist: none below Queen's Chamber 3,
-    /// then one bee in eight, with room for four per Guard Post level.
-    var raidGuardCount: Int {
-        guard level(.queensChamber) >= 3 else { return 0 }
-        return min(bees / 8, 4 * guardStrength)
-    }
+    /// Bees on guard duty: the guards of the colony's roster (Roles.swift).
+    var raidGuardCount: Int { guardBees }
 
     /// Cells of the chambers wasps are after.
     private var storeCells: [Hex] {

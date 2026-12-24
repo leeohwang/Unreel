@@ -144,6 +144,13 @@ extension GameState {
         if roster.count(.forager) > ages.filter({ $0.age >= foragerAge }).reduce(0, { $0 + $1.count }) { ids.append("life-flexible") }
         if (retiredSinceReport ?? 0) > 0 { ids.append("life-span") }
 
+        // The meadow and the week's raid (Meadow.swift, Week.swift).
+        if let meadow {
+            for patch in meadow.patches where patch.isFound { ids.append(patch.flower.guideID) }
+            if meadow.scouts.values.contains(where: { $0.dancesRead > 0 }) { ids.append("behavior-waggle") }
+        }
+        if week?.lastRaid != nil { ids.append("behavior-raid") }
+
         if !trips.isEmpty { ids.append("behavior-constancy") }
         if nectar > 0 { ids.append("behavior-trophallaxis") }
         if nectarWaiting > 0.5 { ids.append("behavior-tremble") }

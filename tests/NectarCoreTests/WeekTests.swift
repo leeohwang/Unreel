@@ -166,7 +166,9 @@ final class WeekTests: XCTestCase {
         var s = hive()
         // The honey stores stand at (-4, 2).
         add(&s, .guardPost, level: 1, at: Hex(-4, 5))
-        XCTAssertEqual(s.raidDefence.total, 4)
+        // The post's own points, plus one for each bee on guard (Roles.swift).
+        XCTAssertEqual(s.raidDefence.posts, 4)
+        XCTAssertEqual(s.raidDefence.total, 4 + s.guardBees)
         XCTAssertEqual(s.raidDefence.idlePosts, 0)
         s.advance(to: at(6, 10), calendar: cal)
         s.nectar = 100
@@ -182,17 +184,18 @@ final class WeekTests: XCTestCase {
     func testAFarPostCountsHalfAndWallsCutTheLoss() {
         var s = hive()
         add(&s, .guardPost, level: 1, at: Hex(8, -10))
-        XCTAssertEqual(s.raidDefence.total, 2)
+        XCTAssertEqual(s.raidDefence.posts, 2)
         XCTAssertEqual(s.raidDefence.idlePosts, 1)
         s.nectar = 100
-        // Half the wasps get through: half of ten percent.
-        XCTAssertEqual(s.raidLoss(wasps: 4), 5)
+        // Twice as many wasps as the defence holds, so half get through: half of ten percent.
+        let wasps = s.raidDefence.total * 2
+        XCTAssertEqual(s.raidLoss(wasps: wasps), 5)
         // Ten wall pieces by the honey stores cut the cap by 30 percent.
         let ring = [Hex(-5, 2), Hex(-5, 3), Hex(-4, 4), Hex(-3, 4), Hex(-2, 2), Hex(-3, 0), Hex(-4, 1), Hex(-2, 1), Hex(-5, 4), Hex(-2, 3)]
         for hex in ring { add(&s, .wall, level: 1, at: hex) }
         add(&s, .wall, level: 1, at: Hex(9, 0))
         XCTAssertEqual(s.raidDefence.walls, 10)
-        XCTAssertEqual(s.raidLoss(wasps: 4), 3)
+        XCTAssertEqual(s.raidLoss(wasps: wasps), 3)
     }
 
     func testAnAbsentHiveIsNotRaided() {

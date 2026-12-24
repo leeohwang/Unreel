@@ -312,7 +312,7 @@ struct HiveScreen: View {
             Button("Skip 8 hours") { game.debugSkip(hours: 8) }
             Button("Wasps land in 8 seconds") { game.debugRaid() }
             Button("Play wasp raid") {
-                guide.focus(on: .zero)
+                guide.focus(on: Hex(1, -2), zoom: 1)
                 guide.playRaid(wasps: 5) {}
             }
             Button("Reset hive", role: .destructive) {

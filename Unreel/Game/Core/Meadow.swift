@@ -237,9 +237,9 @@ extension GameState {
     }
 
     /// The scouts this hive has, in the order they joined. Every hive has its first scout;
-    /// more come with the Queen's Chamber. (The bee roles work replaces this head count.)
+    /// more come as bees grow old enough to scout (Roles.swift).
     var scouts: [ScoutProfile] {
-        let count = min(ScoutProfile.all.count, max(1, level(.queensChamber)) + 1)
+        let count = min(ScoutProfile.all.count, max(1, scoutBees))
         return Array(ScoutProfile.all.prefix(count))
     }
 
