@@ -26,14 +26,14 @@ private struct GameTabBar: View {
     var body: some View {
         HStack(spacing: 4) {
             item(.hive, "hexagon.fill", Text("Hive"))
-            item(.today, "checklist", Text("Today")).hiveFrame(.todayTab)
+            item(.today, "checklist", Text("Today")).hiveFrame(.todayTab).explores(.today)
                 .overlay(alignment: .topTrailing) {
                     if todayLeft > 0, tab != .today {
                         CountBadge(count: todayLeft).offset(x: 2, y: -8).allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
-            item(.journal, "book.closed.fill", Text("Journal"))
-            item(.instagram, "paperplane.fill", Text("Instagram"))
+            item(.journal, "book.closed.fill", Text("Journal")).explores(.journal)
+            item(.instagram, "paperplane.fill", Text("Instagram")).explores(.instagram)
         }
         .padding(4)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(GameUI.Palette.edge.opacity(0.88)))

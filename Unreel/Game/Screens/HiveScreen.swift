@@ -118,7 +118,9 @@ struct HiveScreen: View {
             .padding(.top, 12)
             .padding(.bottom, 6)
             if guide.placement != nil { PlacingControls() }
-            NextActionArrow(canShow: canShowEvents && !isPlacing && guide.allowed == nil && game.state.introDone && !firstWeek.isReading)
+            NextActionArrow(canShow: canShowEvents && !isPlacing && !isGearOpen && guide.allowed == nil && game.state.introDone
+                                && !firstWeek.isReading && IntroDirector.shared.mode == .off,
+                            canBuildNow: canBuildNow)
             if isGearOpen { gearPanel }
         }
         .onChange(of: gearMustClose) { _, must in
@@ -187,6 +189,7 @@ struct HiveScreen: View {
             .disabled(!guide.allows(.buildButton))
             .accessibilityLabel(Text("Build"))
             .hiveFrame(.buildButton)
+            .hiveFrame(.explore(.build))
         }
         .dynamicTypeSize(.large)
     }
@@ -206,8 +209,8 @@ struct HiveScreen: View {
             // In a hive's first week each arrives on its day.
             if game.state.introDone {
                 HStack(spacing: 8) {
-                    if game.state.unlocked(.dance) { MeadowButton().firstWeekSpotlight(.dance).firstWeekSpotlight(.scouts) }
-                    SeasonButton().firstWeekSpotlight(.season)
+                    if game.state.unlocked(.dance) { MeadowButton().firstWeekSpotlight(.dance).firstWeekSpotlight(.scouts).explores(.meadow) }
+                    SeasonButton().firstWeekSpotlight(.season).explores(.season)
                 }
             }
             tools
@@ -491,6 +494,7 @@ private struct HiveGearPanel: View {
                         game.clearEvents()
                         onReset()
                     }
+                    debugItem("Arrows: forget what I tried") { guide.debugForgetExplored() }
                 }
             }
         }
@@ -518,49 +522,5 @@ private struct Breathing: ViewModifier {
             let t = timeline.date.timeIntervalSinceReferenceDate
             content.scaleEffect(isOn ? 1 + 0.045 * (0.5 + 0.5 * sin(t * 3.2)) : 1, anchor: .bottom)
         }
-    }
-}
-
-/// The one bouncing arrow of the hive screen. Like a base builder's, it is not always
-/// there: it points at something the player has not done yet (collecting, the first times
-/// a bubble shows) or has not seen yet (a season reward that just became claimable), and
-/// goes away for good once they have.
-private struct NextActionArrow: View {
-    let canShow: Bool
-    @EnvironmentObject private var game: GameStore
-    @ObservedObject private var guide = HiveGuide.shared
-
-    var body: some View {
-        HiveOverlay {
-            if canShow, let tip {
-                if tip.y >= IntroArrow.size.height {
-                    IntroArrow().position(x: tip.x, y: tip.y - IntroArrow.size.height / 2)
-                } else {
-                    // No room above, as over a tall Queen's Chamber: point at the bubble from its left.
-                    IntroArrow().rotationEffect(.degrees(-90))
-                        .position(x: tip.x - CollectBubble.size.width / 2 - 4 - IntroArrow.size.height / 2,
-                                  y: tip.y + 6 + CollectBubble.size.width / 2)
-                }
-            }
-        }
-        .allowsHitTesting(false)
-        .onChange(of: seasonClaims, initial: true) { _, count in guide.seasonClaimsChanged(to: count) }
-    }
-
-    private var seasonClaims: Int {
-        game.state.seasonOpen ? game.seasonProgress?.claimable.count ?? 0 : 0
-    }
-
-    private var tip: CGPoint? {
-        let state = game.state
-        if !guide.hasCollected {
-            for what in Harvest.allCases where state.showsCollect(what) && !state.storesFull(for: what) {
-                if let point = guide.bubblePoint(for: what) { return point }
-            }
-        }
-        if seasonClaims > guide.seasonClaimsSeen, let frame = guide.frames[.seasonButton], frame.width > 1 {
-            return CGPoint(x: frame.midX, y: frame.minY - 2)
-        }
-        return nil
     }
 }

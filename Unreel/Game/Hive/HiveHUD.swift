@@ -87,6 +87,7 @@ struct HiveHUD<Week: View>: View {
             HStack(spacing: 6) {
                 ResourceBar(resource: .royalJelly, value: Double(state.royalJelly), cap: nil, width: 58)
                 ColonyButton { ResourceBar(resource: .bees, value: Double(state.bees), cap: Double(state.beeCap), width: 84) }
+                    .explores(.colony)
             }
             // The first week's arrow hangs below it.
             .zIndex(1)

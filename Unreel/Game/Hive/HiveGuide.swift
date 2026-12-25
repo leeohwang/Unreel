@@ -47,6 +47,8 @@ enum HiveControl: Hashable {
     case buildButton, chambersButton, recenterButton, gear
     /// The season's button. Only for pointing at.
     case seasonButton
+    /// Something a new player should try, for the arrow that leads them to it (HiveExplore.swift).
+    case explore(ExploreFeature)
     /// Panning and zooming.
     case camera
     /// One line of the build list.
@@ -243,11 +245,56 @@ final class HiveGuide: ObservableObject {
         collectFeedback.impactOccurred()
         scene.collected(what, amount: moved, from: id)
         collections[what, default: 0] += 1
+        markExplored(.collect)
         if !hasCollected {
             hasCollected = true
             UserDefaults.standard.set(true, forKey: HiveGuide.collectedKey)
         }
     }
+
+    // MARK: Exploring
+
+    /// The features the player has tried at least once. Their arrows never come back.
+    @Published private(set) var explored: Set<String> = Set(UserDefaults.standard.stringArray(forKey: HiveGuide.exploredKey) ?? [])
+    /// On how many visits each feature's arrow has shown. After a few it gives up.
+    private var exploreVisits: [String: Int] = (UserDefaults.standard.dictionary(forKey: HiveGuide.exploreVisitsKey) as? [String: Int]) ?? [:]
+    /// The features whose arrow has shown since the app started.
+    private var exploreShownNow: Set<ExploreFeature> = []
+    private static let exploredKey = "nectar.explored"
+    private static let exploreVisitsKey = "nectar.exploreVisits"
+    static let exploreVisitLimit = 4
+
+    func hasExplored(_ feature: ExploreFeature) -> Bool { explored.contains(feature.rawValue) }
+
+    /// The player used the feature: its arrow is gone for good.
+    func markExplored(_ feature: ExploreFeature) {
+        guard !explored.contains(feature.rawValue) else { return }
+        explored.insert(feature.rawValue)
+        UserDefaults.standard.set(Array(explored), forKey: HiveGuide.exploredKey)
+    }
+
+    /// Whether the arrow may still point at `feature`: not tried yet, and not ignored on too many visits.
+    func mayPoint(at feature: ExploreFeature) -> Bool {
+        !hasExplored(feature) && (exploreShownNow.contains(feature) || exploreVisits[feature.rawValue, default: 0] < HiveGuide.exploreVisitLimit)
+    }
+
+    /// The arrow is showing at `feature`. Counted once per run of the app.
+    func arrowShown(at feature: ExploreFeature) {
+        guard exploreShownNow.insert(feature).inserted else { return }
+        exploreVisits[feature.rawValue, default: 0] += 1
+        UserDefaults.standard.set(exploreVisits, forKey: HiveGuide.exploreVisitsKey)
+    }
+
+    #if DEBUG
+    /// Debug builds only: every arrow may show again, as for a new player.
+    func debugForgetExplored() {
+        explored = []
+        exploreVisits = [:]
+        exploreShownNow = []
+        hasCollected = false
+        for key in [HiveGuide.exploredKey, HiveGuide.exploreVisitsKey, HiveGuide.collectedKey] { UserDefaults.standard.removeObject(forKey: key) }
+    }
+    #endif
 
     /// Season rewards the player has already been pointed at (they opened the season screen).
     @Published private(set) var seasonClaimsSeen = UserDefaults.standard.integer(forKey: HiveGuide.seasonSeenKey)
@@ -271,6 +318,7 @@ final class HiveGuide: ObservableObject {
         guard allows(.buildButton) else { return }
         cancelPlacement(force: true)
         setRearranging(false)
+        if GameStore.shared.state.introDone { markExplored(.build) }
         openSheet = .buildList
     }
 

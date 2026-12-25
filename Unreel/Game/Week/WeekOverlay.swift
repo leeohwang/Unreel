@@ -23,7 +23,7 @@ struct WeekOverlay: View {
         HStack(spacing: 6) {
             if state.introDone {
                 // In a hive's first week each arrives on its own day.
-                if state.unlocked(.weeklyGoal) { goalChip.firstWeekSpotlight(.weeklyGoal, below: true) }
+                if state.unlocked(.weeklyGoal) { goalChip.firstWeekSpotlight(.weeklyGoal, below: true).explores(.goal) }
                 if let raid = state.raidComing, state.unlocked(.raids) { raidChip(raid).firstWeekSpotlight(.raids, below: true) }
             }
         }

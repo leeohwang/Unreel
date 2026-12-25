@@ -17,9 +17,16 @@ struct IntroPointerLayer: View {
                 if !shell.showInstagram, case .act(let line, let pointers, let showsHand) = director.scene {
                     HiveOverlay {
                         ForEach(pointers, id: \.self) { pointer in
-                            let end = tip(of: pointer, screen: screen, bottom: safe.bottom)
-                            IntroArrow()
-                                .position(x: min(max(end.x, 26), max(screen.width - 26, 26)), y: end.y - IntroArrow.size.height / 2)
+                            // No arrow until the thing it points at is on the screen: an arrow
+                            // in a guessed place points at the wrong button.
+                            if let end = tip(of: pointer, screen: screen, bottom: safe.bottom) {
+                                IntroArrow()
+                                    .position(x: min(max(end.x, 26), max(screen.width - 26, 26)), y: end.y - IntroArrow.size.height / 2)
+                                    // An arrow is where its target is, at once. When the target changes
+                                    // the old arrow must not fade out or slide over the old button.
+                                    .transition(.identity)
+                                    .transaction { $0.animation = nil }
+                            }
                         }
                         if showsHand, let spot = HiveGuide.shared.placementPoint {
                             IntroHand().position(x: spot.x + 14, y: spot.y + 62)
@@ -57,15 +64,18 @@ struct IntroPointerLayer: View {
     }
 
     /// Where the tip of an arrow goes, in the coordinates of `HiveOverlay`.
-    private func tip(of pointer: IntroPointer, screen: CGSize, bottom: CGFloat) -> CGPoint {
+    private func tip(of pointer: IntroPointer, screen: CGSize, bottom: CGFloat) -> CGPoint? {
         let guide = HiveGuide.shared
         switch pointer {
         case .buildButton:
+            // The build list covers the button while it is open.
+            guard guide.openSheet == nil else { return nil }
             return top(of: .buildButton) ?? CGPoint(x: screen.width - 49, y: screen.height - bottom - 100)
         case .confirm:
-            return top(of: .confirmPlacement) ?? CGPoint(x: screen.width / 2, y: screen.height / 2)
+            return top(of: .confirmPlacement)
         case .structure(let id, _):
-            guard let top = guide.screenPoint(for: id) else { return CGPoint(x: screen.width / 2, y: screen.height / 2) }
+            // Its sheet covers it once it is open.
+            guard guide.openSheet == nil, let top = guide.screenPoint(for: id) else { return nil }
             // Above the countdown while builders are at work.
             return game.state.build(for: id) == nil ? top : CGPoint(x: top.x, y: top.y - 24)
         case .todayTab:
@@ -87,10 +97,8 @@ struct IntroPointerLayer: View {
     /// Things in a sheet. When the guide knows where one is, the arrow points at
     /// it, or at the bottom of the screen if it has to be scrolled up. Otherwise the arrow
     /// points into the sheet from above, and the bright outline in the sheet does the rest.
-    private func inSheet(_ control: HiveControl, screen: CGSize) -> CGPoint {
-        guard let frame = HiveGuide.shared.frames[control], frame.width > 1 else {
-            return CGPoint(x: screen.width / 2, y: screen.height * 0.5 + 16)
-        }
+    private func inSheet(_ control: HiveControl, screen: CGSize) -> CGPoint? {
+        guard HiveGuide.shared.openSheet != nil, let frame = HiveGuide.shared.frames[control], frame.width > 1 else { return nil }
         // To the right, where it covers no text.
         return CGPoint(x: frame.minX + frame.width * 0.84, y: min(max(frame.minY + 6, 76), screen.height - 30))
     }
