@@ -3,22 +3,42 @@ import SwiftUI
 /// The tick and the cross that float over the thing being placed.
 struct PlacingControls: View {
     @ObservedObject private var guide = HiveGuide.shared
+    @ObservedObject private var intro = IntroDirector.shared
 
     var body: some View {
         HiveOverlay {
             if let placement = guide.placement, let point = guide.placementPoint {
-                let screen = guide.scene.size
                 HStack(spacing: 26) {
                     button("xmark", color: GameUI.Palette.red, label: Text("Cancel"),
                            control: .cancelPlacement, isOn: true) { guide.cancelPlacement() }
                     button("checkmark", color: GameUI.Palette.green, label: tickLabel(placement),
                            control: .confirmPlacement, isOn: placement.fits) { guide.confirmPlacement() }
+                        .overlay(alignment: .trailing) {
+                            // The intro's arrow, from the right: there is seldom room above.
+                            if introPointsAtTick {
+                                IntroArrow().rotationEffect(.degrees(90))
+                                    .frame(width: IntroArrow.size.height, height: IntroArrow.size.width)
+                                    .offset(x: IntroArrow.size.height + 4)
+                                    .allowsHitTesting(false)
+                                    .transition(.identity)
+                            }
+                        }
                 }
-                // Clear of the notch at the sides and of the strip at the bottom.
-                .position(x: min(max(point.x, 140), max(screen.width - 140, 140)),
-                          y: min(max(point.y - 48, 44), max(screen.height - 116, 44)))
+                .position(PlacingControls.center(over: point, screen: guide.scene.size))
             }
         }
+    }
+
+    private var introPointsAtTick: Bool {
+        if case .act(_, let pointers, _) = intro.scene { return pointers.contains(.confirm) }
+        return false
+    }
+
+    /// The middle between the cross and the tick, for a thing whose top is at `point`. Clear of the
+    /// notch at the sides, with room for the intro's arrow beside the tick, and of the strip at the bottom.
+    private static func center(over point: CGPoint, screen: CGSize) -> CGPoint {
+        CGPoint(x: min(max(point.x, 150), max(screen.width - 150, 150)),
+                y: min(max(point.y - 48, 44), max(screen.height - 116, 44)))
     }
 
     private func tickLabel(_ placement: HivePlacement) -> Text {

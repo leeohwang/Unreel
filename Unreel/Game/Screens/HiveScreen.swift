@@ -118,8 +118,12 @@ struct HiveScreen: View {
             .padding(.top, 12)
             .padding(.bottom, 6)
             if guide.placement != nil { PlacingControls() }
+            IntroChamberArrow()
             NextActionArrow(canShow: canShowEvents && !isPlacing && !isGearOpen && guide.allowed == nil && game.state.introDone
-                                && !firstWeek.isReading && IntroDirector.shared.mode == .off,
+                                // A new day of the first week is about to be told.
+                                && !firstWeek.isReading && game.state.firstWeekLesson == nil && IntroDirector.shared.mode == .off
+                                // A message above the tabs is read first: the arrow would stand on it.
+                                && toasts.isEmpty,
                             canBuildNow: canBuildNow)
             if isGearOpen { gearPanel }
         }
@@ -427,6 +431,7 @@ private struct HiveGearPanel: View {
             if showsColony {
                 item(Text("Colony"), "person.3.fill", GameUI.Palette.honey) {
                     FirstWeekDirector.shared.used(.colony)
+                    guide.markExplored(.colony)
                     guide.openSheet = .colony
                 }
                 item(Text("Field guide"), "book.fill", GameUI.Palette.honey) { guide.openSheet = .fieldGuide }

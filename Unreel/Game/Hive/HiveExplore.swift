@@ -57,7 +57,7 @@ struct NextActionArrow: View {
     }
 
     var body: some View {
-        let target = canShow ? self.target : nil
+        let target = canShow && !guide.arrowRests ? self.target : nil
         HiveOverlay {
             if let target {
                 arrow(at: target)
@@ -75,7 +75,9 @@ struct NextActionArrow: View {
     @ViewBuilder
     private func arrow(at target: Target) -> some View {
         let tip = target.tip
-        if target.pointsUp {
+        if target.feature == .build {
+            IntroArrow().besideBuild(tip: tip)
+        } else if target.pointsUp {
             IntroArrow().rotationEffect(.degrees(180))
                 .position(x: tip.x, y: tip.y + IntroArrow.size.height / 2)
         } else if tip.y >= IntroArrow.size.height {
@@ -104,6 +106,7 @@ struct NextActionArrow: View {
                 continue
             }
             guard let frame = guide.frames[.explore(feature)], frame.width > 1 else { continue }
+            if feature == .build { return Target(feature: feature, tip: CGPoint(x: frame.minX - 2, y: frame.midY)) }
             return feature.isAtTop
                 ? Target(feature: feature, tip: CGPoint(x: frame.midX, y: frame.maxY + 2), pointsUp: true)
                 : Target(feature: feature, tip: CGPoint(x: frame.midX, y: frame.minY - 2))

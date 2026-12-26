@@ -268,9 +268,25 @@ final class HiveGuide: ObservableObject {
 
     /// The player used the feature: its arrow is gone for good.
     func markExplored(_ feature: ExploreFeature) {
+        restArrow()
         guard !explored.contains(feature.rawValue) else { return }
         explored.insert(feature.rawValue)
         UserDefaults.standard.set(Array(explored), forKey: HiveGuide.exploredKey)
+    }
+
+    /// Just after a feature was tapped no arrow shows.
+    @Published private(set) var arrowRests = false
+    private var rest = 0
+
+    /// The next arrow waits until the screen that a tap opens has come up, or it would flash beside it.
+    func restArrow() {
+        arrowRests = true
+        rest += 1
+        let mine = rest
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            if let self, self.rest == mine { self.arrowRests = false }
+        }
     }
 
     /// Whether the arrow may still point at `feature`: not tried yet, and not ignored on too many visits.
