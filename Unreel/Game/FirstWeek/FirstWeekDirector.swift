@@ -101,7 +101,9 @@ final class FirstWeekDirector: ObservableObject {
 
     /// The player tapped the thing the arrow points at.
     func used(_ feature: FirstWeekFeature) {
-        if pointing == feature { pointing = nil }
+        guard pointing == feature else { return }
+        HiveGuide.shared.restArrow()
+        pointing = nil
     }
 }
 

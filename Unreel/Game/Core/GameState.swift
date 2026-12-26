@@ -350,6 +350,11 @@ struct GameState: Codable, Equatable {
     var swarm: SwarmState?
     /// The scripted first week of a new hive (FirstWeek.swift). Nil in hives that never had one.
     var firstWeek: FirstWeekState?
+    /// Honey that has ripened in the Nectar Cells and waits there to be collected (Collect.swift).
+    /// Nil in saves from before collecting; read it through `waiting(.honey)`.
+    var ripeHoney: Double?
+    /// Pollen waiting at the Queen's Chamber to be collected.
+    var pollenWaiting: Double?
 
     /// A new hive: the four starting chambers stand in the middle of the comb, with
     /// twigs, pebbles and leaves scattered further out, and the intro still to come.

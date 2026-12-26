@@ -118,6 +118,13 @@ struct HiveScreen: View {
             .padding(.top, 12)
             .padding(.bottom, 6)
             if guide.placement != nil { PlacingControls() }
+            IntroChamberArrow()
+            NextActionArrow(canShow: canShowEvents && !isPlacing && !isGearOpen && guide.allowed == nil && game.state.introDone
+                                // A new day of the first week is about to be told.
+                                && !firstWeek.isReading && game.state.firstWeekLesson == nil && IntroDirector.shared.mode == .off
+                                // A message above the tabs is read first: the arrow would stand on it.
+                                && toasts.isEmpty,
+                            canBuildNow: canBuildNow)
             if isGearOpen { gearPanel }
         }
         .onChange(of: gearMustClose) { _, must in
@@ -169,12 +176,15 @@ struct HiveScreen: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Builder teams: \(state.freeBuilderTeams) of \(state.builderTeams) free"))
-            TileButton(title: Text("Build"), color: GameUI.Palette.honey, side: 74, action: { guide.openBuildList() }) {
+            TileButton(title: Text("Build"), color: GameUI.Palette.honey, side: 74, badge: canBuildNow ? state.freeBuilderTeams : 0,
+                       action: { guide.openBuildList() }) {
                 Image(systemName: "hammer.fill")
                     .font(.system(size: 28, weight: .black))
                     .foregroundStyle(.white)
                     .gameOutline()
             }
+            // It breathes while a builder team is free and there is honey for something.
+            .modifier(Breathing(isOn: canBuildNow && !reduceMotion && guide.allowed == nil))
             .overlay {
                 if guide.isSpotlit(.buildButton) {
                     RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(.white, lineWidth: 4).padding(.bottom, 5)
@@ -183,8 +193,17 @@ struct HiveScreen: View {
             .disabled(!guide.allows(.buildButton))
             .accessibilityLabel(Text("Build"))
             .hiveFrame(.buildButton)
+            .hiveFrame(.explore(.build))
         }
         .dynamicTypeSize(.large)
+    }
+
+    /// A builder team is free and the honey is there for at least one upgrade or new chamber.
+    private var canBuildNow: Bool {
+        let state = game.state
+        guard state.introDone, state.freeBuilderTeams > 0, !state.isWintering else { return false }
+        return state.structures.contains { !$0.kind.isInstant && state.upgradeBlock($0.id) == nil }
+            || StructureKind.chambers.contains { state.placeBlock($0) == nil }
     }
 
     private var buttons: some View {
@@ -194,8 +213,8 @@ struct HiveScreen: View {
             // In a hive's first week each arrives on its day.
             if game.state.introDone {
                 HStack(spacing: 8) {
-                    if game.state.unlocked(.dance) { MeadowButton().firstWeekSpotlight(.dance).firstWeekSpotlight(.scouts) }
-                    SeasonButton().firstWeekSpotlight(.season)
+                    if game.state.unlocked(.dance) { MeadowButton().firstWeekSpotlight(.dance).firstWeekSpotlight(.scouts).explores(.meadow) }
+                    SeasonButton().firstWeekSpotlight(.season).explores(.season)
                 }
             }
             tools
@@ -204,19 +223,8 @@ struct HiveScreen: View {
 
     private var tools: some View {
         HStack(alignment: .bottom, spacing: 8) {
+            // The list of chambers and "show the whole hive" live in the gear's menu.
             if guide.shows(.gear) { gearMenu }
-            if guide.shows(.chambersButton) {
-                // Also the way to every chamber with VoiceOver, which can't see into the world.
-                HiveRoundButton(symbol: "list.bullet", label: Text("Chambers")) { guide.openSheet = .chambers }
-                    .disabled(!guide.allows(.chambersButton))
-                    .hiveFrame(.chambersButton)
-            }
-            if guide.shows(.recenterButton) {
-                HiveRoundButton(symbol: "scope", label: Text("Show the whole hive")) { guide.scene.recenter() }
-                    .disabled(!guide.allows(.recenterButton))
-                    .hiveFrame(.recenterButton)
-                    .accessibilityHidden(true)
-            }
         }
     }
 
@@ -247,11 +255,18 @@ struct HiveScreen: View {
             }
             return twig
         }
+        // Nothing to collect is offered during the intro, in winter or while things are moved about.
+        var harvests: [HiveSnapshot.Waiting] = []
+        if state.introDone, !state.isWintering, !isPlacing {
+            for what in Harvest.allCases where state.showsCollect(what) {
+                harvests.append(HiveSnapshot.Waiting(what: what, isFull: state.isHoldFull(what), isBlocked: state.storesFull(for: what)))
+            }
+        }
         return HiveSnapshot(items: items, twigs: twigs, bees: state.bees, trips: state.trips.map(\.id),
                             hasNectar: state.nectar >= 1, foragersWaiting: state.foragersWaiting && !state.isWintering,
                             isAsleep: game.isAsleep,
                             pace: state.vigorMultiplier(at: Date()), reduceMotion: reduceMotion,
-                            isWintering: state.isWintering)
+                            isWintering: state.isWintering, harvests: harvests)
     }
 
     // MARK: Banners and toasts
@@ -266,17 +281,23 @@ struct HiveScreen: View {
                 HiveBanner(symbol: "exclamationmark.circle.fill") {
                     HStack(spacing: 4) {
                         // Whichever store is in the way: the honey stores, or the nectar cells.
-                        ResourceIcon(resource: game.state.trembleCause == .honeyFull ? .honey : .nectar, size: 16)
+                        ResourceIcon(resource: game.state.trembleCause == .cellsFull ? .nectar : .honey, size: 16)
                         Text("Full")
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(game.state.trembleCause == .honeyFull
-                    ? Text("Foragers are trembling: the honey stores are full")
-                    : Text("Foragers are trembling: the nectar cells are full"))
+                .accessibilityLabel(trembleLabel)
             }
         }
         .allowsHitTesting(false)
+    }
+
+    private var trembleLabel: Text {
+        switch game.state.trembleCause {
+        case .honeyFull: return Text("Foragers are trembling: the honey stores are full")
+        case .honeyWaiting: return Text("Foragers are trembling: the nectar cells are full of ripe honey to collect")
+        default: return Text("Foragers are trembling: the nectar cells are full")
+        }
     }
 
     private var messages: some View {
@@ -351,6 +372,8 @@ struct HiveScreen: View {
                 .accessibilityHidden(true)
             HiveGearPanel(showsColony: game.state.introDone && game.state.unlocked(.colony),
                           isRearranging: guide.isRearranging,
+                          collectable: game.state.introDone && !game.state.isWintering
+                              ? Harvest.allCases.filter { game.state.waiting($0) >= 1 } : [],
                           onClose: { isGearOpen = false },
                           onReset: { toasts = [] })
                 .padding(.leading, 12)
@@ -366,6 +389,8 @@ private struct HiveGearPanel: View {
     /// Whether the colony and the field guide are open to the player yet.
     let showsColony: Bool
     let isRearranging: Bool
+    /// What waits on the comb, for those who can't tap the bubbles (VoiceOver can't see into the world).
+    let collectable: [Harvest]
     let onClose: () -> Void
     /// Debug builds only: the hive starts over.
     let onReset: () -> Void
@@ -406,10 +431,22 @@ private struct HiveGearPanel: View {
             if showsColony {
                 item(Text("Colony"), "person.3.fill", GameUI.Palette.honey) {
                     FirstWeekDirector.shared.used(.colony)
+                    guide.markExplored(.colony)
                     guide.openSheet = .colony
                 }
                 item(Text("Field guide"), "book.fill", GameUI.Palette.honey) { guide.openSheet = .fieldGuide }
             }
+            ForEach(collectable, id: \.self) { what in
+                item(what == .honey ? Text("Collect honey") : Text("Collect pollen"), "arrow.down.to.line", GameUI.Palette.honey) {
+                    if GameStore.shared.collect(what) < 0.5 {
+                        guide.notice = what == .honey ? String(localized: "Honey Stores full") : String(localized: "No room for pollen")
+                    }
+                }
+            }
+            // Also the way to every chamber with VoiceOver.
+            item(Text("Chambers"), "list.bullet", GameUI.Palette.green) { guide.openSheet = .chambers }
+            item(Text("Whole hive"), "scope", GameUI.Palette.green) { guide.scene.showWholeHive() }
+            item(Text("Home view"), "house.fill", GameUI.Palette.green) { guide.scene.goHome() }
             item(Text("Settings"), "moon.zzz.fill", GameUI.Palette.blue) { guide.openSheet = .sleep }
             item(Text("Instagram settings"), "paperplane.fill", GameUI.Palette.blue) { guide.openSheet = .instagram }
             if isRearranging {
@@ -462,6 +499,7 @@ private struct HiveGearPanel: View {
                         game.clearEvents()
                         onReset()
                     }
+                    debugItem("Arrows: forget what I tried") { guide.debugForgetExplored() }
                 }
             }
         }
@@ -478,4 +516,16 @@ private struct HiveGearPanel: View {
         .buttonStyle(ChunkyButtonStyle(color: color, size: .small, isWide: true))
     }
     #endif
+}
+
+/// A slow swell, for the one button that has something for the player right now.
+private struct Breathing: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !isOn)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            content.scaleEffect(isOn ? 1 + 0.045 * (0.5 + 0.5 * sin(t * 3.2)) : 1, anchor: .bottom)
+        }
+    }
 }

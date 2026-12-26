@@ -45,6 +45,10 @@ import UIKit
 /// The parts of the hive screen a tutorial can allow, one by one.
 enum HiveControl: Hashable {
     case buildButton, chambersButton, recenterButton, gear
+    /// The season's button. Only for pointing at.
+    case seasonButton
+    /// Something a new player should try, for the arrow that leads them to it (HiveExplore.swift).
+    case explore(ExploreFeature)
     /// Panning and zooming.
     case camera
     /// One line of the build list.
@@ -167,6 +171,7 @@ final class HiveGuide: ObservableObject {
     private init() {
         scene.onTap = { [weak self] target in self?.tapped(target) }
         scene.onPickUp = { [weak self] id in self?.startMoving(id) }
+        scene.onCollect = { [weak self] what, id in self?.collect(what, from: id) }
         scene.onPlacement = { [weak self] placement in self?.placementChanged(placement) }
         scene.onFirstFrame = { [weak self] in self?.hasDrawn = true }
         scene.onViewChange = { [weak self] in self?.tracker.revision += 1 }
@@ -216,10 +221,120 @@ final class HiveGuide: ObservableObject {
         }
     }
 
+    // MARK: Collecting
+
+    private let collectFeedback = UIImpactFeedbackGenerator(style: .medium)
+    /// Counts up with every collection of a thing, so its bar can pulse.
+    @Published private(set) var collections: [Harvest: Int] = [:]
+    /// Set once the player has collected anything at all: the arrow that teaches it goes away.
+    @Published private(set) var hasCollected = UserDefaults.standard.bool(forKey: HiveGuide.collectedKey)
+    private static let collectedKey = "nectar.hasCollected"
+
+    /// The player tapped a chamber with something to collect, or its bubble.
+    private func collect(_ what: Harvest, from id: UUID) {
+        guard openSheet == nil, placement == nil, allowed == nil else { return }
+        let game = GameStore.shared
+        let moved = game.collect(what)
+        guard moved >= 0.5 else {
+            if game.state.waiting(what) >= 1 {
+                scene.refuse(id)
+                notice = what == .honey ? String(localized: "Honey Stores full") : String(localized: "No room for pollen")
+            }
+            return
+        }
+        collectFeedback.impactOccurred()
+        scene.collected(what, amount: moved, from: id)
+        collections[what, default: 0] += 1
+        markExplored(.collect)
+        if !hasCollected {
+            hasCollected = true
+            UserDefaults.standard.set(true, forKey: HiveGuide.collectedKey)
+        }
+    }
+
+    // MARK: Exploring
+
+    /// The features the player has tried at least once. Their arrows never come back.
+    @Published private(set) var explored: Set<String> = Set(UserDefaults.standard.stringArray(forKey: HiveGuide.exploredKey) ?? [])
+    /// On how many visits each feature's arrow has shown. After a few it gives up.
+    private var exploreVisits: [String: Int] = (UserDefaults.standard.dictionary(forKey: HiveGuide.exploreVisitsKey) as? [String: Int]) ?? [:]
+    /// The features whose arrow has shown since the app started.
+    private var exploreShownNow: Set<ExploreFeature> = []
+    private static let exploredKey = "nectar.explored"
+    private static let exploreVisitsKey = "nectar.exploreVisits"
+    static let exploreVisitLimit = 4
+
+    func hasExplored(_ feature: ExploreFeature) -> Bool { explored.contains(feature.rawValue) }
+
+    /// The player used the feature: its arrow is gone for good.
+    func markExplored(_ feature: ExploreFeature) {
+        restArrow()
+        guard !explored.contains(feature.rawValue) else { return }
+        explored.insert(feature.rawValue)
+        UserDefaults.standard.set(Array(explored), forKey: HiveGuide.exploredKey)
+    }
+
+    /// Just after a feature was tapped no arrow shows.
+    @Published private(set) var arrowRests = false
+    private var rest = 0
+
+    /// The next arrow waits until the screen that a tap opens has come up, or it would flash beside it.
+    func restArrow() {
+        arrowRests = true
+        rest += 1
+        let mine = rest
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            if let self, self.rest == mine { self.arrowRests = false }
+        }
+    }
+
+    /// Whether the arrow may still point at `feature`: not tried yet, and not ignored on too many visits.
+    func mayPoint(at feature: ExploreFeature) -> Bool {
+        !hasExplored(feature) && (exploreShownNow.contains(feature) || exploreVisits[feature.rawValue, default: 0] < HiveGuide.exploreVisitLimit)
+    }
+
+    /// The arrow is showing at `feature`. Counted once per run of the app.
+    func arrowShown(at feature: ExploreFeature) {
+        guard exploreShownNow.insert(feature).inserted else { return }
+        exploreVisits[feature.rawValue, default: 0] += 1
+        UserDefaults.standard.set(exploreVisits, forKey: HiveGuide.exploreVisitsKey)
+    }
+
+    #if DEBUG
+    /// Debug builds only: every arrow may show again, as for a new player.
+    func debugForgetExplored() {
+        explored = []
+        exploreVisits = [:]
+        exploreShownNow = []
+        hasCollected = false
+        for key in [HiveGuide.exploredKey, HiveGuide.exploreVisitsKey, HiveGuide.collectedKey] { UserDefaults.standard.removeObject(forKey: key) }
+    }
+    #endif
+
+    /// Season rewards the player has already been pointed at (they opened the season screen).
+    @Published private(set) var seasonClaimsSeen = UserDefaults.standard.integer(forKey: HiveGuide.seasonSeenKey)
+    private static let seasonSeenKey = "nectar.seasonClaimsSeen"
+
+    /// The season screen was opened with this many rewards to claim.
+    func sawSeason(claims: Int) { setSeasonSeen(claims) }
+    /// Claimed rewards no longer count as seen, so the next new one gets its arrow.
+    func seasonClaimsChanged(to count: Int) { if count < seasonClaimsSeen { setSeasonSeen(count) } }
+
+    private func setSeasonSeen(_ count: Int) {
+        guard count != seasonClaimsSeen else { return }
+        seasonClaimsSeen = count
+        UserDefaults.standard.set(count, forKey: HiveGuide.seasonSeenKey)
+    }
+
+    /// The top of the bubble for `what` on the screen, if one shows.
+    func bubblePoint(for what: Harvest) -> CGPoint? { scene.bubbleTop(of: what).map { scene.viewPoint($0) } }
+
     func openBuildList() {
         guard allows(.buildButton) else { return }
         cancelPlacement(force: true)
         setRearranging(false)
+        if GameStore.shared.state.introDone { markExplored(.build) }
         openSheet = .buildList
     }
 
@@ -243,6 +358,7 @@ final class HiveGuide: ObservableObject {
             return false
         }
         cancelPlacement(force: true)
+        scene.staysWhenSheetCloses()
         openSheet = nil
         lastPlaced = nil
         begin(HivePlacement(kind: kind, variant: kind == .decoration ? variant : 0, at: spot), level: 1)
@@ -252,6 +368,7 @@ final class HiveGuide: ObservableObject {
     /// Picks up a structure that already stands.
     func startMoving(_ id: UUID) {
         guard allows(.move(id)), placement == nil, let structure = GameStore.shared.state.structure(id) else { return }
+        scene.staysWhenSheetCloses()
         openSheet = nil
         begin(HivePlacement(kind: structure.kind, variant: structure.variant ?? 0, moving: id, at: structure.at),
               level: structure.level)

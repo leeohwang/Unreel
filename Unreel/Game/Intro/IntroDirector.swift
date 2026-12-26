@@ -191,8 +191,8 @@ final class IntroDirector: ObservableObject {
         switch new {
         case .foragers: guide.focus(on: Balance.gate, zoom: 1.3)
         case .alarm, .gallery, .nursery: guide.focus(on: queen?.at ?? .zero, zoom: 1)
-        // A little lower, so that the arrow over her clears the line at the top.
-        case .upgradeQueen: guide.focus(on: (queen?.at ?? .zero) + Hex(1, -2), zoom: 1)
+        // A little lower, so that there is room for the arrow over her, but above the line at the bottom.
+        case .upgradeQueen: guide.focus(on: (queen?.at ?? .zero) + Hex(0, -1), zoom: 1)
         default: break
         }
         evaluate()

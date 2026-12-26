@@ -190,12 +190,42 @@ extension HiveScene: UIGestureRecognizerDelegate {
             let middle = CGPoint(x: queen.middle.x, y: queen.middle.y + 20)
             return CameraGoal(center: center(showing: middle, at: freeMiddle, scale: scale), scale: scale)
         }
+        let (middle, scale) = homeView
+        return CameraGoal(center: center(showing: middle, at: freeMiddle, scale: scale), scale: scale)
+    }
+
+    /// What home shows: the queen, and the chambers nearest her as long as they fit between
+    /// the bars, with their roofs and with the bubbles they can wear. A chamber far off, such
+    /// as a Guard Post at the gate, is left out so that it does not push the others under the tabs.
+    private var homeView: (middle: CGPoint, scale: CGFloat) {
+        // Bubbles keep their size on screen, so the room they need grows as home backs away.
+        var view = homeView(bubbleScale: homeScale)
+        for _ in 0..<3 where view.scale > homeScale { view = homeView(bubbleScale: view.scale) }
+        return view
+    }
+
+    private func homeView(bubbleScale: CGFloat) -> (middle: CGPoint, scale: CGFloat) {
+        let chambers = figures.values.filter { !$0.kind.isInstant }
+        let heart = chambers.first { $0.kind == .queensChamber }?.middle ?? .zero
+        func far(_ figure: StructureFigure) -> CGFloat { hypot(figure.middle.x - heart.x, figure.middle.y - heart.y) }
+        let free = CGSize(width: max(size.width - insets.left - insets.right, 1), height: max(size.height - insets.top - insets.bottom, 1))
+        func fit(_ box: CGRect) -> CGFloat { max(box.width / free.width, box.height / free.height) }
+        func holds(_ figure: StructureFigure) -> Bool { Harvest.allCases.contains { $0.chamber == figure.kind } }
+        let widest = min(scale(cellsAcross: HiveLayout.cellsAcrossAtHomeMost), scaleLimits.far)
+        let usual = min(scale(cellsAcross: HiveLayout.cellsAcrossAtHomeOthers), widest)
         var box = CGRect.null
-        for figure in figures.values where !figure.kind.isInstant {
-            box = box.union(CGRect(x: figure.middle.x, y: figure.middle.y, width: 1, height: 1))
+        // First the chambers there is something to collect from: home backs away as far as they
+        // need. The others join only while that takes little or no more.
+        for figure in chambers.sorted(by: { (holds($0) ? 0 : 1, far($0)) < (holds($1) ? 0 : 1, far($1)) }) {
+            let half = HiveLayout.halfWidth(figure.kind), front = HiveLayout.front(figure.kind)
+            let top = figure.node.topHeight + (holds(figure) ? 8 + CollectBubble.reach * bubbleScale : 0)
+            let grown = box.union(CGRect(x: figure.middle.x - half, y: figure.middle.y - front, width: half * 2, height: front + top))
+            let most = holds(figure) ? widest : max(usual, box.isNull ? 0 : fit(box))
+            guard box.isNull || fit(grown) <= most else { continue }
+            box = grown
         }
-        let middle = box.isNull ? CGPoint.zero : CGPoint(x: box.midX, y: box.midY)
-        return CameraGoal(center: center(showing: middle, at: freeMiddle, scale: homeScale), scale: homeScale)
+        guard !box.isNull else { return (.zero, homeScale) }
+        return (CGPoint(x: box.midX, y: box.midY), min(max(homeScale, fit(box)), max(widest, homeScale)))
     }
 
     /// The middle of the part of the screen that no bars cover.
@@ -222,7 +252,7 @@ extension HiveScene: UIGestureRecognizerDelegate {
 
     /// Back to the chambers at the usual zoom or, when already there, out to the whole comb.
     func recenter() {
-        if isAtHome, cameraGoal == nil, abs(eye.xScale - homeScale) < 0.05 {
+        if isAtHome, cameraGoal == nil, abs(eye.xScale - homeGoal.scale) < 0.05 {
             let far = scaleLimits.far
             moveCamera(to: CameraGoal(center: center(showing: .zero, at: freeMiddle, scale: far), scale: far))
             isAtHome = false
@@ -230,6 +260,13 @@ extension HiveScene: UIGestureRecognizerDelegate {
             moveCamera(to: homeGoal)
             isAtHome = true
         }
+    }
+
+    /// Out to the whole comb, from wherever the camera is.
+    func showWholeHive() {
+        let far = scaleLimits.far
+        moveCamera(to: CameraGoal(center: center(showing: .zero, at: freeMiddle, scale: far), scale: far))
+        isAtHome = false
     }
 
     /// To wherever home is now.

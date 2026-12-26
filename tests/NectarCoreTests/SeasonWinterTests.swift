@@ -213,7 +213,8 @@ final class SeasonWinterTests: XCTestCase {
         // The streak carries on: the wake day counts as the day after the day winter began.
         let events = s.advance(to: at(14, 13), calendar: cal)
         XCTAssertFalse(events.contains { if case .streakSaved = $0 { return true }; if case .streakLost = $0 { return true }; return false })
-        XCTAssertEqual(s.honey, frozen.honey + s.tally.honeyRipened - frozen.tally.honeyRipened, accuracy: 0.01)
+        XCTAssertEqual(s.honey, frozen.honey)
+        XCTAssertEqual(s.waiting(.honey), frozen.waiting(.honey) + s.tally.honeyRipened - frozen.tally.honeyRipened, accuracy: 0.01)
         doTask(&s, at(15, 10))
         XCTAssertEqual(s.streak.count, 2)
 

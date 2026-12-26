@@ -33,7 +33,7 @@ enum HiveGround {
         func add(_ hex: Hex, isPath: Bool) {
             list.append(Tile(x: HiveLayout.cellWidth * (CGFloat(hex.q) + CGFloat(hex.r) / 2),
                              y: HiveLayout.rowStep * CGFloat(hex.r),
-                             shade: Int(random.between(0, 3.99)), isPath: isPath,
+                             shade: Int(random.between(0, 1.99)), isPath: isPath,
                              isRim: hex.distance(to: .zero) >= Balance.combRadius))
         }
         for hex in HiveMap.allCells { add(hex, isPath: !GameState.isBuildable(hex)) }
@@ -59,9 +59,11 @@ enum HiveGround {
             }
             let radius = HiveLayout.cellRadius
             for tile in near where tile.isRim || tile.isPath {
-                brush.cellSkirt(radius, x: tile.x, y: tile.y, z: 0, depth: tile.isPath ? 5 : 17, HiveInk(0.74, 0.52, 0.24))
+                brush.cellSkirt(radius, x: tile.x, y: tile.y, z: 0, depth: tile.isPath ? 5 : 17, HiveInk(0.66, 0.46, 0.22))
             }
-            let shades = [HiveInk(0.93, 0.79, 0.48), HiveInk(0.90, 0.74, 0.42), HiveInk(0.95, 0.83, 0.55), HiveInk(0.87, 0.75, 0.44)]
+            // Two close shades of a deeper, quieter ochre: the floor is a calm field, and the
+            // pale wax of the chambers is the brightest thing on it.
+            let shades = [HiveInk(0.80, 0.63, 0.36), HiveInk(0.78, 0.61, 0.34)]
             for tile in near {
                 let top = brush.polygon(brush.cellCorners(radius, x: tile.x, y: tile.y))
                 if tile.isPath {
@@ -73,10 +75,9 @@ enum HiveGround {
                     brush.fill(brush.oval(spot, 52, 26), earth.lighter(0.14).alpha(0.7))
                 } else {
                     let color = shades[tile.shade]
-                    brush.shade(top, color.lighter(0.12), color)
-                    brush.stroke(top, color.darker(0.30).alpha(0.55), 2.4)
-                    brush.stroke(brush.polygon(brush.cellCorners(radius - 3, x: tile.x, y: tile.y)), color.lighter(0.5).alpha(0.7), 1.3)
-                    brush.stroke(brush.polygon(brush.cellCorners(radius * 0.76, x: tile.x, y: tile.y)), color.darker(0.18).alpha(0.40), 1.5)
+                    brush.fill(top, color)
+                    // One faint line per cell: enough to read as comb, too little to compete.
+                    brush.stroke(top, color.darker(0.22).alpha(0.38), 1.6)
                 }
             }
         }

@@ -63,8 +63,9 @@ struct HiveStructureArt {
 
     // MARK: The slab under a structure
 
-    /// A low plate of propolis in the shape of the cells the structure covers.
-    private func slab(_ kind: StructureKind, top: HiveInk = HiveInk(0.80, 0.60, 0.34)) {
+    /// A low plate in the shape of the cells the structure covers. Its top is pale wax, well
+    /// lighter than the floor, so that each chamber stands out on a plot of its own.
+    private func slab(_ kind: StructureKind, top: HiveInk = HiveInk(0.95, 0.83, 0.60)) {
         let height = 13 * HiveLayout.artScale(kind)
         let cells = slabCells(kind)
         let radius = HiveLayout.cellRadius - 2
@@ -575,7 +576,7 @@ struct HiveStructureArt {
         case 1:
             for (x, y, w) in [(7.0, -10.0, 40.0), (-13.0, -4.0, 28.0)] {
                 let stone = brush.oval(CGPoint(x: CGFloat(x), y: CGFloat(y)), CGFloat(w), CGFloat(w) * 0.68)
-                brush.shade(stone, HiveInk(0.88, 0.86, 0.80), HiveInk(0.58, 0.54, 0.50))
+                brush.shade(stone, HiveInk(0.76, 0.72, 0.64), HiveInk(0.56, 0.50, 0.44))
                 brush.stroke(stone, HiveInk(0.36, 0.31, 0.27), 1.6)
                 brush.fill(brush.oval(CGPoint(x: CGFloat(x) - CGFloat(w) * 0.16, y: CGFloat(y) - CGFloat(w) * 0.16), CGFloat(w) * 0.3, CGFloat(w) * 0.12), HiveInk(1, 1, 1, 0.5))
             }
@@ -585,8 +586,9 @@ struct HiveStructureArt {
             leaf.addQuadCurve(to: CGPoint(x: 29, y: -10), control: CGPoint(x: -8, y: -32))
             leaf.addQuadCurve(to: CGPoint(x: -29, y: 4), control: CGPoint(x: 12, y: 18))
             leaf.closeSubpath()
-            brush.shade(leaf, HiveInk(0.92, 0.62, 0.26), HiveInk(0.72, 0.36, 0.16))
-            brush.stroke(leaf, HiveInk(0.42, 0.20, 0.08), 1.6)
+            // Dry and dull, close to the floor's own color: rubbish should not catch the eye.
+            brush.shade(leaf, HiveInk(0.70, 0.52, 0.30), HiveInk(0.58, 0.40, 0.22))
+            brush.stroke(leaf, HiveInk(0.42, 0.26, 0.12, 0.8), 1.4)
             brush.line(CGPoint(x: -27, y: 3), CGPoint(x: 24, y: -8), HiveInk(0.42, 0.20, 0.08, 0.7), 1.6)
             for x in [CGFloat(-12), 0, 12] {
                 brush.line(CGPoint(x: x, y: -x * 0.2 - 2), CGPoint(x: x + 7, y: -x * 0.2 - 12), HiveInk(0.42, 0.20, 0.08, 0.5), 1.2)

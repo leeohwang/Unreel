@@ -19,7 +19,7 @@ final class StructureNode: SKNode {
 
     /// How far the picture rises above the middle of the base.
     var topHeight: CGFloat {
-        let own = HiveStructureArt.height(kind, level: level)
+        let own = HiveStructureArt.height(kind, level: level) * HiveLayout.emphasis(kind)
         return isWorkedOn ? max(own, scaffoldHeight + 10) : own
     }
 
@@ -35,7 +35,9 @@ final class StructureNode: SKNode {
         removeAllChildren()
         let canvas = HiveTextures.canvas(kind)
         let texture = level > 0 ? HiveTextures.structure(kind, level: level, variant: variant) : HiveTextures.site(kind)
-        addChild(StructureNode.sprite(texture, on: canvas))
+        let picture = StructureNode.sprite(texture, on: canvas)
+        picture.setScale(HiveLayout.emphasis(kind))
+        addChild(picture)
         if isWorkedOn {
             let scaffold = StructureNode.sprite(HiveTextures.scaffold(kind, height: scaffoldHeight), on: canvas)
             scaffold.zPosition = 0.02
@@ -73,20 +75,25 @@ final class StructureFigure {
     let kind: StructureKind
     let node: StructureNode
     let shade: SKSpriteNode
+    /// The cells it stands on, a shade lighter than the floor, so each chamber has its own plot.
+    let plot: FootprintMark?
     /// Chambers have a level badge and a light at night; walls and decorations have neither.
     let tag: StructureTag?
     let light: SKSpriteNode?
     var bar: BuildBar?
     var at: Hex
 
-    init(kind: StructureKind, node: StructureNode, shade: SKSpriteNode, tag: StructureTag?, light: SKSpriteNode?, at: Hex) {
+    init(kind: StructureKind, node: StructureNode, shade: SKSpriteNode, plot: FootprintMark?, tag: StructureTag?, light: SKSpriteNode?, at: Hex) {
         self.kind = kind
+        self.plot = plot
         self.node = node
         self.shade = shade
         self.tag = tag
         self.light = light
         self.at = at
     }
+
+    static let plotColor = UIColor(red: 1.0, green: 0.90, blue: 0.62, alpha: 1)
 
     /// The middle of its base.
     var middle: CGPoint { node.position }
@@ -97,6 +104,7 @@ final class StructureFigure {
         node.position = p
         node.zPosition = HiveLayout.depth(p.y)
         shade.position = CGPoint(x: p.x + 9, y: p.y - 6)
+        plot?.show(kind, at: hex, color: StructureFigure.plotColor)
         tag?.position = CGPoint(x: p.x, y: p.y - HiveLayout.front(kind))
         light?.position = CGPoint(x: p.x, y: p.y + 14)
         placeBar()
@@ -109,12 +117,12 @@ final class StructureFigure {
     /// Out of sight while the player carries it to another place.
     var isLifted = false {
         didSet {
-            for part in [node, shade, tag, light, bar] as [SKNode?] { part?.isHidden = isLifted }
+            for part in [node, shade, plot, tag, light, bar] as [SKNode?] { part?.isHidden = isLifted }
         }
     }
 
     func remove() {
-        for part in [shade, tag, light, bar] as [SKNode?] { part?.removeFromParent() }
+        for part in [shade, plot, tag, light, bar] as [SKNode?] { part?.removeFromParent() }
         node.removeAllActions()
         node.run(SKAction.sequence([SKAction.fadeOut(withDuration: 0.25), SKAction.removeFromParent()]))
     }
@@ -224,11 +232,13 @@ final class StructureTag: SKNode {
     func setShowsName(_ shows: Bool, animated: Bool) {
         guard shows != showsName else { return }
         showsName = shows
-        plate.removeAllActions()
+        // The level badge goes with the name: from the usual distance the space over and
+        // around a chamber belongs to what it has for the player to collect.
+        removeAction(forKey: "shows")
         if animated {
-            plate.run(SKAction.fadeAlpha(to: shows ? 1 : 0, duration: 0.2))
+            run(SKAction.fadeAlpha(to: shows ? 1 : 0, duration: 0.2), withKey: "shows")
         } else {
-            plate.alpha = shows ? 1 : 0
+            alpha = shows ? 1 : 0
         }
     }
 }
