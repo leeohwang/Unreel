@@ -84,7 +84,7 @@ enum HiveTextures {
         let name = pictureName(kind, level: level, variant: variant)
         if let ready = pictures[name] { return ready }
         let image = UIImage(named: name) ?? UIImage(named: Art.imageName(kind)) ?? drawn(kind, level: level, variant: variant)
-        let ready = trimmed(image, on: canvas(kind), top: HiveStructureArt.height(kind, level: level))
+        let ready = small(trimmed(image, on: canvas(kind), top: HiveStructureArt.height(kind, level: level)))
         pictures[name] = ready
         return ready
     }
@@ -98,6 +98,18 @@ enum HiveTextures {
         let rest = CGRect(x: 0, y: over * scale, width: CGFloat(pixels.width), height: CGFloat(pixels.height) - over * scale)
         guard let cut = pixels.cropping(to: rest) else { return image }
         return UIImage(cgImage: cut, scale: scale, orientation: .up)
+    }
+
+    /// No list shows a picture taller than 88 points. Shrunk well once, it stays clean in the
+    /// smallest icons too, where SwiftUI alone would leave jagged edges.
+    private static func small(_ image: UIImage) -> UIImage {
+        let most: CGFloat = 88
+        guard image.size.height > most else { return image }
+        let size = CGSize(width: image.size.width * most / image.size.height, height: most)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            context.cgContext.interpolationQuality = .high
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 
     private static func pictureName(_ kind: StructureKind, level: Int, variant: Int) -> String {

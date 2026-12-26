@@ -244,7 +244,7 @@ extension HiveScene {
         case .fanner(let i):
             guard let gallery = mainFigure(.ripeningGallery)?.figure.middle else { return (gatePoint, 0, 1) }
             let k = HiveLayout.artScale(.ripeningGallery)
-            return (CGPoint(x: gallery.x + (i == 0 ? -54 : 54) * k, y: gallery.y - 27 * k), 21 * k, i == 0 ? 1 : -1)
+            return (CGPoint(x: gallery.x + (i == 0 ? -48 : 48) * k, y: gallery.y - 27 * k), 21 * k, i == 0 ? 1 : -1)
         case .sleeper(let i):
             let cells = map.sleepCells
             guard !cells.isEmpty else { return (gatePoint, 0, 1) }
