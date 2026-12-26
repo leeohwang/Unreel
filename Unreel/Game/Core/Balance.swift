@@ -99,6 +99,9 @@ enum Balance {
         }
     }
 
+    /// Rows of cells that the Queen's Chamber covers behind its middle (see its height in HiveStructureArt).
+    static func rowsHidden(chamberLevel: Int) -> Int { [4, 4, 4, 5, 6][min(max(chamberLevel, 1), 5) - 1] }
+
     static func maxLevel(_ kind: StructureKind) -> Int { kind.isInstant ? 1 : maxLevel }
 
     /// How many of `kind` the hive may hold at a Queen's Chamber level.

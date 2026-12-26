@@ -251,7 +251,8 @@ extension GameState {
                 let cells = Balance.footprint(kind).map { $0 + at }
                 guard cells.allSatisfy({ GameState.isBuildable($0) && !crowded.contains($0) }) else { continue }
                 // Near the middle, and a little toward the gate so new chambers show on screen.
-                let score = at.distance(to: .zero) * 10 + at.distance(to: Balance.gate)
+                let hidden = cells.filter { isBehindQueensChamber($0) }.count
+                let score = at.distance(to: .zero) * 10 + at.distance(to: Balance.gate) + hidden * 1000
                 if score < bestScore { best = at; bestScore = score }
             }
         }
@@ -265,6 +266,16 @@ extension GameState {
             }
         }
         return best
+    }
+
+    /// The Queen's Chamber is so tall that it covers the cells behind it on screen, more of them
+    /// at each level. Something new there would be out of sight.
+    func isBehindQueensChamber(_ hex: Hex) -> Bool {
+        guard let queen = structures.first(where: { $0.kind == .queensChamber }) else { return false }
+        let rows = queen.at.r - hex.r
+        // Every row back is also half a cell to the side.
+        let aside = abs(2 * (hex.q - queen.at.q) - rows)
+        return rows >= 1 && rows <= Balance.rowsHidden(chamberLevel: queen.level) && aside <= 3
     }
 
     /// Gives a hive saved before chambers had places its comb: the old chambers at
