@@ -251,6 +251,7 @@ final class HiveScene: SKScene {
             // Everyone starts over at the new speed.
             restartBees()
         }
+        if let old, Set(old.trades.keys) != Set(new.trades.keys) { tradesChanged() }
         showQueen()
         showBubbles(new, animated: old != nil)
         needsRoster = true

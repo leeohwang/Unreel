@@ -4,7 +4,7 @@ import UIKit
 /// A wasp. Like a bee it stands on the ground for sorting, with its picture lifted above.
 final class WaspNode: SKNode {
     private let lift = SKNode()
-    private let picture = SKSpriteNode(texture: HiveTextures.wasp, size: HiveTextures.waspSize)
+    private let picture = SKSpriteNode(texture: HiveTextures.wasp, size: HiveTextures.beeSize)
 
     init(altitude: CGFloat) {
         super.init()
@@ -16,17 +16,15 @@ final class WaspNode: SKNode {
         addChild(lift)
         picture.anchorPoint = CGPoint(x: 0.5, y: 0.3)
         lift.addChild(picture)
-        setScale(1.35)
-        guard !HiveTextures.hasWaspImage else { return }
-        for i in 0..<2 {
-            let wing = SKSpriteNode(texture: HiveTextures.wing, size: CGSize(width: 15, height: 29))
-            wing.anchorPoint = CGPoint(x: 0.5, y: 0.05)
-            wing.position = CGPoint(x: 11 - CGFloat(i) * 5, y: 12)
-            wing.zRotation = 0.5 + CGFloat(i) * 0.3
-            wing.zPosition = i == 0 ? 0.002 : 0.001
-            wing.name = "wing"
-            picture.addChild(wing)
-        }
+        setScale(1.25)
+        let root = HiveTextures.nearWingRoot
+        let wings = SKSpriteNode(texture: HiveTextures.waspWings, size: HiveTextures.beeSize)
+        wings.anchorPoint = root
+        wings.position = CGPoint(x: (root.x - picture.anchorPoint.x) * HiveTextures.beeSize.width,
+                                 y: (root.y - picture.anchorPoint.y) * HiveTextures.beeSize.height)
+        wings.zPosition = -0.001
+        wings.name = "wing"
+        picture.addChild(wings)
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("WaspNode is only made in code") }
@@ -172,17 +170,17 @@ extension HiveScene {
 
     /// Guards from the Guard Posts go first, then those at the gate, then whoever is around.
     private func sendGuards(against count: Int, to field: CGPoint) {
-        func rank(_ role: BeeNode.Role) -> Int {
-            switch role {
+        func rank(_ bee: BeeNode) -> Int {
+            switch bee.role {
             case .lookout: return 0
             case .sentry: return 1
-            case .wander: return 2
+            case .wander: return bee.trade == .guardBee ? 1 : 2
             case .sleeper: return 3
             default: return 4
             }
         }
         let wanted = min(max(count + 1, 3), 9)
-        let guards = bees.filter { !$0.isBusy && rank($0.role) < 4 }.sorted { rank($0.role) < rank($1.role) }.prefix(wanted)
+        let guards = bees.filter { !$0.isBusy && rank($0) < 4 }.sorted { rank($0) < rank($1) }.prefix(wanted)
         for (i, bee) in guards.enumerated() {
             let home = bee.position
             let homeHeight = bee.altitude

@@ -35,8 +35,7 @@ import UIKit
 /// - Decorations: "structure-decoration-0" to "-7" are the daisy, poppy, cornflower,
 ///   clover, bluebells, dew bowl, pebble stack and honey lantern. A season's two flowers
 ///   are "structure-decoration-snowdrop-1" and "-2", with the season's `Bloom.key`.
-/// - Bees and wasps face right, seen from the side, wings included: "bee-worker"
-///   46 x 36, "bee-queen" 60 x 36, "wasp" 64 x 38.
+/// - Bees and wasps: see BeeArt.swift.
 /// - "hive-comb" replaces the drawn cells: 1920 x 1280 points around the middle of the comb.
 /// - "hive-background" replaces the meadow and the comb: 3200 x 2200 points.
 enum HiveTextures {
@@ -205,22 +204,33 @@ enum HiveTextures {
 
     // MARK: Bees and what they carry
 
-    static let beeSize = CGSize(width: 46, height: 36)
-    static let queenSize = CGSize(width: 60, height: 36)
-    /// Final bee art has its wings in the picture, so none are added.
-    static let hasBeeImage = UIImage(named: Art.beeImageName) != nil
-    static let hasQueenImage = UIImage(named: "bee-queen") != nil
-    static let waspSize = CGSize(width: 64, height: 38)
-    static let hasWaspImage = UIImage(named: "wasp") != nil
+    /// The square every bee and wasp is drawn in. The body, its wings and its shut eyes all
+    /// share it, so they fit together when laid on top of each other.
+    static let beeSize = CGSize(width: 84, height: 84)
+    /// Where the feet and the root of the wings are in it, from the left and the bottom.
+    static let beeFeet = CGPoint(x: 0.515, y: 0.093)
+    static let nearWingRoot = CGPoint(x: 0.414, y: 0.511)
+    static let farWingRoot = CGPoint(x: 0.460, y: 0.518)
 
-    static var bee: SKTexture { cached(Art.beeImageName) { draw(beeSize) { HiveBeeArt(brush: $0).worker() } } }
-    static var queen: SKTexture { cached("bee-queen") { draw(queenSize) { HiveBeeArt(brush: $0).queen() } } }
-    static var wasp: SKTexture { cached("wasp") { draw(waspSize) { HiveBeeArt(brush: $0).wasp() } } }
-    /// One wing, pointing up. It turns around its foot.
-    static var wing: SKTexture { cached("hive-wing") { draw(CGSize(width: 18, height: 24)) { HiveBeeArt(brush: $0).wing() } } }
+    static func bee(_ look: BeeLook, asleep: Bool = false) -> SKTexture {
+        character(asleep ? look.asleepImageName : look.bodyImageName)
+    }
+    static var nearWing: SKTexture { character("bee-wing-near") }
+    static var farWing: SKTexture { character("bee-wing-far") }
+    static var wasp: SKTexture { character("wasp-body") }
+    static var waspWings: SKTexture { character("wasp-wings") }
+
+    /// A picture that is shown much smaller than it is, so it needs mipmaps to stay clean.
+    private static func character(_ name: String) -> SKTexture {
+        if let ready = cache[name] { return ready }
+        let texture = SKTexture(image: UIImage(named: name) ?? UIImage())
+        texture.usesMipmaps = true
+        cache[name] = texture
+        return texture
+    }
 
     static func drop(_ load: BeeLoad) -> SKTexture {
-        cached("hive-drop-\(load.rawValue)") { draw(CGSize(width: 16, height: 18)) { HiveBeeArt(brush: $0).load(load) } }
+        cached("hive-drop-\(load.rawValue)") { draw(CGSize(width: 16, height: 18)) { HiveLoadArt(brush: $0).draw(load) } }
     }
 
     // MARK: Effects

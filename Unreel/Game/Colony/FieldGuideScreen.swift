@@ -72,15 +72,9 @@ struct FieldGuideScreen: View {
 
     private func card(_ entry: FieldGuide.Entry) -> some View {
         let isUnread = game.state.unreadGuideIDs.contains(entry.id)
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .top, spacing: 6) {
-                Text(verbatim: entry.title).font(GameUI.font(16))
-                Spacer(minLength: 0)
-                if isUnread { UnreadDot().padding(.top, 4) }
-            }
-            Text(verbatim: entry.fact)
-                .font(GameUI.font(13, weight: .semibold))
-                .fixedSize(horizontal: false, vertical: true)
+        return HStack(alignment: .top, spacing: 8) {
+            if let look = portrait(entry) { BeePortrait(look: look, size: 84) }
+            words(entry, isUnread: isUnread)
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -89,6 +83,25 @@ struct FieldGuideScreen: View {
         .accessibilityElement(children: .combine)
         .onChange(of: isUnread, initial: true) { _, unread in
             if unread { seen.insert(entry.id) }
+        }
+    }
+
+    /// The character an entry about a job is about.
+    private func portrait(_ entry: FieldGuide.Entry) -> BeeLook? {
+        guard entry.category == .role else { return nil }
+        return BeeLook.allCases.first { "role-" + $0.rawValue == entry.id }
+    }
+
+    private func words(_ entry: FieldGuide.Entry, isUnread: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 6) {
+                Text(verbatim: entry.title).font(GameUI.font(16))
+                Spacer(minLength: 0)
+                if isUnread { UnreadDot().padding(.top, 4) }
+            }
+            Text(verbatim: entry.fact)
+                .font(GameUI.font(13, weight: .semibold))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

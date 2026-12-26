@@ -9,7 +9,6 @@ import SwiftUI
 enum Art {
     static func imageName(_ kind: StructureKind) -> String { "structure-\(kind.rawValue)" }
     static func imageName(_ resource: Resource) -> String { "resource-\(resource.rawValue)" }
-    static let beeImageName = "bee-worker"
     static let hiveBackgroundImageName = "hive-background"
 
     enum Resource: String, CaseIterable {
@@ -30,7 +29,7 @@ enum Art {
             case .honey: return "hexagon.fill"
             case .pollen: return "circle.grid.cross.fill"
             case .royalJelly: return "crown.fill"
-            // Only a stand-in: `ResourceIcon` draws a `BeeIcon` instead.
+            // Only a stand-in: `ResourceIcon` shows a `BeeIcon` instead.
             case .bees: return "ladybug.fill"
             }
         }
@@ -122,30 +121,15 @@ struct ResourceIcon: View {
     }
 }
 
-/// A small bee facing right, drawn from ovals. SF Symbols has no bee.
+/// A bee's face, for wherever bees are counted.
 struct BeeIcon: View {
     var size: CGFloat = 18
 
     var body: some View {
-        Canvas { context, area in
-            // Drawn on a 24 x 24 grid.
-            context.scaleBy(x: area.width / 24, y: area.height / 24)
-            let ink = GraphicsContext.Shading.color(Art.ink)
-            let body = Path(ellipseIn: CGRect(x: 1, y: 10, width: 16, height: 10))
-            context.fill(body, with: .color(Color(red: 1, green: 0.76, blue: 0.2)))
-            var stripes = context
-            stripes.clip(to: body)
-            for x in [CGFloat(4), 9] {
-                stripes.fill(Path(CGRect(x: x, y: 9, width: 2.6, height: 12)), with: ink)
-            }
-            context.stroke(body, with: ink, lineWidth: 1.2)
-            context.fill(Path(ellipseIn: CGRect(x: 14.5, y: 10.5, width: 8, height: 8)), with: ink)
-            for wing in [CGRect(x: 4, y: 2.5, width: 6.5, height: 9), CGRect(x: 9, y: 2, width: 6, height: 9)] {
-                context.fill(Path(ellipseIn: wing), with: .color(Color(red: 0.80, green: 0.91, blue: 1).opacity(0.9)))
-                context.stroke(Path(ellipseIn: wing), with: ink, lineWidth: 0.9)
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        Image("bee-face")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }

@@ -112,11 +112,34 @@ extension HiveScene {
 
     func newBee(_ role: BeeNode.Role) -> BeeNode {
         let bee = BeeNode()
+        bee.trade = nextTrade()
         bee.role = role
         bee.speed = pace
         bees.append(bee)
         stage.addChild(bee)
         return bee
+    }
+
+    /// The trade a new bee gets, so that those on screen stand for the whole colony. Rare jobs
+    /// get more than their share: otherwise the one undertaker would never be seen.
+    private func nextTrade() -> BeeLook {
+        func need(_ role: BeeRole) -> Double {
+            let have = bees.filter { $0.trade == BeeLook(role) }.count
+            return Double(snapshot?.trades[role] ?? 0).squareRoot() / Double(2 * have + 1)
+        }
+        // In a fixed order, so a tie always goes the same way.
+        guard let role = BeeRole.allCases.max(by: { need($0) < need($1) }), need(role) > 0 else { return .forager }
+        return BeeLook(role)
+    }
+
+    /// The colony has other jobs than before: the bees dress for them.
+    func tradesChanged() {
+        let all = bees
+        bees = []
+        for bee in all {
+            if !bee.isBusy { bee.trade = nextTrade() }
+            bees.append(bee)
+        }
     }
 
     private func dismiss(_ bee: BeeNode) {
@@ -398,7 +421,7 @@ extension HiveScene {
             steps.append(SKAction.run { [weak self, weak bee] in
                 guard let self, let bee else { return }
                 bee.pat()
-                self.puff(at: CGPoint(x: spot.point.x, y: spot.point.y + spot.altitude + 14), depth: bee.zPosition + 0.05)
+                self.puff(at: CGPoint(x: spot.point.x, y: spot.point.y + spot.altitude + 36), depth: bee.zPosition + 0.05)
             })
             steps.append(pause(0.3, 0.45))
         }
@@ -510,7 +533,7 @@ extension HiveScene {
         // A few of them snore.
         if index % 5 == 0 {
             steps.append(SKAction.run { [weak self] in
-                self?.snore(at: CGPoint(x: place.point.x + 12, y: place.point.y + 34))
+                self?.snore(at: CGPoint(x: place.point.x + 12, y: place.point.y + 78))
             })
         }
         carryOut(steps, by: bee)
@@ -657,13 +680,15 @@ extension HiveScene {
     private func sendTeam(after delay: Double) {
         for i in 0..<HiveScene.beesPerTrip {
             let bee: BeeNode
-            if let idle = bees.first(where: { !$0.isBusy && ($0.role == .wander || isSleeper($0)) }) {
-                bee = idle
+            let idle = bees.filter { !$0.isBusy && ($0.role == .wander || isSleeper($0)) }
+            if let one = idle.first(where: { $0.trade == .forager }) ?? idle.first {
+                bee = one
             } else {
                 bee = newBee(.wander)
                 bee.position = doorPoint(.queensChamber)
             }
             bee.halt()
+            bee.trade = .forager
             bee.target = nil
             bee.isBusy = true
             bee.isLeaving = true
@@ -702,6 +727,7 @@ extension HiveScene {
         }
         for i in 0..<HiveScene.beesPerTrip {
             let bee = newBee(.wander)
+            bee.trade = .forager
             bee.isBusy = true
             bee.position = awaySpot()
             bee.altitude = 120
@@ -725,6 +751,8 @@ extension HiveScene {
     /// A new bee climbs out of the nursery and looks around.
     private func hatchling(after delay: Double) {
         let bee = newBee(.wander)
+        // A worker's first job.
+        bee.trade = .nurse
         let full = BeeNode.usualScale
         let door = doorPoint(.broodNursery)
         bee.isBusy = true
