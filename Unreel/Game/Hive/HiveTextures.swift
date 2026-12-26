@@ -3,6 +3,7 @@ import UIKit
 
 /// SpriteKit textures for the hive: the final image when it is in the asset
 /// catalog, otherwise a drawn placeholder. Each is made once and kept.
+/// The buildings and plants in the catalog are rendered from the models in art/buildings.
 ///
 /// ## Final art
 /// Add a transparent image with one of these names to Assets.xcassets and it is used
@@ -18,11 +19,13 @@ import UIKit
 /// | structure-queensChamber                            | 7 cells | 260 x 300 | 130, 80  |
 /// | structure-broodNursery, -ripeningGallery,          |         |           |          |
 /// |   -honeyStores, -waxWorks                          | 4 cells | 190 x 240 | 95, 76   |
-/// | structure-nectarCells, -pollenPantry, -guardPost   | 3 cells | 180 x 200 | 90, 62   |
+/// | structure-nectarCells, -pollenPantry, -guardPost   | 3 cells | 180 x 230 | 90, 62   |
 /// | structure-wall                                     | 1 cell  | 100 x 120 | 50, 36   |
 /// | structure-decoration                               | 1 cell  | 100 x 120 | 50, 36   |
 /// | hive-twig, hive-pebble, hive-leaf                  | 1 cell  | 100 x 120 | 50, 36   |
 /// | hive-site-7, hive-site-4, hive-site-3 (just begun) | as above| as above  | as above |
+/// | hive-scaffold-7-80 (cells, height in steps of 20)  | as above| as above  | as above |
+/// | hive-plant-0 to hive-plant-7                       | -       | 100 x 150 | 50, 6    |
 /// | hive-gate                                          | -       | 260 x 300 | 130, 80  |
 ///
 /// - Levels: "structure-honeyStores-3" is used for that level only and wins over
@@ -35,6 +38,7 @@ import UIKit
 /// - Decorations: "structure-decoration-0" to "-7" are the daisy, poppy, cornflower,
 ///   clover, bluebells, dew bowl, pebble stack and honey lantern. A season's two flowers
 ///   are "structure-decoration-snowdrop-1" and "-2", with the season's `Bloom.key`.
+/// - How high each chamber rises is in `HiveStructureArt.height`; keep it in step with the pictures.
 /// - Bees and wasps: see BeeArt.swift.
 /// - "hive-comb" replaces the drawn cells: 1920 x 1280 points around the middle of the comb.
 /// - "hive-background" replaces the meadow and the comb: 3200 x 2200 points.
@@ -58,7 +62,7 @@ enum HiveTextures {
         switch Balance.footprint(kind).count {
         case 7: return largeCanvas
         case 4: return Canvas(190, 240, foot: 76)
-        case 3: return Canvas(180, 200, foot: 62)
+        case 3: return Canvas(180, 230, foot: 62)
         default: return smallCanvas
         }
     }
@@ -75,13 +79,25 @@ enum HiveTextures {
         }
     }
 
-    /// The same picture for lists and sheets.
+    /// The same picture for lists and sheets, without the empty space over it.
     static func picture(_ kind: StructureKind, level: Int = 1, variant: Int = 0) -> UIImage {
         let name = pictureName(kind, level: level, variant: variant)
         if let ready = pictures[name] { return ready }
         let image = UIImage(named: name) ?? UIImage(named: Art.imageName(kind)) ?? drawn(kind, level: level, variant: variant)
-        pictures[name] = image
-        return image
+        let ready = trimmed(image, on: canvas(kind), top: HiveStructureArt.height(kind, level: level))
+        pictures[name] = ready
+        return ready
+    }
+
+    /// Cuts away what is higher than `top` points over the middle of the base.
+    private static func trimmed(_ image: UIImage, on canvas: Canvas, top: CGFloat) -> UIImage {
+        guard let pixels = image.cgImage else { return image }
+        let scale = CGFloat(pixels.width) / canvas.size.width
+        let over = canvas.size.height * (1 - canvas.anchor.y) - top - 8
+        guard over > 1 else { return image }
+        let rest = CGRect(x: 0, y: over * scale, width: CGFloat(pixels.width), height: CGFloat(pixels.height) - over * scale)
+        guard let cut = pixels.cropping(to: rest) else { return image }
+        return UIImage(cgImage: cut, scale: scale, orientation: .up)
     }
 
     private static func pictureName(_ kind: StructureKind, level: Int, variant: Int) -> String {
@@ -277,8 +293,10 @@ enum HiveTextures {
 
     private static func cached(_ name: String, fallback: String? = nil, _ make: () -> UIImage) -> SKTexture {
         if let ready = cache[name] { return ready }
-        let image = UIImage(named: name) ?? fallback.flatMap { UIImage(named: $0) } ?? make()
-        let texture = SKTexture(image: image)
+        let final = UIImage(named: name) ?? fallback.flatMap { UIImage(named: $0) }
+        let texture = SKTexture(image: final ?? make())
+        // Rendered pictures have fine detail that would shimmer when the hive is seen from far away.
+        texture.usesMipmaps = final != nil
         cache[name] = texture
         return texture
     }

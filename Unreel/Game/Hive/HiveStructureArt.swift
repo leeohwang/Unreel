@@ -1,6 +1,7 @@
 import UIKit
 
-/// Placeholder pictures of everything that stands on the comb, and of the gate.
+/// Placeholder pictures of everything that stands on the comb, and of the gate, for names that
+/// have no picture in the asset catalog.
 ///
 /// The origin is the middle of the cells the structure covers. The slab under it is
 /// drawn at world size. The buildings themselves are drawn as if they stood on the
@@ -37,25 +38,25 @@ struct HiveStructureArt {
         brush.cg.restoreGState()
     }
 
-    /// How far a structure rises above the middle of its base, in world points.
+    /// How far a structure rises above the middle of its base, in world points: measured from the
+    /// pictures by art/buildings/install.py.
     static func height(_ kind: StructureKind, level: Int) -> CGFloat {
-        if kind == .wall { return 24 }
-        if kind == .decoration { return 62 }
-        let l = CGFloat(min(max(level, 0), 5))
-        guard l > 0 else { return 30 }
-        let tall: CGFloat
+        if kind == .wall { return 34 }
+        if kind == .decoration { return 70 }
+        guard level > 0 else { return 30 }
+        let tall: [CGFloat]
         switch kind {
-        case .queensChamber: tall = 80 + l * 24
-        case .broodNursery: tall = 84 + l * 9
-        case .nectarCells: tall = 56 + l * 9
-        case .ripeningGallery: tall = 82 + l * 15
-        case .honeyStores: tall = [70, 104, 110, 142, 150][Int(l) - 1]
-        case .waxWorks: tall = 84 + l * 15
-        case .pollenPantry: tall = [66, 72, 104, 112, 146][Int(l) - 1]
-        case .guardPost: tall = lookout(level: level) + 54
-        case .wall, .decoration: tall = 24
+        case .queensChamber: tall = [146, 149, 154, 197, 210]
+        case .broodNursery: tall = [89, 94, 113, 121, 127]
+        case .nectarCells: tall = [83, 100, 101, 102, 105]
+        case .ripeningGallery: tall = [72, 114, 119, 128, 138]
+        case .honeyStores: tall = [72, 72, 107, 122, 135]
+        case .waxWorks: tall = [100, 105, 109, 128, 139]
+        case .pollenPantry: tall = [114, 118, 129, 136, 147]
+        case .guardPost: tall = [106, 117, 130, 142, 154]
+        case .wall, .decoration: return 34
         }
-        return tall * HiveLayout.artScale(kind)
+        return tall[min(level, 5) - 1]
     }
 
     /// The height of a Guard Post's platform, where a guard stands (before scaling).
