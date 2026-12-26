@@ -80,7 +80,9 @@ struct MeadowScreen: View {
             dancing = dance
         } label: {
             HStack(spacing: 8) {
-                BeePortrait(look: .scout, size: 34)
+                // Room for her picture, which is laid on top: the button's outline is for words
+                // and would turn her into a dark blob.
+                Color.clear.frame(width: 34, height: 34)
                 Text(verbatim: dance.scout)
                 if let number {
                     Text(verbatim: "\(number)")
@@ -93,6 +95,12 @@ struct MeadowScreen: View {
             }
         }
         .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey))
+        .overlay(alignment: .leading) {
+            BeePortrait(look: .scout, size: 42)
+                .padding(.leading, 14)
+                .padding(.bottom, 4)
+                .allowsHitTesting(false)
+        }
         .accessibilityLabel(Text("\(dance.scout) is dancing"))
         .accessibilityValue(Text(verbatim: spokenDetail(dance, number: number)))
     }

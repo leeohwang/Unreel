@@ -96,7 +96,9 @@ private struct RoleTile: View {
 
     var body: some View {
         VStack(spacing: 3) {
-            RoleGlyph(role: role, size: 76)
+            RoleGlyph(role: role, size: 72)
+                // Into the tile's side padding, or the tiles would be wider than their columns.
+                .padding(.horizontal, -4)
             Text(verbatim: role.name)
                 .font(GameUI.font(12))
                 // A long name shrinks to fit; its tile must not.

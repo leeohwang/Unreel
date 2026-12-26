@@ -94,6 +94,14 @@ final class BeeNode: SKNode {
         }
     }
 
+    /// In the winter cluster, and two to a lookout, there is no room for spread wings.
+    private var isTucked: Bool {
+        switch role {
+        case .cluster, .lookout: return true
+        default: return false
+        }
+    }
+
     private func dress() {
         let texture = HiveTextures.bee(look, asleep: motion == .asleep)
         if picture.texture !== texture { picture.texture = texture }
@@ -141,7 +149,9 @@ final class BeeNode: SKNode {
             wing.yScale = 1
             let inAir = motion == .flying || motion == .fanning
             // Spread in the air, folded down behind her back on the ground.
-            wing.zRotation = inAir ? 0 : 0.35
+            // Where bees stand shoulder to shoulder they are tucked in, off the bee next to her.
+            wing.zRotation = inAir ? 0 : (isTucked ? 0.8 : 0.35)
+            wing.xScale = !inAir && isTucked ? 0.7 : 1
             guard inAir else { continue }
             let beat = motion == .fanning ? 0.04 : 0.06
             wing.run(SKAction.repeatForever(SKAction.sequence([

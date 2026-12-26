@@ -235,14 +235,16 @@ extension HiveScene {
             // On the platform. Standing a little in front of the middle, the guard draws over the wax.
             let k = HiveLayout.artScale(.guardPost)
             let high = HiveStructureArt.lookout(level: figure.node.level) * k
-            return (CGPoint(x: figure.middle.x + (i == 0 ? 6 : -14), y: figure.middle.y - 2), high + 1, i == 0 ? 1 : -1)
+            // From level 3 there are two, side by side: any closer and they look like one guard with two faces.
+            let side: CGFloat = i > 0 ? -21 : (figure.node.level >= 3 ? 21 : 3)
+            return (CGPoint(x: figure.middle.x + side, y: figure.middle.y - 2 - CGFloat(i)), high + 1, i == 0 ? 1 : -1)
         case .nurse(let i):
             let door = doorPoint(.broodNursery)
             return (CGPoint(x: door.x + (i == 0 ? 24 : -24), y: door.y - 5), 0, i == 0 ? -1 : 1)
         case .fanner(let i):
             guard let gallery = mainFigure(.ripeningGallery)?.figure.middle else { return (gatePoint, 0, 1) }
             let k = HiveLayout.artScale(.ripeningGallery)
-            return (CGPoint(x: gallery.x + (i == 0 ? -26 : 26) * k, y: gallery.y - 38 * k), 21 * k, i == 0 ? 1 : -1)
+            return (CGPoint(x: gallery.x + (i == 0 ? -54 : 54) * k, y: gallery.y - 38 * k), 21 * k, i == 0 ? 1 : -1)
         case .sleeper(let i):
             let cells = map.sleepCells
             guard !cells.isEmpty else { return (gatePoint, 0, 1) }
@@ -265,8 +267,13 @@ extension HiveScene {
         bee.route = []
         bee.target = place.point
         bee.alpha = 1
-        bee.setScale(BeeNode.usualScale)
+        bee.setScale(HiveScene.scale(of: bee.role))
         bee.carry(nil)
+    }
+
+    private static func scale(of role: BeeNode.Role) -> CGFloat {
+        if case .cluster = role { return clusterScale }
+        return BeeNode.usualScale
     }
 
     private func workSpot(on id: UUID, _ index: Int) -> (point: CGPoint, altitude: CGFloat) {
@@ -345,6 +352,8 @@ extension HiveScene {
         bee.route = []
         bee.halt()
         bee.carry(nil)
+        // Back to full size after the winter cluster.
+        bee.setScale(HiveScene.scale(of: bee.role))
         if isAppearing { bee.run(SKAction.fadeIn(withDuration: 0.4)) }
         if isStill {
             bee.alpha = 1
