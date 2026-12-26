@@ -26,7 +26,9 @@ final class BeeNode: SKNode {
 
     static let usualScale: CGFloat = 1.15
 
-    var role: Role = .wander
+    var role: Role = .wander { didSet { dress() } }
+    /// What she does for a living. It shows while she is off duty: out for a walk, asleep, or on a trip.
+    var trade: BeeLook = .forager { didSet { dress() } }
     /// On an errand that must be finished before the bee gets a new role.
     var isBusy = false
     /// Flying away for good (until its foraging team returns).
@@ -36,46 +38,74 @@ final class BeeNode: SKNode {
     /// Where a bee is going or has its place, so that others can keep clear of it.
     var target: CGPoint?
 
-    private let shadow = SKSpriteNode(texture: HiveTextures.shadow, size: CGSize(width: 34, height: 15))
+    private let shadow = SKSpriteNode(texture: HiveTextures.shadow, size: CGSize(width: 40, height: 17))
     private let lift = SKNode()
     private let picture: SKSpriteNode
+    private let isQueen: Bool
+    private var motion = Motion.still
     private var wings: [SKSpriteNode] = []
     private let cargo = SKSpriteNode(color: .clear, size: CGSize(width: 16, height: 18))
     private var facing: CGFloat = 1
 
     init(isQueen: Bool = false) {
-        picture = isQueen
-            ? SKSpriteNode(texture: HiveTextures.queen, size: HiveTextures.queenSize)
-            : SKSpriteNode(texture: HiveTextures.bee, size: HiveTextures.beeSize)
+        self.isQueen = isQueen
+        picture = SKSpriteNode(texture: HiveTextures.bee(isQueen ? .queen : .forager), size: HiveTextures.beeSize)
         super.init()
         shadow.zPosition = -0.01
         shadow.alpha = 0.55
         addChild(shadow)
         addChild(lift)
-        // The feet are near the bottom of the picture.
-        picture.anchorPoint = CGPoint(x: 0.5, y: 0.1)
+        picture.anchorPoint = HiveTextures.beeFeet
         lift.addChild(picture)
 
         cargo.isHidden = true
-        cargo.position = CGPoint(x: 2, y: -7)
+        // In front of her hands.
+        cargo.position = CGPoint(x: 21, y: 27)
         cargo.zPosition = 0.004
         picture.addChild(cargo)
 
-        if !(isQueen ? HiveTextures.hasQueenImage : HiveTextures.hasBeeImage) {
-            for i in 0..<2 {
-                let wing = SKSpriteNode(texture: HiveTextures.wing, size: CGSize(width: 18, height: 24))
-                wing.anchorPoint = CGPoint(x: 0.5, y: 0.05)
-                wing.position = CGPoint(x: (isQueen ? 9 : 5) - CGFloat(i) * 4, y: 23)
-                wing.zPosition = i == 0 ? 0.002 : 0.001
-                picture.addChild(wing)
-                wings.append(wing)
-            }
+        // Behind the body, each turning around its own root.
+        let pairs = [(HiveTextures.nearWing, HiveTextures.nearWingRoot), (HiveTextures.farWing, HiveTextures.farWingRoot)]
+        for (i, (texture, root)) in pairs.enumerated() {
+            let wing = SKSpriteNode(texture: texture, size: HiveTextures.beeSize)
+            wing.anchorPoint = root
+            wing.position = CGPoint(x: (root.x - HiveTextures.beeFeet.x) * HiveTextures.beeSize.width,
+                                    y: (root.y - HiveTextures.beeFeet.y) * HiveTextures.beeSize.height)
+            wing.zPosition = -0.001 - CGFloat(i) * 0.001
+            picture.addChild(wing)
+            wings.append(wing)
         }
-        setScale(isQueen ? 1.35 : BeeNode.usualScale)
+        setScale(isQueen ? 1.4 : BeeNode.usualScale)
         set(.still)
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("BeeNode is only made in code") }
+
+    /// The outfit of the job she is at right now.
+    var look: BeeLook {
+        if isQueen { return .queen }
+        switch role {
+        case .builder: return .builder
+        case .sentry, .lookout: return .guardBee
+        case .nurse: return .nurse
+        case .fanner: return .fanner
+        case .carrier: return .receiver
+        case .wander, .sleeper, .cluster: return trade
+        }
+    }
+
+    /// In the winter cluster, and two to a lookout, there is no room for spread wings.
+    private var isTucked: Bool {
+        switch role {
+        case .cluster, .lookout: return true
+        default: return false
+        }
+    }
+
+    private func dress() {
+        let texture = HiveTextures.bee(look, asleep: motion == .asleep)
+        if picture.texture !== texture { picture.texture = texture }
+    }
 
     /// Height above the ground.
     var altitude: CGFloat {
@@ -91,6 +121,7 @@ final class BeeNode: SKNode {
         guard abs(dx) > 1 else { return }
         facing = dx < 0 ? -1 : 1
         picture.xScale = facing
+        if motion == .flying { picture.zRotation = -0.14 * facing }
     }
 
     func carry(_ load: BeeLoad?) {
@@ -106,6 +137,8 @@ final class BeeNode: SKNode {
     }
 
     func set(_ motion: Motion) {
+        self.motion = motion
+        dress()
         picture.removeAllActions()
         picture.position = .zero
         picture.zRotation = 0
@@ -115,11 +148,14 @@ final class BeeNode: SKNode {
             wing.removeAllActions()
             wing.yScale = 1
             let inAir = motion == .flying || motion == .fanning
-            wing.zRotation = (inAir ? 0.35 : 1.15) + CGFloat(i) * 0.28
+            // Spread in the air, folded down behind her back on the ground.
+            // Where bees stand shoulder to shoulder they are tucked in, off the bee next to her.
+            wing.zRotation = inAir ? 0 : (isTucked ? 0.8 : 0.35)
+            wing.xScale = !inAir && isTucked ? 0.7 : 1
             guard inAir else { continue }
             let beat = motion == .fanning ? 0.04 : 0.06
             wing.run(SKAction.repeatForever(SKAction.sequence([
-                SKAction.scaleY(to: 0.35, duration: beat),
+                SKAction.scaleY(to: 0.45, duration: beat),
                 SKAction.scaleY(to: 1, duration: beat),
             ])))
         }
@@ -129,6 +165,8 @@ final class BeeNode: SKNode {
         case .walking:
             picture.run(BeeNode.waddle)
         case .flying:
+            // Leaning into it.
+            picture.zRotation = -0.14 * facing
             picture.run(BeeNode.hover)
         case .fanning:
             picture.zRotation = -0.12 * facing

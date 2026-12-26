@@ -80,7 +80,9 @@ struct MeadowScreen: View {
             dancing = dance
         } label: {
             HStack(spacing: 8) {
-                BeeIcon(size: 26)
+                // Room for her picture, which is laid on top: the button's outline is for words
+                // and would turn her into a dark blob.
+                Color.clear.frame(width: 34, height: 34)
                 Text(verbatim: dance.scout)
                 if let number {
                     Text(verbatim: "\(number)")
@@ -93,6 +95,12 @@ struct MeadowScreen: View {
             }
         }
         .buttonStyle(ChunkyButtonStyle(color: GameUI.Palette.honey))
+        .overlay(alignment: .leading) {
+            BeePortrait(look: .scout, size: 42)
+                .padding(.leading, 14)
+                .padding(.bottom, 4)
+                .allowsHitTesting(false)
+        }
         .accessibilityLabel(Text("\(dance.scout) is dancing"))
         .accessibilityValue(Text(verbatim: spokenDetail(dance, number: number)))
     }
@@ -169,7 +177,7 @@ struct MeadowScreen: View {
 
     private func scoutRow(_ scout: ScoutProfile, record: ScoutRecord) -> some View {
         HStack(spacing: 12) {
-            BeeIcon(size: 38)
+            BeePortrait(look: .scout, size: 46)
             Text(verbatim: scout.name).font(GameUI.font(17))
             Spacer(minLength: 8)
             if record.trips > 0 { stats(record) }

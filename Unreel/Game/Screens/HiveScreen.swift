@@ -266,7 +266,7 @@ struct HiveScreen: View {
                             hasNectar: state.nectar >= 1, foragersWaiting: state.foragersWaiting && !state.isWintering,
                             isAsleep: game.isAsleep,
                             pace: state.vigorMultiplier(at: Date()), reduceMotion: reduceMotion,
-                            isWintering: state.isWintering, harvests: harvests)
+                            isWintering: state.isWintering, trades: state.roster().counts, harvests: harvests)
     }
 
     // MARK: Banners and toasts

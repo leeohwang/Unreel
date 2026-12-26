@@ -87,6 +87,21 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(s.placeBlock(.wall), .atLimit(count: 0, nextAt: 3))
     }
 
+    func testNothingIsSuggestedBehindTheQueensChamber() {
+        var s = GameState(now: at(5, 9))
+        XCTAssertTrue(s.isBehindQueensChamber(Hex(1, -2)))
+        XCTAssertFalse(s.isBehindQueensChamber(Hex(-1, 2)))
+        for level in 1...5 {
+            let queen = s.placed!.firstIndex { $0.kind == .queensChamber }!
+            s.placed![queen].level = level
+            for kind in StructureKind.allCases where kind != .queensChamber {
+                let spot = s.suggestedSpot(for: kind)!
+                XCTAssertTrue(s.fits(kind, at: spot))
+                XCTAssertFalse(Balance.footprint(kind).contains { s.isBehindQueensChamber($0 + spot) }, "\(kind) at level \(level)")
+            }
+        }
+    }
+
     func testSeveralStoresAddUpAndClearing() {
         var s = GameState(now: at(5, 9))
         s.honey = 400

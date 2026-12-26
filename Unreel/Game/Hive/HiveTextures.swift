@@ -3,6 +3,7 @@ import UIKit
 
 /// SpriteKit textures for the hive: the final image when it is in the asset
 /// catalog, otherwise a drawn placeholder. Each is made once and kept.
+/// The buildings and plants in the catalog are rendered from the models in art/buildings.
 ///
 /// ## Final art
 /// Add a transparent image with one of these names to Assets.xcassets and it is used
@@ -18,11 +19,13 @@ import UIKit
 /// | structure-queensChamber                            | 7 cells | 260 x 300 | 130, 80  |
 /// | structure-broodNursery, -ripeningGallery,          |         |           |          |
 /// |   -honeyStores, -waxWorks                          | 4 cells | 190 x 240 | 95, 76   |
-/// | structure-nectarCells, -pollenPantry, -guardPost   | 3 cells | 180 x 200 | 90, 62   |
+/// | structure-nectarCells, -pollenPantry, -guardPost   | 3 cells | 180 x 230 | 90, 62   |
 /// | structure-wall                                     | 1 cell  | 100 x 120 | 50, 36   |
 /// | structure-decoration                               | 1 cell  | 100 x 120 | 50, 36   |
 /// | hive-twig, hive-pebble, hive-leaf                  | 1 cell  | 100 x 120 | 50, 36   |
 /// | hive-site-7, hive-site-4, hive-site-3 (just begun) | as above| as above  | as above |
+/// | hive-scaffold-7-80 (cells, height in steps of 20)  | as above| as above  | as above |
+/// | hive-plant-0 to hive-plant-7                       | -       | 100 x 150 | 50, 6    |
 /// | hive-gate                                          | -       | 260 x 300 | 130, 80  |
 ///
 /// - Levels: "structure-honeyStores-3" is used for that level only and wins over
@@ -35,8 +38,8 @@ import UIKit
 /// - Decorations: "structure-decoration-0" to "-7" are the daisy, poppy, cornflower,
 ///   clover, bluebells, dew bowl, pebble stack and honey lantern. A season's two flowers
 ///   are "structure-decoration-snowdrop-1" and "-2", with the season's `Bloom.key`.
-/// - Bees and wasps face right, seen from the side, wings included: "bee-worker"
-///   46 x 36, "bee-queen" 60 x 36, "wasp" 64 x 38.
+/// - How high each chamber rises is in `HiveStructureArt.height`; keep it in step with the pictures.
+/// - Bees and wasps: see BeeArt.swift.
 /// - "hive-comb" replaces the drawn cells: 1920 x 1280 points around the middle of the comb.
 /// - "hive-background" replaces the meadow and the comb: 3200 x 2200 points.
 enum HiveTextures {
@@ -59,7 +62,7 @@ enum HiveTextures {
         switch Balance.footprint(kind).count {
         case 7: return largeCanvas
         case 4: return Canvas(190, 240, foot: 76)
-        case 3: return Canvas(180, 200, foot: 62)
+        case 3: return Canvas(180, 230, foot: 62)
         default: return smallCanvas
         }
     }
@@ -76,13 +79,37 @@ enum HiveTextures {
         }
     }
 
-    /// The same picture for lists and sheets.
+    /// The same picture for lists and sheets, without the empty space over it.
     static func picture(_ kind: StructureKind, level: Int = 1, variant: Int = 0) -> UIImage {
         let name = pictureName(kind, level: level, variant: variant)
         if let ready = pictures[name] { return ready }
         let image = UIImage(named: name) ?? UIImage(named: Art.imageName(kind)) ?? drawn(kind, level: level, variant: variant)
-        pictures[name] = image
-        return image
+        let ready = small(trimmed(image, on: canvas(kind), top: HiveStructureArt.height(kind, level: level)))
+        pictures[name] = ready
+        return ready
+    }
+
+    /// Cuts away what is higher than `top` points over the middle of the base.
+    private static func trimmed(_ image: UIImage, on canvas: Canvas, top: CGFloat) -> UIImage {
+        guard let pixels = image.cgImage else { return image }
+        let scale = CGFloat(pixels.width) / canvas.size.width
+        let over = canvas.size.height * (1 - canvas.anchor.y) - top - 8
+        guard over > 1 else { return image }
+        let rest = CGRect(x: 0, y: over * scale, width: CGFloat(pixels.width), height: CGFloat(pixels.height) - over * scale)
+        guard let cut = pixels.cropping(to: rest) else { return image }
+        return UIImage(cgImage: cut, scale: scale, orientation: .up)
+    }
+
+    /// No list shows a picture taller than 88 points. Shrunk well once, it stays clean in the
+    /// smallest icons too, where SwiftUI alone would leave jagged edges.
+    private static func small(_ image: UIImage) -> UIImage {
+        let most: CGFloat = 88
+        guard image.size.height > most else { return image }
+        let size = CGSize(width: image.size.width * most / image.size.height, height: most)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            context.cgContext.interpolationQuality = .high
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
     }
 
     private static func pictureName(_ kind: StructureKind, level: Int, variant: Int) -> String {
@@ -205,22 +232,33 @@ enum HiveTextures {
 
     // MARK: Bees and what they carry
 
-    static let beeSize = CGSize(width: 46, height: 36)
-    static let queenSize = CGSize(width: 60, height: 36)
-    /// Final bee art has its wings in the picture, so none are added.
-    static let hasBeeImage = UIImage(named: Art.beeImageName) != nil
-    static let hasQueenImage = UIImage(named: "bee-queen") != nil
-    static let waspSize = CGSize(width: 64, height: 38)
-    static let hasWaspImage = UIImage(named: "wasp") != nil
+    /// The square every bee and wasp is drawn in. The body, its wings and its shut eyes all
+    /// share it, so they fit together when laid on top of each other.
+    static let beeSize = CGSize(width: 84, height: 84)
+    /// Where the feet and the root of the wings are in it, from the left and the bottom.
+    static let beeFeet = CGPoint(x: 0.515, y: 0.093)
+    static let nearWingRoot = CGPoint(x: 0.414, y: 0.511)
+    static let farWingRoot = CGPoint(x: 0.460, y: 0.518)
 
-    static var bee: SKTexture { cached(Art.beeImageName) { draw(beeSize) { HiveBeeArt(brush: $0).worker() } } }
-    static var queen: SKTexture { cached("bee-queen") { draw(queenSize) { HiveBeeArt(brush: $0).queen() } } }
-    static var wasp: SKTexture { cached("wasp") { draw(waspSize) { HiveBeeArt(brush: $0).wasp() } } }
-    /// One wing, pointing up. It turns around its foot.
-    static var wing: SKTexture { cached("hive-wing") { draw(CGSize(width: 18, height: 24)) { HiveBeeArt(brush: $0).wing() } } }
+    static func bee(_ look: BeeLook, asleep: Bool = false) -> SKTexture {
+        character(asleep ? look.asleepImageName : look.bodyImageName)
+    }
+    static var nearWing: SKTexture { character("bee-wing-near") }
+    static var farWing: SKTexture { character("bee-wing-far") }
+    static var wasp: SKTexture { character("wasp-body") }
+    static var waspWings: SKTexture { character("wasp-wings") }
+
+    /// A picture that is shown much smaller than it is, so it needs mipmaps to stay clean.
+    private static func character(_ name: String) -> SKTexture {
+        if let ready = cache[name] { return ready }
+        let texture = SKTexture(image: UIImage(named: name) ?? UIImage())
+        texture.usesMipmaps = true
+        cache[name] = texture
+        return texture
+    }
 
     static func drop(_ load: BeeLoad) -> SKTexture {
-        cached("hive-drop-\(load.rawValue)") { draw(CGSize(width: 16, height: 18)) { HiveBeeArt(brush: $0).load(load) } }
+        cached("hive-drop-\(load.rawValue)") { draw(CGSize(width: 16, height: 18)) { HiveLoadArt(brush: $0).draw(load) } }
     }
 
     // MARK: Effects
@@ -267,8 +305,10 @@ enum HiveTextures {
 
     private static func cached(_ name: String, fallback: String? = nil, _ make: () -> UIImage) -> SKTexture {
         if let ready = cache[name] { return ready }
-        let image = UIImage(named: name) ?? fallback.flatMap { UIImage(named: $0) } ?? make()
-        let texture = SKTexture(image: image)
+        let final = UIImage(named: name) ?? fallback.flatMap { UIImage(named: $0) }
+        let texture = SKTexture(image: final ?? make())
+        // Rendered pictures have fine detail that would shimmer when the hive is seen from far away.
+        texture.usesMipmaps = final != nil
         cache[name] = texture
         return texture
     }

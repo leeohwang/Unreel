@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// How each job looks until there is final art. Change it here and it changes everywhere.
+/// Each job's color, and its symbol for places too small for a portrait.
 extension BeeRole {
     /// The jobs in the order a worker takes them, then the drones.
     static let ladderOrder: [BeeRole] = Balance.roleLadder.flatMap { $0.roles } + [.drone]
@@ -35,21 +35,20 @@ extension BeeRole {
     }
 }
 
-/// A role's glyph on a hexagon of its colour.
+/// A role's portrait, standing in front of a hexagon of its colour.
 struct RoleGlyph: View {
     let role: BeeRole
     var size: CGFloat = 24
 
     var body: some View {
-        Image(systemName: role.symbol)
-            .font(.system(size: size * 0.42, weight: .heavy))
-            .foregroundStyle(Art.ink)
-            .frame(width: size, height: size * 0.88)
+        BeePortrait(look: BeeLook(role), size: size * 1.12)
+            .frame(width: size, height: size)
             .background {
                 ZStack {
                     HexShape().fill(role.tint)
-                    HexShape().stroke(GameUI.Palette.edge, lineWidth: max(1, size * 0.05))
+                    HexShape().stroke(GameUI.Palette.edge, lineWidth: max(1, size * 0.04))
                 }
+                .frame(width: size * 0.92, height: size * 0.81)
             }
             .accessibilityHidden(true)
     }

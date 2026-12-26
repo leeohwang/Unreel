@@ -106,8 +106,16 @@ extension HiveScene {
                 bubble.bob(moving)
                 bubble.appear(animated: animated && moving)
             }
-            // Above the roof, and above the countdown while builders are at work.
-            let lift: CGFloat = figure.bar == nil ? 8 : 8 + 40 * tagScale
+            // Above the roof, and above the countdown while builders are at work. The Queen's
+            // Chamber is too tall for both on one screen, so there it hangs in front of the roof.
+            let lift: CGFloat
+            if figure.bar == nil {
+                lift = 8
+            } else if figure.kind == .queensChamber {
+                lift = 4 - CollectBubble.size.height * tagScale
+            } else {
+                lift = 8 + 40 * tagScale
+            }
             bubble.position = CGPoint(x: figure.middle.x, y: figure.middle.y + figure.node.topHeight + lift)
             bubble.isHidden = figure.isLifted || placement != nil
         }
