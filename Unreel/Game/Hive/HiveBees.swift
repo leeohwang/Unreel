@@ -8,7 +8,7 @@ import UIKit
 /// they take, around the buildings, come from `map`, which is made again whenever
 /// something on the comb is built, moved or cleared.
 extension HiveScene {
-    private static let mostBees = 38
+    private static let mostBees = 30
     private static let walkSpeed: CGFloat = 38
     /// With nothing to do but look around.
     private static let driftSpeed: CGFloat = 44
@@ -161,7 +161,7 @@ extension HiveScene {
 
     private func dismiss(_ bee: BeeNode) {
         bees.removeAll { $0 === bee }
-        bee.halt()
+        bee.standBy()
         bee.run(SKAction.sequence([SKAction.fadeOut(withDuration: 0.4), SKAction.removeFromParent()]))
     }
 
@@ -339,7 +339,7 @@ extension HiveScene {
                 room = min(room, hypot((there.x - spot.x) / 58, (there.y - spot.y) / 46))
             }
             if room > bestRoom { (best, bestRoom) = ((spot, cell), room) }
-            if room >= 1.2 { break }
+            if room >= 2.2 { break }
         }
         return best
     }
@@ -434,7 +434,7 @@ extension HiveScene {
             return
         }
         let here = HiveLayout.hex(at: bee.position)
-        let near = map.strollCells.filter { (2...6).contains($0.distance(to: here)) }
+        let near = map.strollCells.filter { (2...8).contains($0.distance(to: here)) }
         let goal = clearSpot(in: near.isEmpty ? map.strollCells : near, for: bee)
         bee.target = goal.point
         carryOut(drift(bee, to: goal.point, altitude: CGFloat.random(in: 34...60)) + [pause(0.6, 3)], by: bee)
@@ -507,10 +507,10 @@ extension HiveScene {
         } else if Int.random(in: 0..<4) == 0 {
             let start = CGPoint(x: place.point.x + 95, y: place.point.y)
             let rect = CGRect(x: place.point.x - 95, y: place.point.y - 58, width: 190, height: 116)
-            steps += flight(bee, from: place.point, to: start, altitude: place.altitude + 12)
+            steps += flight(bee, from: place.point, to: start, altitude: place.altitude + 12, speed: 60)
             steps.append(SKAction.run { [weak bee] in bee?.startDrift(cruise: place.altitude + 20, end: place.altitude + 12, duration: 7) })
             steps.append(SKAction.follow(CGPath(ellipseIn: rect, transform: nil), asOffset: false, orientToPath: false, duration: 7))
-            steps += flight(bee, from: start, to: place.point, altitude: place.altitude)
+            steps += flight(bee, from: start, to: place.point, altitude: place.altitude, speed: 60)
         }
         steps.append(look(bee, .still))
         var side = place.faces
@@ -564,14 +564,14 @@ extension HiveScene {
     private func ferry(_ bee: BeeNode) {
         let cells = jitter(someDoor(.nectarCells), 18)
         let gallery = jitter(someDoor(.ripeningGallery), 18)
-        var steps = flight(bee, from: bee.position, to: cells, altitude: 16)
+        var steps = drift(bee, to: cells, altitude: 16)
         steps += [pause(0.6, 1.2), load(bee, .nectar)]
-        steps += flight(bee, from: cells, to: gallery, altitude: 16)
+        steps += drift(bee, from: cells, to: gallery, altitude: 16)
         steps += [load(bee, nil), pause(0.6, 1.4)]
         if Int.random(in: 0..<2) == 0 {
             let stores = jitter(someDoor(.honeyStores), 18)
             steps.append(load(bee, .honey))
-            steps += flight(bee, from: gallery, to: stores, altitude: 16)
+            steps += drift(bee, from: gallery, to: stores, altitude: 16)
             steps += [load(bee, nil), pause(0.6, 1.4)]
         }
         carryOut(steps, by: bee)
@@ -773,7 +773,7 @@ extension HiveScene {
                 bee = newBee(.wander)
                 bee.position = doorPoint(.queensChamber)
             }
-            bee.halt()
+            bee.standBy()
             bee.trade = .forager
             bee.target = nil
             bee.isBusy = true
@@ -866,7 +866,7 @@ extension HiveScene {
         let ring = CGPath(ellipseIn: rect, transform: nil)
         let start = CGPoint(x: rect.maxX, y: rect.midY)
         for (i, bee) in bees.filter({ !$0.isBusy && isBuilder($0, of: id) }).enumerated() {
-            bee.halt()
+            bee.standBy()
             bee.carry(nil)
             bee.isBusy = true
             var steps = [SKAction.wait(forDuration: Double(i) * 0.35)]
