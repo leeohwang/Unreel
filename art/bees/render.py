@@ -116,6 +116,11 @@ def own_cast(name):
 
 
 for name in names:
+    if name in ('undertaker-windup', 'undertaker-swing'):
+        # Her body in the air, beating at a rock (BeeNode.strike). Her wings are the usual ones.
+        pose = name.split('-')[1]
+        outlined(take(f'{out}/{name}.png', lambda r: cast.undertaker(r, air=True, at_rock=pose), turn=0)).save(f'{out}/{name}.png')
+        continue
     if name in CAST:
         own_cast(name)
         continue

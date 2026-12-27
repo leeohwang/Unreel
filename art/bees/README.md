@@ -26,3 +26,6 @@ If you can't tell from that who she is, change the body or the pose, not the det
 
 `render.py` prints where the wings turn. If those numbers or the camera in `studio()` change, the
 roots and feet in `HiveTextures.swift` have to change with them.
+
+The Undertaker has two more pictures, `undertaker-windup` and `undertaker-swing`: bare hands at a rock
+(`AT_ROCK` in cast.py). Render them again whenever the Undertaker changes.

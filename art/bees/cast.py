@@ -610,8 +610,14 @@ def receiver(root, asleep=False, air=False, bare=False):
 
 # MARK: Undertaker
 
-def undertaker(root, asleep=False, air=False, bare=False):
-    """A question mark in a tailcoat. He has seen it all, and it was all sad."""
+# The Undertaker's bare hands at a rock that won't move: elbow and wrist of the near arm, then the far one.
+AT_ROCK = {'windup': (((-1.02, -0.52, 2.72), (-0.62, -0.62, 3.36)), ((-0.30, 0.10, 3.05), (0.02, -0.10, 3.62))),
+           'swing': (((0.22, -0.78, 1.92), (1.02, -0.84, 1.42)), ((0.52, -0.20, 1.98), (1.24, -0.44, 1.66)))}
+
+
+def undertaker(root, asleep=False, air=False, bare=False, at_rock=None):
+    """A question mark in a tailcoat. He has seen it all, and it was all sad.
+    `at_rock`: 'windup' or 'swing', without the spade."""
     coat, dark = '#A9A6B4', '#26232C'
     skin, black = mat('#CBC4CF', 0.5, soft=0.2, coat=0.08), mat(dark, 0.4, coat=0.25)
     cloth, silk = mat('#1C1A22', 0.6, bumps=(50, 0.15)), mat('#17151C', 0.22, coat=0.6)
@@ -650,16 +656,24 @@ def undertaker(root, asleep=False, air=False, bare=False):
     feeler(h, [(0.18, -0.02, 0.44), (0.40, -0.10, 0.56), (0.62, -0.16, 0.22), (0.62, -0.16, -0.12)], black, 0.028, 0.06)
 
     # Long arms, and both hands on the spade to stay upright.
-    limb(root, [(-0.52, -0.26, 2.36), (-0.30, -0.50, 1.62), (0.56, -0.66, 1.66)], cloth, 0.092)
-    limb(root, [(-0.20, 0.06, 2.46), (0.34, -0.10, 1.72), (0.74, -0.52, 1.84)], cloth, 0.092)
-    grip = Vector((0.74, -0.70, 1.72))
-    fist(root, grip, (0, 0, 1), (0.6, -1, 0), 0.20, glove)
-    fist(root, grip + Vector((0.02, 0.06, 0.26)), (0, 0, 1), (1, -0.4, 0), 0.20, glove)
-    if not bare:
+    near, far = (-0.52, -0.26, 2.36), (-0.20, 0.06, 2.46)
+    if at_rock:
+        for shoulder, (elbow, wrist) in zip((near, far), AT_ROCK[at_rock]):
+            limb(root, [shoulder, elbow, wrist], cloth, 0.092)
+            way = (Vector(wrist) - Vector(elbow)).normalized()
+            fist(root, Vector(wrist) + way * 0.10, (0, 1, 0), way, 0.24, glove)
+    else:
+        limb(root, [near, (-0.30, -0.50, 1.62), (0.56, -0.66, 1.66)], cloth, 0.092)
+        limb(root, [far, (0.34, -0.10, 1.72), (0.74, -0.52, 1.84)], cloth, 0.092)
+        grip = Vector((0.74, -0.70, 1.72))
+        fist(root, grip, (0, 0, 1), (0.6, -1, 0), 0.20, glove)
+        fist(root, grip + Vector((0.02, 0.06, 0.26)), (0, 0, 1), (1, -0.4, 0), 0.20, glove)
+    if not bare and not at_rock:
         g = group(root, (0.76, -0.68, 0 if not air else 0.1))
         rod(g, (0, 0, 0.50), (0, 0, 2.12), 0.045, mat('#6B4A33', 0.6, bumps=(12, 0.4)))
         rod(g, (-0.18, 0, 2.14), (0.18, 0, 2.14), 0.055, silver, bevel=0.02)
         slab(g, [(-0.25, 0.66), (0.25, 0.66), (0.27, 0.30), (0.15, 0.08), (0, 0.0), (-0.15, 0.08), (-0.27, 0.30)], 0.05, silver, turn=(0, 0, 18), bevel=0.02)
+    if not bare:
         # A hat as tall as his face is long, with the flower in its band.
         t = group(h, (-0.02, 0.04, 0.42), (-8, -8, 0), scale=0.80)
         lathe(t, [(0, 0.0), (0.66, 0.03), (0.76, 0.10), (0.74, 0.13), (0.45, 0.05), (0.41, 0.16), (0.42, 0.62), (0.52, 0.98), (0.50, 1.02), (0, 1.03)], silk, bevel=0.012)

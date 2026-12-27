@@ -94,7 +94,7 @@ extension HiveScene {
     private func knock(_ id: UUID, from p: CGPoint, toward way: CGFloat) {
         guard let figure = twigs[id] else { return }
         figure.shudder(way)
-        let hit = CGPoint(x: p.x + way * 26, y: p.y + 40)
+        let hit = CGPoint(x: p.x + way * 30, y: p.y + 37)
         chips(at: hit, depth: figure.node.zPosition + 0.05, away: -way, count: figure.isRock ? 3 : 1)
     }
 
