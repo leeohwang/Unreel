@@ -44,6 +44,7 @@ final class BeeNode: SKNode {
     private let isQueen: Bool
     private var motion = Motion.still
     private var wings: [SKSpriteNode] = []
+    private var fold: CGFloat = 0.35
     private let cargo = SKSpriteNode(color: .clear, size: CGSize(width: 16, height: 18))
     private var facing: CGFloat = 1
     /// On a slow, curved flight, where she looks wherever the curve takes her.
@@ -70,12 +71,8 @@ final class BeeNode: SKNode {
         picture.addChild(cargo)
 
         // Behind the body, each turning around its own root.
-        let pairs = [(HiveTextures.nearWing, HiveTextures.nearWingRoot), (HiveTextures.farWing, HiveTextures.farWingRoot)]
-        for (i, (texture, root)) in pairs.enumerated() {
-            let wing = SKSpriteNode(texture: texture, size: HiveTextures.beeSize)
-            wing.anchorPoint = root
-            wing.position = CGPoint(x: (root.x - HiveTextures.beeFeet.x) * HiveTextures.beeSize.width,
-                                    y: (root.y - HiveTextures.beeFeet.y) * HiveTextures.beeSize.height)
+        for i in 0..<2 {
+            let wing = SKSpriteNode(color: .clear, size: HiveTextures.beeSize)
             wing.zPosition = -0.001 - CGFloat(i) * 0.001
             picture.addChild(wing)
             wings.append(wing)
@@ -99,17 +96,25 @@ final class BeeNode: SKNode {
         }
     }
 
-    /// In the winter cluster, and two to a lookout, there is no room for spread wings.
+    /// In the winter cluster there is no room for spread wings.
     private var isTucked: Bool {
         switch role {
-        case .cluster, .lookout: return true
+        case .cluster: return true
         default: return false
         }
     }
 
     private func dress() {
         let texture = HiveTextures.bee(look, asleep: motion == .asleep)
-        if picture.texture !== texture { picture.texture = texture }
+        guard picture.texture !== texture || wings.first?.texture == nil else { return }
+        picture.texture = texture
+        for (wing, own) in zip(wings, HiveTextures.wings(look, asleep: motion == .asleep)) {
+            wing.texture = own.texture
+            wing.anchorPoint = own.root
+            wing.position = CGPoint(x: (own.root.x - HiveTextures.beeFeet.x) * HiveTextures.beeSize.width,
+                                    y: (own.root.y - HiveTextures.beeFeet.y) * HiveTextures.beeSize.height)
+            fold = own.fold
+        }
     }
 
     /// Height above the ground.
@@ -183,7 +188,7 @@ final class BeeNode: SKNode {
             let inAir = motion == .flying || motion == .fanning
             // Spread in the air, folded down behind her back on the ground.
             // Where bees stand shoulder to shoulder they are tucked in, off the bee next to her.
-            wing.zRotation = inAir ? 0 : (isTucked ? 0.8 : 0.35)
+            wing.zRotation = inAir ? 0 : (isTucked && !look.hasOwnBody ? 0.8 : fold)
             wing.xScale = !inAir && isTucked ? 0.7 : 1
             guard inAir else { continue }
             let beat = motion == .fanning ? 0.04 : 0.06

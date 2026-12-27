@@ -1,53 +1,11 @@
-"""Every character. Each function dresses one bee; `asleep` shuts her eyes."""
+"""The characters that share one body. Each function dresses one bee; `asleep` shuts her eyes.
+The Builder, Guard and Drone have bodies of their own, in cast.py."""
 import math
 from kit import *
 
 
 def lids(asleep, awake):
     return -82 if asleep else awake
-
-
-def guard(root, asleep=False):
-    """The heavy at the gate: black and white, iron helmet, tall spear and a comb shield."""
-    steel, brass = mat('#8C95A3', 0.28, metal=1, bumps=(7, 0.25)), mat('#D9A038', 0.25, metal=1)
-    iron = mat('#2B2C33', 0.35, metal=0.8)
-    b = Bee(root, coat='#F7F1E3', dark='#17151A', ruff='#FBF6EA', skin='#EFE3C8', limbs='#1B191D', eye='#A33A1E', belly=(0.60, 0.55, 0.74),
-            chest=(0.60, 0.50, 0.50), head=(0.60, 0.53, 0.54), bands=4, ruff_length=0.21, hatted=True, feet=iron)
-    b.eyes(size=0.20, lids=lids(asleep, 16), slant=0.42, look=(8, -2), lower=48)
-    b.brows(z=0.25, tilt=-0.085, width=0.17, thick=0.055, arch=0.0)
-    b.smile(width=0.15, curve=-0.05, thick=0.024)
-    # Helmet: a dome with a brow band, a nose guard, cheek plates and a crest.
-    h = b.head
-    cut_ball(h, (0, 0.02, 0.05), (0.70, 0.64, 0.66), steel, (0, 0.10, 1), offset=0.36, thick=0.05)
-    g = group(h, (0, 0.02, 0.27), (-6, 0, 0))
-    ring(g, (0, 0, 0), 0.665, 0.05, brass, squash=0.91)
-    slab(h, [(-0.055, 0.36), (0.055, 0.36), (0.04, -0.04), (0, -0.10), (-0.04, -0.04)], 0.05, brass, at=(0, -0.625, -0.02), turn=(4, 0, 0))
-    for s in (-1, 1):
-        slab(h, [(-0.17, 0.28), (0.17, 0.28), (0.13, -0.12), (0.0, -0.30), (-0.10, -0.12)], 0.05, steel, at=(s * 0.61, -0.08, -0.02), turn=(0, s * 6, s * 82))
-        ball(h, (s * 0.66, -0.06, 0.16), 0.055, brass)
-    crest = ball(h, (0, 0.10, 0.66), (0.09, 0.50, 0.20), fur([(0, '#B4231F')]), turn=(-10, 0, 0))
-    fuzz(crest, 0.20, 2600, kids=9, droop=0.0, thick=0.014)
-    b.feelers(start=0.50, high=0.42, spread=0.42)
-    # Shoulder plates and a belt.
-    for s in (-1, 1):
-        cut_ball(root, (s * 0.50, 0.02, CHEST + 0.16), (0.26, 0.28, 0.24), steel, (s * 0.5, 0, 1), offset=0.0, thick=0.045)
-        ball(root, (s * 0.62, -0.10, CHEST + 0.30), 0.045, brass)
-    # The spear, planted next to her.
-    b.arm(-1, (-0.92, -0.22, 1.42), (-0.86, -0.56, 1.72), thick=0.082, fist=0.13, cuff=iron)
-    x, y = -0.86, -0.60
-    rod(root, (x, y, 0.02), (x, y, 3.02), 0.040, mat('#7A4A22', 0.6, bumps=(12, 0.4)))
-    slab(root, [(0, 0.60), (0.17, 0.10), (0.06, 0.0), (-0.06, 0.0), (-0.17, 0.10)], 0.07, steel, at=(x, y, 3.02), turn=(0, 0, 30), bevel=0.03)
-    for z in (2.84, 2.90, 2.96):
-        ring(root, (x, y, z), 0.048, 0.022, brass)
-    # The shield: a cell of comb.
-    b.arm(1, (0.80, -0.36, 1.24), (0.55, -0.74, 1.26), thick=0.082, fist=0.12)
-    g = group(root, (0.60, -0.86, 1.14), (4, 0, -22))
-    slab(g, hexagon(0.56, 90), 0.09, iron, bevel=0.03)
-    slab(g, hexagon(0.45, 90), 0.09, mat('#E8A51F', 0.35, coat=0.6), at=(0, -0.03, 0), bevel=0.03)
-    slab(g, hexagon(0.17, 90), 0.09, iron, at=(0, -0.07, 0), bevel=0.03)
-    for px, pz in hexagon(0.49, 90):
-        ball(g, (px, -0.05, pz), 0.038, brass)
-    return b
 
 
 def forager(root, asleep=False):
@@ -144,62 +102,6 @@ def nurse(root, asleep=False):
     lathe(g, [(0, -0.29), (0.15, -0.28), (0.18, -0.22), (0.18, 0.16), (0.10, 0.26), (0, 0.27)], mat('#A9CFE0', 0.10, alpha=0.14))
     rod(g, (0, 0, 0.24), (0, 0, 0.34), 0.115, pink, bevel=0.015)
     ball(g, (0, 0, 0.40), (0.06, 0.06, 0.09), mat('#F7C08A', 0.4))
-    return b
-
-
-def builder(root, asleep=False):
-    """Hard hat, dark glasses, tool belt, and a mallet with a head of wax comb."""
-    hat, leather = mat('#FF8A1C', 0.28, coat=1), mat('#7A4524', 0.6, bumps=(20, 0.5))
-    brass, black = mat('#D9A038', 0.25, metal=1), mat('#101014', 0.08, coat=1)
-    b = Bee(root, coat='#F2A51E', ruff='#F3C05A', skin='#EDAA38', belly=(0.55, 0.52, 0.70), chest=(0.55, 0.47, 0.46), hatted=True, ruff_length=0.15,
-            feet=mat('#A8692F', 0.6, bumps=(20, 0.4)))
-    h = b.head
-    # Glasses instead of eyes. Asleep, they stay on.
-    for s in (-1, 1):
-        p = b.on_face(s * 0.245, 0.06, 0.035)
-        slab(h, [(-0.20, 0.13), (0.20, 0.13), (0.205, 0.0), (0.13, -0.14), (-0.09, -0.14), (-0.20, -0.02)][:: 1] if s > 0 else
-             [(-0.20, 0.13), (0.20, 0.13), (0.20, -0.02), (0.09, -0.14), (-0.13, -0.14), (-0.205, 0.0)],
-             0.05, black, at=p, turn=(-4, 0, s * 24), bevel=0.022)
-        tube(h, [p + Vector((s * 0.18, 0.05, 0.09)), (s * 0.60, -0.16, 0.12), (s * 0.62, 0.10, 0.10)], 0.026, black)
-        slab(h, [(-0.12, 0.08), (-0.05, 0.08), (-0.09, -0.03), (-0.15, -0.01)], 0.01, mat('#FFFFFF', 0.3, alpha=0.75, glow=0.5), at=p + Vector((s * -0.004, -0.032, 0)), turn=(-4, 0, s * 24), bevel=0)
-    tube(h, [b.on_face(-0.07, 0.11, 0.05), b.on_face(0, 0.13, 0.06), b.on_face(0.07, 0.11, 0.05)], 0.026, black)
-    b.brows(z=0.29, tilt=0.03, thick=0.05)
-    if asleep:
-        b.smile(width=0.07, z=-0.28, curve=0.0)
-    else:
-        b.smile(width=0.19, z=-0.26, curve=0.05, lean=0.055, thick=0.026)
-    # The hard hat: dome, ridge and peak.
-    cut_ball(h, (0, 0.05, 0.10), (0.69, 0.65, 0.62), hat, (0, 0.12, 1), offset=0.30, thick=0.05)
-    lathe(h, [(0.66, 0.0), (0.80, -0.035), (0.80, -0.005), (0.66, 0.05)], hat, at=(0, 0.0, 0.29), turn=(-7, 0, 0), squash=1.04, bevel=0.01)
-    for x in (-0.20, 0, 0.20):
-        tube(h, [(x, -0.52 + abs(x) * 0.2, 0.44), (x * 0.9, -0.22, 0.70 - abs(x) * 0.18), (x * 0.9, 0.25, 0.71 - abs(x) * 0.18), (x, 0.58, 0.44)], 0.045 if x else 0.06, hat)
-    slab(h, hexagon(0.12, 90), 0.06, mat('#FFE9B0', 0.3, coat=0.8), at=(0, -0.62, 0.46), turn=(-22, 0, 0), bevel=0.02)
-    b.feelers(start=0.60, high=0.44, spread=0.40)
-    # Tool belt.
-    g = group(root, (0, 0.10, CHEST - 0.40), (8, 0, 0))
-    ring(g, (0, 0, 0), 0.50, 0.06, leather, squash=0.95)
-    slab(g, hexagon(0.12, 90), 0.05, brass, at=(0, -0.51, 0), bevel=0.015)
-    for x, y, a in ((-0.36, -0.38, -42), (0.36, -0.38, 42)):
-        box(g, (x, y, -0.12), (0.12, 0.07, 0.13), leather, turn=(0, 0, a), bevel=0.03)
-        box(g, (x * 1.03, y * 1.06, -0.04), (0.13, 0.08, 0.05), leather, turn=(0, 0, a), bevel=0.03)
-    rod(g, (-0.40, -0.42, -0.10), (-0.42, -0.46, 0.16), 0.03, mat('#C8453A', 0.4), bevel=0.01)
-    # The mallet, over her shoulder and ready.
-    b.arm(-1, (-0.98, -0.06, 1.36), (-1.04, -0.30, 1.76), thick=0.078, fist=0.125, glove=mat('#C98B3C', 0.6), cuff=leather)
-    g = group(root, (-1.04, -0.38, 1.80), (-4, -14, -28))
-    rod(g, (0, 0, -0.42), (0, 0, 0.78), 0.05, mat('#9A6231', 0.55, bumps=(12, 0.4)))
-    wax = mat('#FFCB45', 0.35, soft=0.3, coat=0.5)
-    rod(g, (-0.30, 0, 0.80), (0.30, 0, 0.80), 0.215, wax, sides=6, bevel=0.03)
-    for x in (-0.24, 0.24):
-        rod(g, (x - 0.035, 0, 0.80), (x + 0.035, 0, 0.80), 0.235, leather, sides=6, bevel=0.015)
-    # A block of comb in the other hand.
-    b.arm(1, (0.80, -0.36, 1.18), (0.56, -0.74, 1.20), thick=0.078, fist=0.12, glove=mat('#C98B3C', 0.6), cuff=leather)
-    comb = mat('#F6B93A', 0.4, soft=0.3, coat=0.4)
-    g = group(root, (0.54, -0.86, 1.38), (0, 8, -14))
-    r = 0.135
-    for x, z in ((0, 0), (1, 0), (0.5, 0.87), (-0.5, 0.87)):
-        c = group(g, (x * r * 1.78 - 0.1, 0, z * r * 1.78))
-        slab(c, hexagon(r, 90), 0.26, comb, bevel=0.02)
-        slab(c, hexagon(r * 0.66, 90), 0.27, mat('#A85A08', 0.6), at=(0, -0.004, 0), bevel=0.0)
     return b
 
 
@@ -372,47 +274,6 @@ def scout(root, asleep=False):
     rod(root, a + way * 0.26, a + way * 0.62, 0.10, dark, bevel=0.015)
     rod(root, a + way * 0.58, a + way * 0.98, 0.125, brass, tip=0.155, bevel=0.015)
     ball(root, a + way * 0.96, 0.125, mat('#8FE8FF', 0.05, coat=1))
-    return b
-
-
-def drone(root, asleep=False):
-    """The only males: big, blunt and lazy, eyes that meet in the middle, headphones, and honey through a straw."""
-    violet, white = mat('#7C55D6', 0.28, coat=1), mat('#FBF7FF', 0.4, coat=0.5)
-    b = Bee(root, coat='#C98A3A', dark='#3A2430', ruff='#E8C288', skin='#DFA455', limbs='#3A2430', eye='#8A3FB0', belly=(0.70, 0.64, 0.64), chest=(0.62, 0.54, 0.46),
-            head=(0.70, 0.58, 0.58), bands=2, ruff_length=0.16, ruff_from=0.52, coat_length=0.10, sting=False, feet=violet, tail_turn=20)
-    # Real drones have eyes twice the size of a worker's, touching on top of the head.
-    b.eyes(size=0.315, apart=0.285, z=0.12, lids=lids(asleep, 6), look=(4, -6), iris=0.56, pupil=0.34)
-    b.smile(width=0.15, z=-0.34, curve=0.03, lean=0.03, thick=0.024)
-    h = b.head
-    tube(h, [(-0.72, 0.04, 0.0), (-0.60, 0.05, 0.50), (0, 0.06, 0.76), (0.60, 0.05, 0.50), (0.72, 0.04, 0.0)], 0.062, violet)
-    for s in (-1, 1):
-        rod(h, (s * 0.60, 0.04, -0.04), (s * 0.70, 0.04, -0.04), 0.25, mat('#3A2430', 0.7), bevel=0.04)
-        rod(h, (s * 0.68, 0.04, -0.04), (s * 0.86, 0.04, -0.04), 0.225, violet, bevel=0.05)
-        rod(h, (s * 0.85, 0.04, -0.04), (s * 0.885, 0.04, -0.04), 0.11, white, bevel=0.012)
-    b.feelers(start=0.56, high=0.30, spread=0.30, droop=0.06)
-    # An open shirt of petals.
-    shirt = mat('#2FB3A0', 0.8, bumps=(45, 0.2))
-    o = ball(root, (0, 0.06, CHEST - 0.10), (0.70, 0.62, 0.58), shirt, keep=lambda v: -0.62 < v.z < 0.62 and not (v.y < 0 and abs(v.x) < 0.30 - 0.12 * v.z), fine=4)
-    o.modifiers.new('thick', 'SOLIDIFY').thickness = 0.03
-    for x, y, z in ((-0.50, -0.42, 0.10), (-0.62, -0.28, -0.24), (-0.36, -0.52, -0.20), (0.44, -0.46, 0.06), (0.58, -0.30, -0.20), (-0.66, -0.08, 0.10), (-0.58, -0.22, 0.32)):
-        n = Vector((x / 0.70, y / 0.62, z / 0.58)).normalized()
-        q = Vector((n.x * 0.735, 0.06 + n.y * 0.655, CHEST - 0.10 + n.z * 0.615))
-        f = group(root, q)
-        f.rotation_mode = 'QUATERNION'
-        f.rotation_quaternion = n.to_track_quat('-Y', 'Z')
-        for i in range(5):
-            a = i * 2 * math.pi / 5
-            ball(f, (0.055 * math.cos(a), 0, 0.055 * math.sin(a)), (0.045, 0.012, 0.045), mat('#FFE3EE', 0.7))
-        ball(f, (0, -0.008, 0), (0.03, 0.014, 0.03), mat('#FFB02A', 0.7))
-    # The drink.
-    b.arm(1, (0.92, -0.34, 1.16), (0.52, -0.84, 1.26), thick=0.08, sleeve=None, fist=0.13)
-    g = group(root, (0.48, -0.98, 1.18), (0, 6, 0))
-    lathe(g, [(0, -0.22), (0.15, -0.21), (0.19, 0.16), (0, 0.17)], mat('#FFB01F', 0.1, coat=1, glow=0.12))
-    lathe(g, [(0, -0.26), (0.17, -0.25), (0.22, 0.24)], mat('#A9CFE0', 0.10, alpha=0.10))
-    ring(g, (0, 0, 0.24), 0.222, 0.018, white)
-    tube(g, [(0.03, 0, -0.10), (-0.02, 0.02, 0.34), (-0.10, 0.10, 0.54), (-0.24, 0.24, 0.60)], 0.028, mat('#F0506E', 0.4))
-    slab(g, hexagon(0.13, 90), 0.04, mat('#FFD04A', 0.4, coat=0.5), at=(0.20, 0, 0.27), turn=(0, 0, 0), bevel=0.012)
-    b.arm(-1, (-0.98, -0.10, 1.18), (-0.66, -0.52, 0.96), thick=0.08, fist=0.13)
     return b
 
 

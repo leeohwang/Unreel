@@ -237,14 +237,42 @@ enum HiveTextures {
     static let beeSize = CGSize(width: 84, height: 84)
     /// Where the feet and the root of the wings are in it, from the left and the bottom.
     static let beeFeet = CGPoint(x: 0.515, y: 0.093)
-    static let nearWingRoot = CGPoint(x: 0.414, y: 0.511)
-    static let farWingRoot = CGPoint(x: 0.460, y: 0.518)
+
+    struct Wing {
+        var texture: SKTexture
+        /// Where it turns, in the square.
+        var root: CGPoint
+        /// How far it turns to lie folded.
+        var fold: CGFloat
+    }
+
+    /// The near wing and the far one. art/bees/render.py prints the roots of wings that are a bee's own.
+    static func wings(_ look: BeeLook, asleep: Bool = false) -> [Wing] {
+        var roots = [CGPoint(x: 0.414, y: 0.511), CGPoint(x: 0.460, y: 0.518)]
+        var fold: CGFloat = 0.35
+        switch look {
+        case .builder:
+            roots = [CGPoint(x: 0.476, y: 0.562), CGPoint(x: 0.505, y: 0.581)]
+        case .guardBee:
+            // Hers are laid back over the other shoulder.
+            roots = [CGPoint(x: 0.573, y: 0.582), CGPoint(x: 0.598, y: 0.561)]
+            fold = -0.35
+        case .drone:
+            // Asleep he sits on the ground.
+            let low: CGFloat = asleep ? 0.081 : 0
+            roots = [CGPoint(x: 0.373, y: 0.574 - low), CGPoint(x: 0.398, y: 0.605 - low)]
+            fold = 0.8
+        default:
+            break
+        }
+        let name = look.hasOwnBody ? look.imageName : "bee"
+        return zip(["near", "far"], roots).map { Wing(texture: character("\(name)-wing-\($0)"), root: $1, fold: fold) }
+    }
 
     static func bee(_ look: BeeLook, asleep: Bool = false) -> SKTexture {
         character(asleep ? look.asleepImageName : look.bodyImageName)
     }
-    static var nearWing: SKTexture { character("bee-wing-near") }
-    static var farWing: SKTexture { character("bee-wing-far") }
+    static let waspWingRoot = CGPoint(x: 0.414, y: 0.511)
     static var wasp: SKTexture { character("wasp-body") }
     static var waspWings: SKTexture { character("wasp-wings") }
 

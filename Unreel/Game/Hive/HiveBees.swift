@@ -78,7 +78,6 @@ extension HiveScene {
         if hive.level(.broodNursery) > 0 { add(.nurse(0)) }
         if isLarge {
             add(.sentry(1))
-            for post in posts where post.level >= 3 { add(.lookout(post.id, 1)) }
             if hive.level(.ripeningGallery) > 0 { add(.fanner(1)) }
             if hive.level(.broodNursery) > 0 { add(.nurse(1)) }
         }
@@ -254,9 +253,7 @@ extension HiveScene {
             // On the platform. Standing a little in front of the middle, the guard draws over the wax.
             let k = HiveLayout.artScale(.guardPost)
             let high = HiveStructureArt.lookout(level: figure.node.level) * k
-            // From level 3 there are two, side by side: any closer and they look like one guard with two faces.
-            let side: CGFloat = i > 0 ? -21 : (figure.node.level >= 3 ? 21 : 3)
-            return (CGPoint(x: figure.middle.x + side, y: figure.middle.y - 2 - CGFloat(i)), high + 1, i == 0 ? 1 : -1)
+            return (CGPoint(x: figure.middle.x, y: figure.middle.y - 2 - CGFloat(i)), high + 1, i == 0 ? 1 : -1)
         case .nurse(let i):
             let door = doorPoint(.broodNursery)
             return (CGPoint(x: door.x + (i == 0 ? 24 : -24), y: door.y - 5), 0, i == 0 ? -1 : 1)
@@ -291,8 +288,12 @@ extension HiveScene {
     }
 
     private static func scale(of role: BeeNode.Role) -> CGFloat {
-        if case .cluster = role { return clusterScale }
-        return BeeNode.usualScale
+        switch role {
+        case .cluster: return clusterScale
+        // A guard is as wide as the platform she stands on.
+        case .lookout: return BeeNode.usualScale * 0.84
+        default: return BeeNode.usualScale
+        }
     }
 
     private func workSpot(on id: UUID, _ index: Int) -> (point: CGPoint, altitude: CGFloat) {
@@ -735,6 +736,7 @@ extension HiveScene {
             bee.isBusy = false
             bee.target = nil
             bee.role = .wander
+            bee.setScale(HiveScene.scale(of: bee.role))
             bee.route = []
             bee.speed = self.pace
             self.nextRound(bee)

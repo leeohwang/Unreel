@@ -6,13 +6,17 @@ Body and wings are rendered apart, so the app can beat the wings. For NAME this 
   NAME-body.png    without wings
   NAME-asleep.png  the same with her eyes shut (bees with a job only)
   NAME.png         with wings, for portraits and lists
-and "wings" writes the pair every bee shares, wing-near.png and wing-far.png.
+The Builder, Guard and Drone (cast.py) have wings of their own, NAME-wing-near.png and -far.png.
+Their NAME.png is the full action; NAME-body.png is how they fly.
+
+"wings" writes the pair every bee shares, wing-near.png and wing-far.png.
 """
 import math
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bees
+import cast
 from kit import *
 from PIL import Image, ImageFilter
 
@@ -81,7 +85,41 @@ def film(im):
     return im
 
 
+def own_cast(name):
+    make = getattr(cast, name)
+
+    def wings(r, air, pick=(0, 1)):
+        for i in pick:
+            x, y, z, *rest = holds[air]['wings'][i]
+            cast.blade(r, (x, y, z), *rest, bend=holds[air].get('bend', 0), sharp=holds[air].get('sharp', 0))
+    holds = {}
+
+    def body(r, air=False, asleep=False):
+        holds[air] = make(r, asleep=asleep, air=air)
+    whole = outlined(take(f'{out}/{name}.png', body, turn=0))
+    both = film(outlined(take(f'{out}/{name}-wings.png', lambda r: wings(r, False), turn=0, samples=max(16, samples // 2))))
+    os.remove(f'{out}/{name}-wings.png')
+    Image.alpha_composite(both, whole).save(f'{out}/{name}.png')
+    outlined(take(f'{out}/{name}-body.png', lambda r: body(r, air=True), turn=0)).save(f'{out}/{name}-body.png')
+    outlined(take(f'{out}/{name}-asleep.png', lambda r: body(r, asleep=True), turn=0)).save(f'{out}/{name}-asleep.png')
+    for i, label in enumerate(('near', 'far')):
+        path = f'{out}/{name}-wing-{label}.png'
+        film(outlined(take(path, lambda r: wings(r, True, (i,)), turn=0, samples=max(16, samples // 2)))).save(path)
+        # Where that wing turns, from the left and the bottom of the picture, for HiveTextures.swift.
+        x, y, z = holds[True]['wings'][i][:3]
+        lift = math.radians(12)
+        print(name, label, round(0.5 + x / 4.1, 3), round(0.5 + ((z - 1.69) * math.cos(lift) + y * math.sin(lift)) / 4.1, 3))
+    # The test every one of them has to pass: who is it, as a black shape without hat or tools?
+    shape = take(f'{out}/{name}-shape.png', lambda r: make(r, bare=True), turn=0, samples=4)
+    black = Image.new('RGBA', shape.size, (0, 0, 0, 0))
+    black.putalpha(shape.getchannel('A').point(lambda v: 255 if v > 90 else 0))
+    black.save(f'{out}/{name}-shape.png')
+
+
 for name in names:
+    if hasattr(cast, name) and name in JOBS:
+        own_cast(name)
+        continue
     view = dict(SPECIAL.get(name, {}))
     wings = view.pop('wings', {})
     if name == 'wings':

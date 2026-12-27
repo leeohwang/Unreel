@@ -17,7 +17,7 @@ final class WaspNode: SKNode {
         picture.anchorPoint = CGPoint(x: 0.5, y: 0.3)
         lift.addChild(picture)
         setScale(1.25)
-        let root = HiveTextures.nearWingRoot
+        let root = HiveTextures.waspWingRoot
         let wings = SKSpriteNode(texture: HiveTextures.waspWings, size: HiveTextures.beeSize)
         wings.anchorPoint = root
         wings.position = CGPoint(x: (root.x - picture.anchorPoint.x) * HiveTextures.beeSize.width,
