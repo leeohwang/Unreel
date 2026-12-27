@@ -221,7 +221,7 @@ struct MeadowButton: View {
             .animation(pulse, value: isPulsing)
             .onAppear { isPulsing = shouldPulse }
             .onChange(of: shouldPulse) { _, new in isPulsing = new }
-            .sheet(isPresented: $isOpen) { MeadowScreen() }
+            .sheet(isPresented: $isOpen) { MeadowScreen().huneeExplains(.meadow) }
     }
 
     private var pulse: Animation {
