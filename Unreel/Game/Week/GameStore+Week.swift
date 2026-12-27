@@ -11,6 +11,6 @@ extension GameStore {
 
     #if DEBUG
     /// Debug builds only: wasps that land in a few seconds.
-    func debugRaid() { act { $0.debugRaid(now: $1) } }
+    func debugRaid(inSeconds: TimeInterval = 8) { act { $0.debugRaid(now: $1, inSeconds: inSeconds) } }
     #endif
 }

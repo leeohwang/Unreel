@@ -97,6 +97,7 @@ struct MorningReportView: View {
     private var morning: some View {
         VStack(spacing: 12) {
             if let sleep { sleepCard(sleep) }
+            HiveNewsCards(columns: 1)
             tallyTiles
             if report.sleep == nil, HealthData.isAvailable, !healthAsked { connectHealth }
         }
