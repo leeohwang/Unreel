@@ -36,8 +36,8 @@ struct RaidOutlook: Equatable {
 }
 
 extension Balance {
-    /// More empty plots than this would crowd the comb.
-    static let mostPlots = 3
+    /// More empty plots than this would crowd the comb: a third one ends up under the tabs or the cards.
+    static let mostPlots = 2
     static let mostLockedPlots = 2
 }
 
@@ -108,8 +108,11 @@ extension GameState {
         }
         var plots: [OpenPlot] = []
         var held = Set<Hex>()
+        // Home shows the chambers just above the tabs, so a plot in front of them all would be under the tabs.
+        // Home may leave out a Guard Post at the gate, so it doesn't count.
+        let lowest = structures.filter { !$0.kind.isInstant && $0.kind != .guardPost }.flatMap { s in Balance.footprint(s.kind).map { ($0 + s.at).r } }.max()
         for want in wanted.prefix(Balance.mostPlots) {
-            guard let at = suggestedSpot(for: want.kind, avoiding: held) else { continue }
+            guard let at = suggestedSpot(for: want.kind, avoiding: held, aboveRow: lowest) else { continue }
             held.formUnion(Balance.footprint(want.kind).map { $0 + at })
             plots.append(OpenPlot(kind: want.kind, at: at, honey: Balance.cost(want.kind, toLevel: 1).honey, opensAt: want.opensAt))
         }

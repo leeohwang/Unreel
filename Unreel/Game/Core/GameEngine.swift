@@ -239,8 +239,9 @@ extension GameState {
     }
 
     /// A free spot for a new `kind`, as close to the middle of the hive as there is, or nil if the comb is full.
-    /// `avoiding` are cells to leave free as well.
-    func suggestedSpot(for kind: StructureKind, avoiding held: Set<Hex> = []) -> Hex? {
+    /// `avoiding` are cells to leave free as well. Spots reaching below `aboveRow` are taken only
+    /// when the others are much farther out.
+    func suggestedSpot(for kind: StructureKind, avoiding held: Set<Hex> = [], aboveRow lowest: Int? = nil) -> Hex? {
         let taken = occupiedCells().union(held)
         // One free cell is kept between chambers, so bees can walk around them.
         var crowded = taken
@@ -255,6 +256,7 @@ extension GameState {
                 // Near the middle, and a little toward the gate so new chambers show on screen.
                 let hidden = cells.filter { isBehindQueensChamber($0) }.count
                 let score = at.distance(to: .zero) * 10 + at.distance(to: Balance.gate) + hidden * 1000
+                    + (cells.contains { $0.r > lowest ?? .max } ? 25 : 0)
                 if score < bestScore { best = at; bestScore = score }
             }
         }

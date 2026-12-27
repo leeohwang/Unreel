@@ -168,7 +168,7 @@ final class NextTests: XCTestCase {
 
     // MARK: Plots
 
-    func testPlotsAreFreeApartAndNeverMoreThanThree() {
+    func testPlotsAreFreeApartAndNeverTooMany() {
         for chamber in 1...5 {
             var s = hive()
             setLevel(&s, .queensChamber, chamber)
@@ -180,6 +180,17 @@ final class NextTests: XCTestCase {
                 XCTAssertTrue(s.fits(plot.kind, at: plot.at))
                 for cell in Balance.footprint(plot.kind).map({ $0 + plot.at }) { XCTAssertTrue(seen.insert(cell).inserted) }
             }
+        }
+    }
+
+    func testYoungHivePlotsAreNotBelowItsChambers() {
+        var s = hive()
+        add(&s, .broodNursery, level: 1)
+        func rows(_ kind: StructureKind, _ at: Hex) -> [Int] { Balance.footprint(kind).map { ($0 + at).r } }
+        let lowest = s.structures.filter { !$0.kind.isInstant }.flatMap { rows($0.kind, $0.at) }.max()!
+        XCTAssertEqual(s.openPlots.count, Balance.mostPlots)
+        for plot in s.openPlots {
+            XCTAssertLessThanOrEqual(rows(plot.kind, plot.at).max()!, lowest)
         }
     }
 
