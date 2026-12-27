@@ -246,6 +246,10 @@ enum HiveTextures {
         var drop: CGFloat
         /// How far it turns to lie folded.
         var fold: CGFloat
+        /// Drawn over her back, where it grows out of the fur, instead of behind her.
+        var isInFront = false
+        /// Seconds for one stroke. Big wings are heavy.
+        var stroke: TimeInterval = 0.06
     }
 
     /// The near wing and the far one, each bee her own. art/bees/render.py prints the roots.
@@ -260,7 +264,7 @@ enum HiveTextures {
         case .receiver:
             (near, far, fold, drop) = (CGPoint(x: 0.324, y: 0.561), CGPoint(x: 0.349, y: 0.593), 0.5, 0.052)
         case .fanner:
-            (near, far, fold, drop) = (CGPoint(x: 0.476, y: 0.523), CGPoint(x: 0.505, y: 0.536), 0.8, 0.029)
+            (near, far, fold, drop) = (CGPoint(x: 0.441, y: 0.494), CGPoint(x: 0.495, y: 0.525), 0.45, 0.024)
         case .guardBee:
             // Hers are laid back over the other shoulder.
             (near, far, fold) = (CGPoint(x: 0.573, y: 0.582), CGPoint(x: 0.598, y: 0.561), -0.35)
@@ -276,7 +280,8 @@ enum HiveTextures {
             (near, far, fold) = (CGPoint(x: 0.559, y: 0.581), CGPoint(x: 0.573, y: 0.598), 0.3)
         }
         return [("near", near), ("far", far)].map { side, root in
-            Wing(texture: character("\(look.imageName)-wing-\(side)"), root: root, drop: asleep ? drop : 0, fold: fold)
+            Wing(texture: character("\(look.imageName)-wing-\(side)"), root: root, drop: asleep ? drop : 0, fold: fold,
+                 isInFront: look == .fanner && side == "near", stroke: look == .fanner ? 0.10 : 0.06)
         }
     }
 

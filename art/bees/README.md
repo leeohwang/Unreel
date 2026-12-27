@@ -7,6 +7,8 @@ Nothing here ships in the app; only the pictures do.
 - `bees.py`: the wasps, Buzzkill, the dancing scout from above and the face icon
 - `cast.py`: the bees. One function per character, each with a body, a pose and a face of her own,
   and the clay, hands, eyes and wings they are made with
+  The Fanner is the newest and the pattern for the rest: fur in sculpted clumps (`pelt`), wings that
+  are solid things (`sail`) with a joint in her back, lit together with her body (`SOLID` in render.py)
 - `render.py`: takes the pictures
 - `install.py`: copies them into `Unreel/Assets.xcassets/Bees`
 

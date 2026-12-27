@@ -14,21 +14,33 @@ from kit import *
 
 # MARK: Clay
 
-def _capsule(bm, a, b, ra, rb, steps=9):
-    a, b = Vector(a), Vector(b)
-    for i in range(steps):
-        t = i / (steps - 1)
-        bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=ra + (rb - ra) * t, matrix=Matrix.Translation(a.lerp(b, t)))
+_balls = {}
+
+
+def _ball(points, faces, place, u, v):
+    """Adds a unit ball, moved by the matrix `place`, to a mesh in the making."""
+    if (u, v) not in _balls:
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=u, v_segments=v, radius=1)
+        bm.verts.index_update()
+        _balls[u, v] = ([p.co.copy() for p in bm.verts], [tuple(p.index for p in f.verts) for f in bm.faces])
+        bm.free()
+    first = len(points)
+    points += [place @ p for p in _balls[u, v][0]]
+    faces += [tuple(first + k for k in f) for f in _balls[u, v][1]]
 
 
 def clay(parent, lumps, material, at=(0, 0, 0), turn=(0, 0, 0), voxel=0.028, soft=5):
     """Lumps pressed together into one smooth form. A lump is (middle, size) or (middle, size, turn),
     or a list of (point, radius) for a limb."""
-    bm = bmesh.new()
+    points, faces = [], []
     for lump in lumps:
         if isinstance(lump, list):
             for (a, ra), (b, rb) in zip(lump, lump[1:]):
-                _capsule(bm, a, b, ra, rb)
+                a, b = Vector(a), Vector(b)
+                for i in range(9):
+                    t = i / 8
+                    _ball(points, faces, Matrix.Translation(a.lerp(b, t)) @ Matrix.Scale(ra + (rb - ra) * t, 4), 20, 14)
             continue
         p, s = lump[0], lump[1]
         s = (s,) * 3 if isinstance(s, (int, float)) else s
@@ -36,8 +48,10 @@ def clay(parent, lumps, material, at=(0, 0, 0), turn=(0, 0, 0), voxel=0.028, sof
         if len(lump) > 2:
             for axis, a in zip('ZYX', reversed(lump[2])):
                 m = m @ Matrix.Rotation(math.radians(a), 4, axis)
-        bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=20, radius=1, matrix=m @ Matrix.Diagonal((*s, 1)))
-    o = from_bmesh(bm)
+        _ball(points, faces, m @ Matrix.Diagonal((*s, 1)), 32, 20)
+    mesh = bpy.data.meshes.new('clay')
+    mesh.from_pydata(points, [], faces)
+    o = link(bpy.data.objects.new('clay', mesh))
     r = o.modifiers.new('r', 'REMESH')
     r.mode, r.voxel_size = 'VOXEL', voxel
     k = o.modifiers.new('s', 'SMOOTH')
@@ -151,6 +165,157 @@ def blade(parent, at, angle, long, wide, tint='#8CCBF5', vein='#5E7486', bend=0.
     for e in (0.5, 0.0, -0.5):
         pts = [curved(0, 0.05), curved(e * wide * 0.5, long * 0.45), curved(e * wide * 1.05, long * (0.86 - abs(e) * 0.25))]
         tube(g, [(x, -0.01, z) for x, z in pts], 0.013, rib, taper=[1.4, 1, 0.5])
+
+
+# MARK: Sculpted fur and wings
+
+def putty(color, deep=None, light=None, rough=0.62):
+    """What everything soft is made of: matt, a little see-through, darker in the folds, lighter on the ridges."""
+    m = mat(color, rough, soft=0.22, coat=0.05)
+    t, n = m.node_tree, m.node_tree.nodes['Principled BSDF']
+    edge = t.nodes.new('ShaderNodeNewGeometry')
+    ramp = t.nodes.new('ShaderNodeValToRGB')
+    base = lin(color)
+    e = ramp.color_ramp.elements
+    e.new(0.5)
+    e[0].position, e[1].position, e[2].position = 0.42, 0.50, 0.58
+    e[0].color = lin(deep) if deep else tuple(c * 0.55 for c in base[:3]) + (1,)
+    e[1].color = base
+    e[2].color = lin(light) if light else tuple(min(1, c * 1.25 + 0.02) for c in base[:3]) + (1,)
+    t.links.new(edge.outputs['Pointiness'], ramp.inputs[0])
+    t.links.new(ramp.outputs[0], n.inputs['Base Color'])
+    return m
+
+
+def pelt(parent, lumps, material, long=0.24, thick=0.085, gap=0.13, flow=(0, 0, -1), where=None, lift=0.35, voxel=0.018, seed=1, at=(0, 0, 0), turn=(0, 0, 0)):
+    """A body of clay with fat locks of fur pressed into it, all one piece. The locks lie along `flow`
+    (a direction, or a function of the place); `where(p, n)` says if one grows there."""
+    base = clay(parent, lumps, material)
+    dice = random.Random(seed)
+    mesh = base.data
+    faces = [(f.center.copy(), f.normal.copy()) for f in mesh.polygons]
+    dice.shuffle(faces)
+    faces = faces[:3000]
+    roots = []
+    for p, n in faces:
+        if where and not where(p, n):
+            continue
+        if all((p - q).length_squared > gap * gap for q, _ in roots):
+            roots.append((p, n))
+    points, quads = [v.co.copy() for v in mesh.vertices], [tuple(f.vertices) for f in mesh.polygons]
+    sides, rings = 10, 7
+    for p, n in roots:
+        way = Vector(flow(p) if callable(flow) else flow)
+        way = way - n * way.dot(n)
+        if way.length < 0.05:
+            way = n.orthogonal()
+        way.normalize()
+        across = n.cross(way)
+        way = (way + across * dice.uniform(-0.35, 0.35)).normalized()
+        across = n.cross(way)
+        size = dice.uniform(0.8, 1.2)
+        length, r = long * size, thick * size
+        first = len(points)
+        for k in range(rings):
+            t = k / (rings - 1)
+            middle = p - n * r * 0.45 + way * length * t + n * length * lift * math.sin(t * 2.2)
+            girth = r * max(0.10, math.sin(math.pi * (0.24 + 0.76 * t) ** 0.8) ** 0.75)
+            for i in range(sides):
+                a = 2 * math.pi * i / sides
+                points.append(middle + (across * math.cos(a) * 1.15 + n * math.sin(a) * 0.8) * girth)
+        for k in range(rings - 1):
+            for i in range(sides):
+                a, b = first + k * sides + i, first + k * sides + (i + 1) % sides
+                quads.append((a, b, b + sides, a + sides))
+        quads.append(tuple(range(first, first + sides))[::-1])
+        quads.append(tuple(range(first + (rings - 1) * sides, first + rings * sides)))
+    whole = bpy.data.meshes.new('pelt')
+    whole.from_pydata(points, [], quads)
+    whole.materials.append(material)
+    base.data = whole
+    base.modifiers.clear()
+    r = base.modifiers.new('r', 'REMESH')
+    r.mode, r.voxel_size, r.use_smooth_shade = 'VOXEL', voxel, True
+    k = base.modifiers.new('s', 'SMOOTH')
+    k.factor, k.iterations = 0.5, 2
+    base.location, base.rotation_euler = at, [math.radians(a) for a in turn]
+    return base
+
+
+def film_material(tint, deep, solid=0.20):
+    """Tinted jelly: you can see through it, less so at the edges and where it is seen from the side."""
+    m = bpy.data.materials.new('film')
+    m.use_nodes = True
+    t = m.node_tree
+    n = t.nodes['Principled BSDF']
+    n.inputs['Roughness'].default_value = 0.16
+    n.inputs['Coat Weight'].default_value = 1
+    n.inputs['Coat Roughness'].default_value = 0.05
+    n.inputs['Emission Strength'].default_value = 0.16
+    dense = t.nodes.new('ShaderNodeAttribute')
+    dense.attribute_name = 'dense'
+    color = t.nodes.new('ShaderNodeMix')
+    color.data_type = 'RGBA'
+    color.inputs[6].default_value, color.inputs[7].default_value = lin(tint), lin(deep)
+    t.links.new(dense.outputs['Fac'], color.inputs[0])
+    t.links.new(color.outputs[2], n.inputs['Base Color'])
+    t.links.new(color.outputs[2], n.inputs['Emission Color'])
+    side = t.nodes.new('ShaderNodeLayerWeight')
+    side.inputs[0].default_value = 0.35
+    more = t.nodes.new('ShaderNodeMath')
+    more.operation = 'MAXIMUM'
+    t.links.new(dense.outputs['Fac'], more.inputs[0])
+    less = t.nodes.new('ShaderNodeMath')
+    less.operation, less.inputs[1].default_value = 'MULTIPLY', 0.35
+    t.links.new(side.outputs['Facing'], less.inputs[0])
+    t.links.new(less.outputs[0], more.inputs[1])
+    alpha = t.nodes.new('ShaderNodeMapRange')
+    alpha.inputs[3].default_value, alpha.inputs[4].default_value = solid, 0.95
+    t.links.new(more.outputs[0], alpha.inputs[0])
+    # What shows through is tinted, like through coloured glass, instead of milky.
+    clear = t.nodes.new('ShaderNodeBsdfTransparent')
+    clear.inputs[0].default_value = lin(tint)
+    mix = t.nodes.new('ShaderNodeMixShader')
+    t.links.new(alpha.outputs[0], mix.inputs[0])
+    t.links.new(clear.outputs[0], mix.inputs[1])
+    t.links.new(n.outputs[0], mix.inputs[2])
+    t.links.new(mix.outputs[0], t.nodes['Material Output'].inputs['Surface'])
+    return m
+
+
+def sail(parent, at, turn, spot, film, rim, veins=4, thick=0.05, sides=True):
+    """One wing as a solid thing. `spot(u, t)` is where it is: u from -1 to 1 across, t from the root (0)
+    to the edge (1). Between the veins the film bulges like a sail in the wind."""
+    g = group(parent, at, turn)
+    across, along = veins * 14, 26
+    points, dense, quads = [], [], []
+    for j in range(along + 1):
+        t = 0.06 + 0.94 * j / along
+        for i in range(across + 1):
+            u = i / across * 2 - 1
+            points.append(spot(u, t))
+            dense.append(max(max(0, 1 - t * 2.6), max(0, (t - 0.84) / 0.16) * 0.7, max(0, (abs(u) - 0.86) / 0.14) * 0.5))
+    for j in range(along):
+        for i in range(across):
+            a = j * (across + 1) + i
+            quads.append((a, a + 1, a + across + 2, a + across + 1))
+    mesh = bpy.data.meshes.new('sail')
+    mesh.from_pydata(points, [], quads)
+    mesh.attributes.new('dense', 'FLOAT', 'POINT').data.foreach_set('value', dense)
+    o = link(bpy.data.objects.new('sail', mesh), g)
+    o.data.materials.append(film)
+    for f in mesh.polygons:
+        f.use_smooth = True
+    w = o.modifiers.new('w', 'SOLIDIFY')
+    w.thickness, w.offset = thick * 0.4, 0
+    outline = [spot(-1, 0.05 + 0.95 * k / 8) for k in range(9)]
+    outline += [spot(-1 + 2 * k / (veins * 8), 1) for k in range(1, veins * 8)]
+    outline += [spot(1, 1 - 0.95 * k / 8) for k in range(9)]
+    tube(g, outline, thick, rim)
+    for k in range(1, veins):
+        u = -1 + 2 * k / veins
+        tube(g, [spot(u, 0.04 + 0.95 * j / 6) for j in range(7)], thick * 0.80, rim, taper=[1.5, 1.2, 1.0, 0.9, 0.8, 0.7, 0.6])
+    return g
 
 
 # MARK: Builder
@@ -856,76 +1021,106 @@ def scout(root, asleep=False, air=False, bare=False):
 # MARK: Fanner
 
 def fanner(root, asleep=False, air=False, bare=False):
-    """Braced like a sprinter against her own storm: tail up, head down, wings twice anyone else's."""
-    coat, dark = '#FFD84A', '#28404F'
-    skin, black = mat('#FCD04E', 0.45, soft=0.25, coat=0.12), mat(dark, 0.38, coat=0.3)
-    ice, white = mat('#35B8DE', 0.25, coat=1), mat('#F7FBFF', 0.3, coat=0.8)
-    up = 0.12 if air else 0
-    root = group(root, (0.02, 0, up))
-    # A bow drawn from the raised tail to the lowered head.
+    """Feet planted, wings like two great paddles: she moves the air, not herself."""
+    coat, dark, ice, deep = '#FFCB3A', '#24485C', '#35B8DE', '#1B7FAE'
+    fur_, stripe, ruff = putty(coat, deep='#D9871C', light='#FFE27C'), putty(dark, light='#3F7088'), putty('#EAF6FA', deep='#8FC4D8', light='#FFFFFF')
+    skin, black = putty('#FFC94C', deep='#E0962F', light='#FFD978', rough=0.52), mat('#24485C', 0.42, coat=0.25)
+    glove, white, blue = mat(ice, 0.34, coat=0.6), mat('#F7FBFF', 0.36, coat=0.5), putty('#2B9FCB', deep='#17688F', light='#63C9EA')
+    up = 0.10 if air else 0
+    root = group(root, (0.10, 0, up))
+    # A wedge leaning into its own wind: the tail low behind, the head low in front.
     if asleep:
-        spots = [((-0.36, 0.14, 1.12), 0.30), ((-0.60, 0.18, 0.98), 0.30), ((-0.84, 0.20, 0.80), 0.26), ((-1.02, 0.20, 0.62), 0.20), ((-1.14, 0.20, 0.48), 0.13)]
+        spots = [((-0.44, 0.14, 1.06), 0.36), ((-0.72, 0.18, 0.90), 0.34), ((-0.98, 0.20, 0.72), 0.27), ((-1.16, 0.20, 0.56), 0.17)]
     else:
-        spots = [((-0.48, 0.14, 1.36), 0.29), ((-0.74, 0.18, 1.50), 0.295), ((-1.00, 0.20, 1.70), 0.265), ((-1.20, 0.20, 1.94), 0.21), ((-1.32, 0.20, 2.16), 0.135)]
+        spots = [((-0.46, 0.14, 1.14), 0.38), ((-0.78, 0.18, 1.05), 0.37), ((-1.08, 0.20, 1.02), 0.30), ((-1.32, 0.20, 1.06), 0.19)]
+    tail = [Vector(p) for p, _ in spots]
+    way = (tail[-1] - tail[0]).normalized()
     for i, (p, r) in enumerate(spots):
-        o = ball(root, p, r, fur([(0, coat if i % 2 == 0 else dark)]))
-        fuzz(o, 0.05, 2000, kids=8, droop=0.0, seed=3 + i)
-    p, way = Vector(spots[-1][0]), (Vector(spots[-1][0]) - Vector(spots[-2][0])).normalized()
-    rod(root, p + way * 0.10, p + way * 0.34, 0.05, black, tip=0.004)
-    trunk = clay(root, [((-0.10, 0.02, 1.32), (0.46, 0.34, 0.32), (0, 14, 0)), ((0.16, 0.0, 1.38), (0.34, 0.33, 0.34))], fur([(0, '#E8F7FB')]))
-    fuzz(trunk, 0.11, 5200, kids=8, droop=0.2, seed=5)
-    # A runner's legs: one bent far forward, one pushed straight out behind.
+        pelt(root, [(p, r)], fur_ if i % 2 == 0 else stripe, long=0.36, thick=0.080, gap=0.145, flow=way, lift=0.10, seed=3 + i,
+             where=lambda q, n: n.dot(way) > -0.35)
+    rod(root, tail[-1] + way * 0.10, tail[-1] + way * 0.42, 0.075, black, tip=0.006)
+    pelt(root, [((-0.10, 0.02, 1.30), (0.50, 0.38, 0.37), (0, 10, 0)), ((0.18, 0.0, 1.36), (0.38, 0.36, 0.37))], ruff, long=0.40, thick=0.095, gap=0.165,
+         flow=(-0.8, 0, -0.6), lift=0.14, seed=9)
     if asleep:
-        legs = [((-0.28, -0.16, 1.08), (-0.40, -0.28, 0.58), (-0.36, -0.16, 0.12)), ((0.02, -0.10, 1.08), (0.24, -0.26, 0.58), (0.14, -0.16, 0.12))]
+        legs = [((-0.28, -0.18, 1.02), (-0.42, -0.30, 0.58), (-0.40, -0.18, 0.20)), ((0.06, -0.12, 1.02), (0.30, -0.30, 0.58), (0.24, -0.20, 0.20))]
     else:
-        legs = [((-0.34, -0.12, 1.16), (-0.70, -0.16, 0.70), (-1.18, -0.10, 0.16)), ((0.02, -0.14, 1.12), (0.52, -0.34, 0.86), (0.30, -0.30, 0.14))]
-    for k, pts in enumerate(legs):
-        limb(root, pts, black, 0.085, taper=[1.5, 1.1, 0.8])
-        shoe(root, (pts[2][0] + 0.09, pts[2][1] - 0.04, 0.09 + (0.03 if k == 0 and not asleep else 0)), 1.15, ice, turn=(0, 20 if k == 0 and not asleep else 0, 0))
+        legs = [((-0.34, -0.14, 1.06), (-0.60, -0.22, 0.66), (-0.98, -0.14, 0.20)), ((0.06, -0.16, 1.02), (0.62, -0.36, 0.80), (0.48, -0.32, 0.20))]
+    for pts in legs:
+        limb(root, pts, black, 0.125, taper=[1.35, 1.1, 0.9])
+        shoe(root, (pts[2][0] + 0.10, pts[2][1] - 0.04, 0.12), 1.55, glove)
 
-    h = group(root, (0.70, -0.24, 1.82) if not asleep else (0.50, -0.24, 1.98), (4, 16 if not asleep else 12, 30))
-    clay(h, [((0, 0.02, 0.05), (0.46, 0.44, 0.42)), ((0, -0.20, -0.18), (0.36, 0.32, 0.24)), ((0, -0.42, -0.05), (0.09, 0.08, 0.07)), ((-0.30, -0.28, -0.20), 0.17), ((0.30, -0.28, -0.20), 0.17)], skin)
-    mop = clay(h, [((0, 0.12, 0.05), (0.48, 0.40, 0.44))], fur([(0, coat)]))
-    fuzz(mop, 0.08, 3800, where=lambda v: 1 if v.y > -0.05 else 0, kids=8, droop=0.0, seed=7)
-    # A quiff swept back by the wind.
-    lock = fur([(0, coat)])
-    for k, (a, b, r) in enumerate((((0, -0.22, 0.40), (0.0, 0.14, 0.76), 0.13), ((-0.12, -0.08, 0.42), (-0.10, 0.34, 0.74), 0.11), ((0.12, -0.08, 0.42), (0.12, 0.34, 0.72), 0.11), ((0, 0.10, 0.44), (0, 0.56, 0.62), 0.12))):
-        o = clay(h, [[(a, r), (Vector(a).lerp(Vector(b), 0.6) + Vector((0, 0, 0.05)), r * 0.8), (b, r * 0.25)]], lock, voxel=0.02, soft=2)
-        fuzz(o, 0.05, 900, kids=8, seed=20 + k)
-    # Eyes narrowed to slits, teeth set: nothing exists but the wind.
+    h = group(root, (0.74, -0.26, 1.78) if not asleep else (0.52, -0.26, 1.92), (4, 14 if not asleep else 12, 30))
+    clay(h, [((0, 0.02, 0.05), (0.50, 0.46, 0.45)), ((0, -0.20, -0.18), (0.40, 0.34, 0.26)), ((0, -0.45, -0.04), (0.11, 0.10, 0.09)), ((-0.32, -0.29, -0.20), 0.19), ((0.32, -0.29, -0.20), 0.19)], skin)
+    # The fur grows out over the edge of the face, so the face sits in it, not on it.
+    pelt(h, [((0, 0.13, 0.05), (0.52, 0.41, 0.48))], fur_, long=0.34, thick=0.090, gap=0.15, flow=lambda p: (-p.x * 0.4, -1, 0.2) if p.y < 0.0 else (p.x * 0.4, 1, -0.5), lift=0.10, seed=7,
+         where=lambda p, n: n.y > -0.42)
+    lumps = []
+    for x, z, back, r in ((0, 0.92, 0.10, 0.13), (-0.13, 0.84, 0.30, 0.12), (0.13, 0.82, 0.30, 0.12), (0.02, 0.78, 0.52, 0.12), (-0.10, 0.66, 0.70, 0.11), (0.14, 0.64, 0.68, 0.11)):
+        a = Vector((x * 0.7, -0.26 + back * 0.55, 0.44))
+        b = Vector((x * 1.3 - 0.05, back + 0.10, z))
+        lumps.append([(a, r), (a.lerp(b, 0.5) + Vector((0, -0.05, 0.05)), r * 0.95), (a.lerp(b, 0.8) + Vector((0, 0, 0.04)), r * 0.6), (b, r * 0.15)])
+    clay(h, lumps, fur_, voxel=0.02, soft=2)
     for s in (-1, 1):
-        eye(h, (s * 0.19, -0.33, 0.11), 0.155, '#1E86A8', skin, black, look=(10, 6), lid=-82 if asleep else 8, slant=-s * 0.22, lower=26, iris=0.64, pupil=0.34, tall=1.0)
-        brow_line(h, [((s * 0.05, -0.46, 0.235), 0.036), ((s * 0.20, -0.45, 0.30), 0.052), ((s * 0.40, -0.31, 0.37), 0.024)], black)
+        eye(h, (s * 0.205, -0.35, 0.11), 0.175, '#1E86A8', skin, black, look=(10, 6), lid=-82 if asleep else 8, slant=-s * 0.22, lower=26, iris=0.66, pupil=0.36, tall=1.0)
+        brow_line(h, [((s * 0.04, -0.50, 0.245), 0.050), ((s * 0.21, -0.50, 0.32), 0.074), ((s * 0.43, -0.34, 0.40), 0.034)], stripe)
     if asleep:
-        tube(h, [(-0.09, -0.505, -0.20), (0, -0.52, -0.22), (0.09, -0.505, -0.20)], 0.020, mat('#28404F', 0.5))
+        tube(h, [(-0.10, -0.54, -0.20), (0, -0.555, -0.225), (0.10, -0.54, -0.20)], 0.026, black)
     else:
-        # Blowing along with them.
-        ball(h, (0.02, -0.505, -0.19), (0.085, 0.05, 0.085), mat('#E89A3C', 0.4, coat=0.3))
-        ball(h, (0.02, -0.545, -0.19), (0.05, 0.02, 0.05), mat('#4A1512', 0.5))
-    ends = [[(-0.14, 0.02, 0.44), (-0.40, 0.20, 0.62), (-0.86, 0.30, 0.56)], [(0.10, 0.06, 0.46), (-0.16, 0.24, 0.84), (-0.62, 0.34, 0.86)]]
-    for pts in ends:
-        feeler(h, pts, black, 0.028, 0.06)
-    # Fists down by her knees, or arms hanging.
+        ball(h, (0.02, -0.535, -0.20), (0.105, 0.06, 0.105), putty('#E58A2E'))
+        ball(h, (0.02, -0.585, -0.20), (0.062, 0.022, 0.062), mat('#4A1512', 0.5))
+    for pts in ([(-0.14, 0.02, 0.44), (-0.40, 0.20, 0.68), (-0.86, 0.30, 0.66)], [(0.10, 0.06, 0.46), (-0.10, 0.24, 0.94), (-0.56, 0.34, 0.98)]):
+        feeler(h, pts, black, 0.045, 0.095)
     if asleep:
-        a = [[(-0.10, -0.26, 1.44), (-0.34, -0.42, 1.12), (-0.14, -0.52, 0.84)], [(0.36, -0.14, 1.46), (0.62, -0.32, 1.14), (0.50, -0.46, 0.84)]]
+        a = [[(-0.08, -0.30, 1.38), (-0.36, -0.46, 1.08), (-0.14, -0.58, 0.84)], [(0.40, -0.16, 1.40), (0.68, -0.36, 1.10), (0.56, -0.52, 0.84)]]
     else:
-        a = [[(0.02, -0.26, 1.46), (-0.36, -0.46, 1.22), (0.06, -0.62, 1.02)], [(0.38, -0.12, 1.42), (0.82, -0.34, 1.20), (0.92, -0.50, 0.84)]]
+        a = [[(0.02, -0.16, 1.36), (-0.34, -0.50, 1.10), (0.06, -0.72, 0.94)], [(0.42, -0.14, 1.34), (0.94, -0.36, 1.20), (1.12, -0.54, 0.84)]]
     for pts in a:
-        limb(root, pts, black, 0.075)
-        fist(root, Vector(pts[2]) + (Vector(pts[2]) - Vector(pts[1])).normalized() * 0.09, (0.2, -1, 0.2), (0.6, -0.3, -0.6), 0.165, ice)
+        limb(root, pts, black, 0.110)
+        fist(root, Vector(pts[2]) + (Vector(pts[2]) - Vector(pts[1])).normalized() * 0.10, (1, 0.25, 0.1), (0.3, -1, -0.5), 0.235, glove)
     if not bare:
         for s in (-1, 1):
-            rod(h, (s * 0.42, 0.06, 0.0), (s * 0.52, 0.06, 0.0), 0.20, black, bevel=0.03)
-            rod(h, (s * 0.50, 0.06, 0.0), (s * 0.66, 0.06, 0.0), 0.185, ice, bevel=0.045)
-        tube(h, [(-0.56, 0.06, 0.0), (-0.48, 0.07, 0.38), (0, 0.08, 0.58), (0.48, 0.07, 0.38), (0.56, 0.06, 0.0)], 0.05, white)
-        blue = mat('#2FA7D0', 0.8, bumps=(38, 0.35))
-        g = group(root, (0.36, -0.06, 1.62), (0, 42, 0))
-        tube(g, [(0.25 * math.cos(b), 0.25 * math.sin(b), 0.02 * math.sin(3 * b)) for b in [i * math.pi / 5 for i in range(10)]], 0.085, blue, closed=True)
-        if asleep:
-            ribbon(root, [(0.16, -0.30, 1.56), (0.10, -0.42, 1.24), (0.16, -0.40, 0.90)], 0.10, blue)
-        else:
-            ribbon(root, [(0.18, 0.22, 1.72), (-0.20, 0.30, 1.98), (-0.60, 0.32, 1.90), (-0.98, 0.34, 2.30)], 0.11, blue)
-    return dict(wings=[(-0.10, 0.40, 1.58 + up, -58, 1.86, 0.52), (0.02, 0.48, 1.62 + up, -24, 1.95, 0.50)], sharp=0.1)
+            rod(h, (s * 0.44, 0.06, 0.0), (s * 0.56, 0.06, 0.0), 0.27, black, bevel=0.04)
+            rod(h, (s * 0.54, 0.06, 0.0), (s * 0.76, 0.06, 0.0), 0.25, glove, bevel=0.07)
+        tube(h, [(-0.62, 0.06, 0.0), (-0.54, 0.07, 0.42), (0, 0.08, 0.66), (0.54, 0.07, 0.42), (0.62, 0.06, 0.0)], 0.075, white)
+        g = group(root, (0.38, -0.06, 1.56), (0, 42, 0))
+        tube(g, [(0.28 * math.cos(b), 0.28 * math.sin(b), 0.02 * math.sin(3 * b)) for b in [i * math.pi / 5 for i in range(10)]], 0.12, blue, closed=True)
+
+    # The wings: hand fans grown out of her back, each on a joint as thick as a fist.
+    joints = [Vector((-0.24, -0.16, 1.60 + up)), Vector((-0.02, 0.26, 1.64 + up))]
+    turns = [(-10, -68, 22), (-6, -6, 12)]
+    longs = [1.70, 1.92]
+    top = root.parent
+    for i, p in enumerate(joints):
+        aim = Matrix.Rotation(math.radians(turns[i][1]), 3, 'Y') @ Vector((0, 0, 1))
+        # Fur pushed apart where it comes out.
+        ring_ = []
+        side, other = aim.orthogonal().normalized(), None
+        other = aim.cross(side)
+        for k in range(8):
+            a = k * math.pi / 4
+            out = side * math.cos(a) + other * math.sin(a)
+            q = p - aim * 0.10 + out * 0.19
+            ring_.append([(q - aim * 0.10, 0.085), (q + aim * 0.03 + out * 0.05, 0.075), (q + aim * 0.10 + out * 0.13, 0.022)])
+        clay(top, ring_, ruff, voxel=0.018, soft=2)
+
+    def wings(r, i, fold=0):
+        long, pleats, reach = longs[i], 5, math.radians(38)
+
+        def spot(u, t):
+            # The outermost rib runs out into a round corner.
+            fold = 1 if abs(u) > 1 - 1 / pleats else abs(math.sin(math.pi * (u + 1) / 2 * pleats))
+            far = long * (1 - 0.30 * abs(u) ** 3.2) * (1 - 0.055 * (1 - fold) * t ** 3)
+            a = u * reach * (0.62 + 0.38 * t ** 0.7)
+            x, z = math.sin(a) * far * t, math.cos(a) * far * t
+            # Cupped like a palm, and puffed up between the ribs.
+            y = -0.30 * long * (u * t) ** 2 - 0.16 * long * t ** 3 + 0.075 * fold * math.sin(math.pi * min(1, t * 0.95))
+            return Vector((x, y, z))
+        tilt, angle, yaw = turns[i]
+        g = sail(r, joints[i], (tilt, angle - fold, yaw), spot, film_material('#A9E9FA', '#3FB4DA'), mat('#1F93C2', 0.28, coat=0.9), veins=pleats, thick=0.046)
+        joint = clay(g, [[((0, 0, -0.08), 0.17), ((0, 0, 0.06), 0.15), ((0, 0, 0.17), 0.11)]], mat(deep, 0.35, coat=0.6), voxel=0.018)
+        joint['stays'] = True  # On her back in every picture, so there is no hole under a beating wing.
+        return g
+    return dict(wings=[(*p, 0, 0, 0) for p in joints], sail=wings, fold=25)
 
 
 # MARK: Queen
