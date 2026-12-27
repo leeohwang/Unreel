@@ -28,7 +28,7 @@ final class BeeNode: SKNode {
         case still, walking, flying, fanning, asleep, shivering
     }
 
-    /// Bare hands at a rock.
+    /// Bare hands at a rock, or the mallet at a ruin.
     enum RockPose: String {
         case windup, swing
     }
@@ -116,7 +116,7 @@ final class BeeNode: SKNode {
     }
 
     private func dress() {
-        let texture = pose.map { HiveTextures.undertaker($0) } ?? HiveTextures.bee(look, asleep: motion == .asleep)
+        let texture = pose.flatMap { HiveTextures.striking(look, $0) } ?? HiveTextures.bee(look, asleep: motion == .asleep)
         guard picture.texture !== texture || wings.first?.texture == nil else { return }
         picture.texture = texture
         for (wing, own) in zip(wings, HiveTextures.wings(look, asleep: motion == .asleep)) {
@@ -250,9 +250,8 @@ final class BeeNode: SKNode {
     func strike(onHit: @escaping () -> Void) {
         func show(_ next: RockPose) -> SKAction {
             SKAction.run { [weak self] in
-                guard let self, self.look == .undertaker else { return }
-                self.pose = next
-                self.dress()
+                self?.pose = next
+                self?.dress()
             }
         }
         let back = SKAction.rotate(toAngle: 0.16 * facing, duration: 0.24)

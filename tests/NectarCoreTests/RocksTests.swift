@@ -64,7 +64,7 @@ final class RocksTests: XCTestCase {
         old.obstacles = Balance.startingObstacles
         old.rocksLaid = nil
         // It has built where two of the rocks would lie.
-        old.placed?.append(Structure(kind: .honeyStores, level: 2, at: Hex(5, 3)))
+        old.placed?.append(Structure(kind: .honeyStores, level: 2, at: Hex(4, 3)))
         old.placed?.append(Structure(kind: .guardPost, level: 1, at: Hex(-7, 4)))
         // As it comes from the disk.
         var s = try JSONDecoder().decode(GameState.self, from: JSONEncoder().encode(old))

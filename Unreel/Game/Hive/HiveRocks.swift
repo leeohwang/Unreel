@@ -53,7 +53,10 @@ extension HiveScene {
         let fresh = open.filter { $0.id != bee.rock }
         let choices = fresh.isEmpty ? open : fresh
         let big = choices.filter { twigs[$0.id]?.isBig == true }
-        return (big.isEmpty || Int.random(in: 0..<6) == 0 ? choices : big).randomElement()
+        guard !big.isEmpty, Int.random(in: 0..<6) != 0 else { return choices.randomElement() }
+        // Mostly the ones closest to the queen, where the player is looking.
+        let near = big.sorted { hypot($0.point.x, $0.point.y) < hypot($1.point.x, $1.point.y) }.prefix(3)
+        return Int.random(in: 0..<4) == 0 ? big.randomElement() : near.randomElement()
     }
 
     /// Up to a rock, a few rounds of blows at it, a rest between them, and away again.
@@ -67,16 +70,20 @@ extension HiveScene {
         let away = HiveLayout.point(spot.cell)
         // Low, with her hands at the height of the rock.
         let low: CGFloat = 9
+        // Where her hands or her mallet end up.
+        let arm = bee.role == .mender ? CGPoint(x: 41, y: 30) : CGPoint(x: 30, y: 37)
+        let hit = CGPoint(x: spot.point.x + spot.faces * arm.x, y: spot.point.y + arm.y)
         var steps = drift(bee, to: spot.point, altitude: low, by: spot.cell)
         for round in 0..<2 {
             steps.append(SKAction.run { [weak bee] in
-                bee?.set(.flying)
+                // Her hands stay out between the rounds.
+                if round == 0 { bee?.set(.flying) }
                 bee?.face(spot.faces * 10)
             })
             steps.append(pause(0.25, 0.5))
             for _ in 0..<Int.random(in: 3...5) {
                 steps.append(SKAction.run { [weak self, weak bee] in
-                    bee?.strike { [weak self] in self?.knock(spot.id, from: spot.point, toward: spot.faces) }
+                    bee?.strike { [weak self] in self?.knock(spot.id, at: hit, toward: spot.faces) }
                 })
                 steps.append(SKAction.wait(forDuration: BeeNode.strikeTime + Double.random(in: 0.05...0.18)))
             }
@@ -89,23 +96,30 @@ extension HiveScene {
                 steps.append(pause(0.3, 0.6))
             }
         }
+        steps.append(SKAction.run { [weak bee] in
+            // She picks her things up again, and others may have the place.
+            bee?.set(.flying)
+            bee?.target = away
+        })
         steps += drift(bee, from: spot.point, to: away, altitude: 36)
         steps.append(pause(0.8, 2))
         return steps
     }
 
     /// A blow lands: the rock shudders but stays where it is, and a few chips fly.
-    private func knock(_ id: UUID, from p: CGPoint, toward way: CGFloat) {
+    private func knock(_ id: UUID, at hit: CGPoint, toward way: CGFloat) {
         guard let figure = twigs[id] else { return }
         figure.shudder(way)
-        let hit = CGPoint(x: p.x + way * 30, y: p.y + 37)
         chips(at: hit, depth: figure.node.zPosition + 0.05, away: -way, count: figure.isBig ? 3 : 1)
     }
 
     /// Crumbs of stone.
     func chips(at p: CGPoint, depth: CGFloat, away: CGFloat, count: Int, reach: CGFloat = 22) {
         for _ in 0..<count {
-            let chip = SKSpriteNode(texture: HiveTextures.obstacle(1), size: CGSize(width: 15, height: 18))
+            let chip = SKSpriteNode(texture: HiveTextures.obstacle(1), size: CGSize(width: 20, height: 24))
+            // Darker than the comb, or nobody would see them.
+            chip.color = UIColor(red: 0.27, green: 0.23, blue: 0.22, alpha: 1)
+            chip.colorBlendFactor = 0.6
             chip.position = p
             chip.zPosition = depth
             let dx = (away == 0 ? CGFloat.random(in: -1...1) : away * CGFloat.random(in: 0.2...1)) * reach

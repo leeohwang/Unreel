@@ -193,13 +193,14 @@ enum Balance {
     /// A hive gets the first `rockCount` of these that are free.
     static let rockCount = 5
     /// The old Honey Stores and the old Guard Post, each with other places for when the first is taken.
+    /// On the upper right, the one side of the usual view with no buttons over it.
     static let ruinPlaces: [(look: Int, at: [Hex])] = [
-        (5, [Hex(-4, -4), Hex(-1, -7), Hex(-10, 3), Hex(8, 0), Hex(3, 6), Hex(4, -9)]),
-        (6, [Hex(-8, 0), Hex(-9, 3), Hex(8, -5), Hex(2, 7), Hex(-2, -8), Hex(9, 1)]),
+        (5, [Hex(7, -2), Hex(-4, -4), Hex(-1, -7), Hex(-10, 3), Hex(8, 0), Hex(3, 6), Hex(4, -9)]),
+        (6, [Hex(6, -5), Hex(-8, 0), Hex(-9, 3), Hex(8, -5), Hex(2, 7), Hex(-2, -8), Hex(9, 1)]),
     ]
     static let rockPlaces: [Obstacle] = [
-        Obstacle(look: 4, at: Hex(5, 3)), Obstacle(look: 4, at: Hex(-8, 7)), Obstacle(look: 3, at: Hex(-7, 4)),
-        Obstacle(look: 3, at: Hex(6, -5)), Obstacle(look: 3, at: Hex(8, -2)),
+        Obstacle(look: 4, at: Hex(4, 3)), Obstacle(look: 4, at: Hex(-8, 7)), Obstacle(look: 3, at: Hex(-7, 4)),
+        Obstacle(look: 3, at: Hex(-3, -5)), Obstacle(look: 3, at: Hex(-8, 0)),
         // For hives that have built on some of those.
         Obstacle(look: 3, at: Hex(2, 7)), Obstacle(look: 3, at: Hex(2, -7)),
         Obstacle(look: 3, at: Hex(-2, -6)), Obstacle(look: 3, at: Hex(-10, 5)), Obstacle(look: 3, at: Hex(5, 5)),

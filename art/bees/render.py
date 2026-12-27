@@ -121,6 +121,10 @@ for name in names:
         pose = name.split('-')[1]
         outlined(take(f'{out}/{name}.png', lambda r: cast.undertaker(r, air=True, at_rock=pose), turn=0)).save(f'{out}/{name}.png')
         continue
+    if name == 'builder-swing':
+        # Her usual body has the mallet up already.
+        outlined(take(f'{out}/{name}.png', lambda r: cast.builder(r, air=True, struck=True), turn=0)).save(f'{out}/{name}.png')
+        continue
     if name in CAST:
         own_cast(name)
         continue

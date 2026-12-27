@@ -155,8 +155,9 @@ def blade(parent, at, angle, long, wide, tint='#8CCBF5', vein='#5E7486', bend=0.
 
 # MARK: Builder
 
-def builder(root, asleep=False, air=False, bare=False):
-    """All forearm. The mallet is on its way down, the tongue is out, and the hat is two sizes too small."""
+def builder(root, asleep=False, air=False, bare=False, struck=False):
+    """All forearm. The mallet is on its way down, the tongue is out, and the hat is two sizes too small.
+    `struck`: in the air, with the mallet down on what is in front of her."""
     skin, coat, dark = mat('#F0A62E', 0.45, soft=0.2, coat=0.12), '#F2A01C', '#2A1A12'
     black, boot = mat(dark, 0.38, coat=0.3), mat('#8A4F26', 0.55, bumps=(18, 0.4), coat=0.2)
     glove = mat('#D9863A', 0.55, bumps=(22, 0.25), coat=0.1)
@@ -199,6 +200,11 @@ def builder(root, asleep=False, air=False, bare=False):
         arm((-0.62, -0.12, 1.88), (-1.24, -0.16, 1.62), (-1.06, -0.40, 1.16), 11)
         arm((0.66, 0.0, 1.72), (1.22, -0.10, 1.36), (1.06, -0.30, 0.72), 12)
         fist(lean, (1.03, -0.34, 0.58), (0.2, -1, 0.1), (0.2, -0.2, -1), 0.305, glove)
+    elif struck:
+        grip, haft = Vector((0.80, -0.98, 1.36)), Vector((0.96, -0.10, -0.20)).normalized()
+        arm((-0.62, -0.12, 1.92), (-0.42, -0.74, 1.52), (0.50, -0.94, 1.38), 11)
+        arm((0.66, 0.0, 1.72), (1.14, 0.10, 1.40), (1.02, -0.24, 0.92), 12)
+        fist(lean, (1.00, -0.32, 0.80), (0.2, -1, 0.1), (0.3, -0.3, -1), 0.305, glove)
     else:
         grip, haft = Vector((-1.00, -0.36, 3.10)), Vector((-0.80, -0.06, 0.34)).normalized()
         arm((-0.62, -0.12, 1.92), (-1.40, -0.16, 1.94), (-1.12, -0.32, 2.82), 11)
@@ -244,7 +250,7 @@ def builder(root, asleep=False, air=False, bare=False):
         wood_, wax = mat('#9A6231', 0.55, bumps=(12, 0.4)), mat('#F2AC22', 0.34, soft=0.3, coat=0.6)
         rod(lean, grip - haft * 0.55, grip + haft * 0.84, 0.065, wood_)
         m = grip + haft * 0.80
-        across = Vector((1, 0, 0.05) if asleep else (0.34, 0.0, 0.80)).normalized()
+        across = Vector((1, 0, 0.05) if asleep else (0.20, 0.0, 0.96) if struck else (0.34, 0.0, 0.80)).normalized()
         rod(lean, m - across * 0.38, m + across * 0.38, 0.30, wax, sides=6, bevel=0.035)
         for k in (-0.30, 0.30):
             rod(lean, m + across * (k - 0.05), m + across * (k + 0.05), 0.33, leather, sides=6, bevel=0.02)
