@@ -143,20 +143,25 @@ struct Structure: Codable, Identifiable, Equatable {
     var at: Hex
     /// Which look a decoration has.
     var variant: Int?
+    /// An old chamber brought back from its ruins. It comes on top of how many the hive may build.
+    var restored: Bool?
 
     var cells: [Hex] { Balance.footprint(kind).map { $0 + at } }
 }
 
-/// Something on the comb that builders can clear away: litter, or a rock too big for a bee to move.
+/// Something on the comb that builders can clear away: litter, or a rock too big for a bee to move, or an old
+/// chamber in ruins that they can repair.
 struct Obstacle: Codable, Identifiable, Equatable {
     var id = UUID()
-    /// 0 twig, 1 pebble, 2 leaf, 3 rock, 4 boulder.
+    /// 0 twig, 1 pebble, 2 leaf, 3 rock, 4 boulder, 5 and up a chamber in ruins (`Balance.ruins`).
     var look: Int
     /// The anchor cell; `cells` are the ones it covers.
     var at: Hex
 
     var cells: [Hex] { Balance.obstacleFootprint(look).map { $0 + at } }
-    var isRock: Bool { look >= 3 }
+    var isRock: Bool { look == 3 || look == 4 }
+    /// The chamber this was, if it is one in ruins. Ruins are repaired, not cleared.
+    var ruin: StructureKind? { Balance.ruins[look] }
 }
 
 /// Builders clearing an obstacle.
@@ -305,7 +310,7 @@ struct GameState: Codable, Equatable {
     /// Everything standing on the comb. Read it through `structures`.
     var placed: [Structure]?
     var obstacles: [Obstacle]?
-    /// The big rocks have been laid on this comb. Nil in saves from before there were any.
+    /// The big rocks and the ruins have been laid on this comb. Nil in saves from before there were any.
     var rocksLaid: Bool?
     var clears: [Clearing]?
     var hiveName: String?
@@ -378,6 +383,8 @@ struct GameState: Codable, Equatable {
     /// The highest level of `kind` on the comb (0 when there is none, or it is still being built).
     func level(_ kind: StructureKind) -> Int { structures.filter { $0.kind == kind }.map(\.level).max() ?? 0 }
     func count(_ kind: StructureKind) -> Int { structures.filter { $0.kind == kind }.count }
+    /// How many of `kind` use up what the Queen's Chamber allows (`Balance.maxCount`).
+    func countTowardLimit(_ kind: StructureKind) -> Int { structures.filter { $0.kind == kind && $0.restored != true }.count }
     func structure(_ id: UUID) -> Structure? { structures.first { $0.id == id } }
     func build(for structureID: UUID) -> Build? { builds.first { $0.structureID == structureID } }
 

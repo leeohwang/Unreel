@@ -239,7 +239,7 @@ struct HiveScreen: View {
         }
         let items = state.structures.map { structure -> HiveSnapshot.Item in
             var item = HiveSnapshot.Item(id: structure.id, kind: structure.kind, level: structure.level,
-                                         at: structure.at, variant: structure.variant ?? 0)
+                                         at: structure.at, variant: structure.variant ?? (structure.restored == true ? 1 : 0))
             if let build = state.build(for: structure.id) {
                 item.progress = progress(build.remainingWork, of: build.totalWork)
                 item.timeLeft = HiveFormat.timeLeft(until: state.projectedFinish(of: build))

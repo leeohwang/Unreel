@@ -34,7 +34,15 @@ final class StructureNode: SKNode {
         variant = newVariant
         removeAllChildren()
         let canvas = HiveTextures.canvas(kind)
-        let texture = level > 0 ? HiveTextures.structure(kind, level: level, variant: variant) : HiveTextures.site(kind)
+        let texture: SKTexture
+        if level > 0 {
+            texture = HiveTextures.structure(kind, level: level, variant: variant)
+        } else if variant == 1, let ruin = HiveTextures.ruin(kind) {
+            // An old chamber under repair looks like its ruins until it is done.
+            texture = ruin
+        } else {
+            texture = HiveTextures.site(kind)
+        }
         let picture = StructureNode.sprite(texture, on: canvas)
         picture.setScale(HiveLayout.emphasis(kind))
         addChild(picture)
@@ -128,18 +136,20 @@ final class StructureFigure {
     }
 }
 
-/// A twig, pebble, leaf or rock, and its progress bar while builders clear it.
+/// A twig, pebble, leaf, rock or ruin, and its progress bar while builders clear it.
 @MainActor
 final class TwigFigure {
     let node: SKSpriteNode
-    /// Under rocks only; the small ones are too low to cast one.
+    /// Under rocks and ruins only; the small ones are too low to cast one.
     let shade: SKSpriteNode?
     var bar: BuildBar?
     let at: Hex
     let look: Int
     let cells: Set<Hex>
 
-    var isRock: Bool { look >= 3 }
+    var isRuin: Bool { Balance.ruins[look] != nil }
+    /// Rocks and ruins.
+    var isBig: Bool { look >= 3 }
     /// How far the picture rises above the middle of its cells.
     var topHeight: CGFloat { HiveStructureArt.obstacleHeight(look) }
     /// From the middle to the left or right edge of its cells.
@@ -159,7 +169,7 @@ final class TwigFigure {
         node = StructureNode.sprite(HiveTextures.obstacle(twig.look), on: HiveTextures.canvas(cells: twig.cells.count))
         node.position = middle
         node.zPosition = HiveLayout.depth(middle.y)
-        if twig.isRock {
+        if twig.isBig {
             let width = halfWidth * 2.3
             let shade = SKSpriteNode(texture: HiveTextures.shadow, size: CGSize(width: width, height: width * 0.6))
             shade.position = CGPoint(x: middle.x + 8, y: middle.y - 6)
@@ -173,18 +183,22 @@ final class TwigFigure {
     }
 
     func placeBar() {
-        bar?.position = CGPoint(x: middle.x, y: middle.y + (isRock ? topHeight + 26 : 62))
+        bar?.position = CGPoint(x: middle.x, y: middle.y + (isBig ? topHeight + 26 : 62))
     }
 
     /// A blow makes it tremble, and it settles right where it was.
     func shudder(_ way: CGFloat) {
         node.removeAction(forKey: "shudder")
         node.position = middle
-        let far: CGFloat = isRock ? 2.2 : 4
+        let far: CGFloat = isBig ? 2.2 : 4
         node.run(SKAction.sequence([
             SKAction.moveBy(x: way * far, y: 0, duration: 0.04), SKAction.moveBy(x: -way * far * 1.6, y: 0, duration: 0.06),
             SKAction.move(to: middle, duration: 0.07),
         ]), withKey: "shudder")
+    }
+
+    func vanish() {
+        for part in [node, shade, bar] as [SKNode?] { part?.removeFromParent() }
     }
 
     func remove() {

@@ -25,6 +25,7 @@ import UIKit
 /// | hive-twig, hive-pebble, hive-leaf                  | 1 cell  | 100 x 120 | 50, 36   |
 /// | hive-rock-4 (boulder)                              | 4 cells | 220 x 290 | 110, 76  |
 /// | hive-rock-3 (rock)                                 | 3 cells | 200 x 270 | 100, 62  |
+/// | hive-ruin-honeyStores, hive-ruin-guardPost         | as built| as above  | as above |
 /// | hive-site-7, hive-site-4, hive-site-3 (just begun) | as above| as above  | as above |
 /// | hive-scaffold-7-80 (cells, height in steps of 20)  | as above| as above  | as above |
 /// | hive-plant-0 to hive-plant-7                       | -       | 100 x 150 | 50, 6    |
@@ -151,6 +152,9 @@ enum HiveTextures {
         cached(obstacleName(look)) { onCanvas(canvas(cells: Balance.obstacleFootprint(look).count)) { $0.obstacle(look) } }
     }
 
+    /// What a chamber looks like in ruins, for the kinds that lie about as ruins.
+    static func ruin(_ kind: StructureKind) -> SKTexture? { Balance.ruins.first { $0.value == kind }.map { obstacle($0.key) } }
+
     static func obstaclePicture(_ look: Int) -> UIImage {
         let name = obstacleName(look)
         if let ready = pictures[name] { return ready }
@@ -167,6 +171,7 @@ enum HiveTextures {
         case 1: return "hive-pebble"
         case 3: return "hive-rock-3"
         case 4: return "hive-rock-4"
+        case 5...: return "hive-ruin-\((Balance.ruins[look] ?? .honeyStores).rawValue)"
         default: return "hive-leaf"
         }
     }

@@ -19,6 +19,8 @@ enum HiveText {
         case 1: return String(localized: "Pebble")
         case 3: return String(localized: "Rock")
         case 4: return String(localized: "Boulder")
+        case 5: return String(localized: "Ruined Honey Stores")
+        case 6: return String(localized: "Ruined Guard Post")
         default: return String(localized: "Leaf")
         }
     }

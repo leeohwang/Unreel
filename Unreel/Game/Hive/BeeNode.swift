@@ -20,6 +20,8 @@ final class BeeNode: SKNode {
         case cluster(Int)
         /// Struggling with a rock that only the player can have cleared (HiveRocks.swift).
         case heaver(Int)
+        /// A Builder hammering at a ruin that only the player can have repaired.
+        case mender
     }
 
     enum Motion {
@@ -97,7 +99,7 @@ final class BeeNode: SKNode {
     var look: BeeLook {
         if isQueen { return .queen }
         switch role {
-        case .builder: return .builder
+        case .builder, .mender: return .builder
         case .sentry, .lookout: return .guardBee
         case .nurse: return .nurse
         case .fanner: return .fanner
@@ -238,12 +240,13 @@ final class BeeNode: SKNode {
 
     static let strikeTime: TimeInterval = 0.62
 
-    /// Both hands up over her head, then down on the rock in front of her with all her weight.
+    /// The Undertaker: both hands up high, then down on the rock with all her weight. A Builder does it with the hammer.
     func strike(onHit: @escaping () -> Void) {
         func show(_ next: RockPose) -> SKAction {
             SKAction.run { [weak self] in
-                self?.pose = next
-                self?.dress()
+                guard let self, self.look == .undertaker else { return }
+                self.pose = next
+                self.dress()
             }
         }
         let back = SKAction.rotate(toAngle: 0.16 * facing, duration: 0.24)

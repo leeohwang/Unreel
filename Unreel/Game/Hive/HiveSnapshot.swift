@@ -8,6 +8,7 @@ struct HiveSnapshot: Equatable {
         /// 0 while it is being built for the first time.
         var level: Int
         var at: Hex
+        /// Which decoration it is. For a chamber: 1 when it was a ruin.
         var variant: Int
         /// 0...1 while being built or upgraded, otherwise nil.
         var progress: Double?
@@ -15,7 +16,7 @@ struct HiveSnapshot: Equatable {
         var timeLeft = ""
     }
 
-    /// A twig, pebble, leaf or rock.
+    /// A twig, pebble, leaf, rock or ruin.
     struct Twig: Equatable, Identifiable {
         var id: UUID
         var look: Int
@@ -25,7 +26,9 @@ struct HiveSnapshot: Equatable {
         var timeLeft = ""
 
         var cells: [Hex] { Balance.obstacleFootprint(look).map { $0 + at } }
-        var isRock: Bool { look >= 3 }
+        var isRuin: Bool { Balance.ruins[look] != nil }
+        /// Rocks and ruins.
+        var isBig: Bool { look >= 3 }
     }
 
     var items: [Item]

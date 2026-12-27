@@ -566,16 +566,18 @@ struct HiveStructureArt {
 
     // MARK: Things to clear away
 
-    /// How far an obstacle rises above the middle of its cells, in points. For rocks art/buildings/install.py prints it.
+    /// How far an obstacle rises above the middle of its cells, in points. For rocks and ruins art/buildings/install.py prints it.
     static func obstacleHeight(_ look: Int) -> CGFloat {
         switch look {
         case 3: return 56
         case 4: return 73
+        case 5: return 72
+        case 6: return 68
         default: return 24
         }
     }
 
-    /// 0 twig, 1 pebble, 2 leaf, 3 rock, 4 boulder.
+    /// 0 twig, 1 pebble, 2 leaf, 3 rock, 4 boulder, 5 and 6 ruins.
     func obstacle(_ look: Int) {
         brush.fill(brush.oval(CGPoint(x: 3, y: 3), 52, 22), HiveInk(0.18, 0.10, 0.04, 0.32))
         switch look {
@@ -590,7 +592,7 @@ struct HiveStructureArt {
                 brush.stroke(stone, HiveInk(0.36, 0.31, 0.27), 1.6)
                 brush.fill(brush.oval(CGPoint(x: CGFloat(x) - CGFloat(w) * 0.16, y: CGFloat(y) - CGFloat(w) * 0.16), CGFloat(w) * 0.3, CGFloat(w) * 0.12), HiveInk(1, 1, 1, 0.5))
             }
-        case 3, 4:
+        case 3...:
             // A stand-in; the real ones are pictures.
             let size: CGFloat = look == 4 ? 128 : 104
             let stone = brush.oval(CGPoint(x: 0, y: -size * 0.25), size, size * 0.8)

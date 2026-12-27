@@ -385,7 +385,12 @@ final class HiveScene: SKScene {
         }
         for id in gone {
             guard let figure = twigs.removeValue(forKey: id) else { continue }
-            if figure.isRock, !new.reduceMotion {
+            if figure.isRuin {
+                // The builders' work starts in its place, with the same picture.
+                figure.vanish()
+                continue
+            }
+            if figure.isBig, !new.reduceMotion {
                 // It breaks up.
                 let middle = CGPoint(x: figure.middle.x, y: figure.middle.y + figure.topHeight * 0.4)
                 chips(at: middle, depth: figure.node.zPosition + 0.05, away: 0, count: 14, reach: figure.halfWidth * 1.6)
@@ -600,15 +605,15 @@ final class HiveScene: SKScene {
         return twigs.first { $0.value.cells.contains(hex) }?.key ?? rock(at: p)
     }
 
-    /// The rock whose picture is at a point, also above its own cells.
+    /// The rock or ruin whose picture is at a point, also above its own cells.
     private func rock(at p: CGPoint) -> UUID? {
         twigs.filter { _, rock in
-            rock.isRock && abs(p.x - rock.middle.x) < rock.halfWidth * 0.7
+            rock.isBig && abs(p.x - rock.middle.x) < rock.halfWidth * 0.7
                 && p.y >= rock.middle.y && p.y < rock.middle.y + rock.topHeight
         }.min { $0.value.middle.y < $1.value.middle.y }?.key
     }
 
-    /// The rock stands in front of the structure at the same point, so the tap is meant for it.
+    /// The rock or ruin stands in front of the structure at the same point, so the tap is meant for it.
     private func rock(at p: CGPoint, before structure: UUID?) -> UUID? {
         guard let id = rock(at: p), let rock = twigs[id] else { return nil }
         if let structure, let figure = figures[structure], figure.middle.y < rock.middle.y { return nil }

@@ -1,7 +1,7 @@
 import XCTest
 @testable import NectarCore
 
-/// The big rocks: where they lie, what they cost, and how older hives get them.
+/// The big rocks and the ruins: where they lie, what they cost, and how older hives get them.
 final class RocksTests: XCTestCase {
     private let start = Date(timeIntervalSince1970: 1_798_000_000)
 
@@ -71,11 +71,48 @@ final class RocksTests: XCTestCase {
         XCTAssertNil(s.rocksLaid)
         s.advance(to: start.addingTimeInterval(60))
         XCTAssertEqual(rocks(s).count, Balance.rockCount)
-        XCTAssertEqual(s.obstacles?.count, Balance.startingObstacleCount + Balance.rockCount)
+        XCTAssertEqual(s.obstacles?.count, Balance.startingObstacleCount + Balance.rockCount + Balance.ruinPlaces.count)
         assertTidy(s)
         // Cleared rocks don't come back.
         s.obstacles?.removeAll(where: \.isRock)
         s.advance(to: start.addingTimeInterval(120))
         XCTAssertEqual(rocks(s).count, 0)
+    }
+
+    func testRepairingARuinBringsBackAnExtraChamber() throws {
+        var s = GameState(now: start)
+        let ruins = (s.obstacles ?? []).filter { $0.ruin != nil }
+        XCTAssertEqual(Set(ruins.compactMap(\.ruin)), [.honeyStores, .guardPost])
+        let old = try XCTUnwrap(ruins.first { $0.ruin == .honeyStores })
+        // Ruins are not rubbish, and a rock is no ruin.
+        s.honey = 100
+        XCTAssertEqual(s.clear(old.id), .doesNotFit)
+        XCTAssertEqual(s.repair(try XCTUnwrap(rocks(s).first).id, now: start), .doesNotFit)
+        XCTAssertEqual(s.repair(old.id, now: start), .notEnoughHoney(short: 50))
+        s.honey = 200
+        let room = s.honeyCap
+        XCTAssertNil(s.repair(old.id, now: start))
+        XCTAssertEqual(s.honey, 50, accuracy: 0.001)
+        XCTAssertEqual(s.freeBuilderTeams, 0)
+        XCTAssertFalse((s.obstacles ?? []).contains { $0.id == old.id })
+        XCTAssertEqual(s.structures.last?.at, old.at)
+        XCTAssertEqual(s.honeyCap, room)
+        assertTidy(s)
+        let events = s.advance(to: start.addingTimeInterval(2 * 3600))
+        XCTAssertTrue(events.contains(.buildFinished(.honeyStores, level: 1)))
+        XCTAssertEqual(s.honeyCap, room * 2)
+        // It doesn't use up what the Queen's Chamber allows, and can be upgraded like any other.
+        XCTAssertEqual(s.count(.honeyStores), 2)
+        XCTAssertEqual(s.countTowardLimit(.honeyStores), 1)
+    }
+
+    func testARepairedGuardPostLeavesRoomForANewOne() throws {
+        var s = GameState(now: start)
+        s.honey = 400
+        let old = try XCTUnwrap((s.obstacles ?? []).first { $0.ruin == .guardPost })
+        XCTAssertNil(s.repair(old.id, now: start))
+        s.advance(to: start.addingTimeInterval(2 * 3600))
+        XCTAssertEqual(s.guardStrength, 1)
+        XCTAssertNil(s.placeBlock(.guardPost))
     }
 }

@@ -3,7 +3,7 @@
     python render.py OUT names... [--scale 3] [--samples 64]
 
 Names: queensChamber-3 (a chamber and its level), wall-0 to wall-63, decoration-0 to -7,
-decoration-crocus-1, twig, pebble, leaf, rock-3, rock-4, gate, site-7, site-4, site-3, plant-0 to plant-7.
+decoration-crocus-1, twig, pebble, leaf, rock-3, rock-4, ruin-honeyStores, ruin-guardPost, gate, site-7, site-4, site-3, plant-0 to plant-7.
 """
 import os
 import sys

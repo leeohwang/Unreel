@@ -250,6 +250,80 @@ def rock(root, look, cells):
             blade(root, look, (x + 0.07 * k, y, 0), tall * (1 - 0.2 * abs(k)), 90 - 70 * k, wide=0.05)
 
 
+def weather(material, fade=0.40, dark=0.60):
+    """Takes the shine and most of the color out of it."""
+    n = material.node_tree.nodes
+    for node in [x for x in n if x.type == 'BSDF_PRINCIPLED']:
+        color = node.inputs['Base Color']
+        dull = n.new('ShaderNodeHueSaturation')
+        dull.inputs['Saturation'].default_value, dull.inputs['Value'].default_value = fade, dark
+        if color.is_linked:
+            material.node_tree.links.new(color.links[0].from_socket, dull.inputs['Color'])
+        else:
+            dull.inputs['Color'].default_value = color.default_value
+        material.node_tree.links.new(dull.outputs['Color'], color)
+        node.inputs['Coat Weight'].default_value = 0
+        node.inputs['Emission Strength'].default_value = 0
+        node.inputs['Roughness'].default_value = 0.8
+
+
+# For each chamber that can lie in ruins: its cells, how high it still stands on the left and on the right.
+RUINS = {'honeyStores': (4, 1.42, 0.42), 'guardPost': (3, 0.75, 1.75)}
+
+
+def ruin(root, look, kind):
+    """What is left of a chamber: broken off at a slant, faded, with its pieces lying around and moss on top."""
+    cells, left, right = RUINS[kind]
+    rnd = random.Random(11)
+    CHAMBERS[kind][0](root, look, 1)
+    bpy.context.view_layer.update()
+    seen = bpy.context.evaluated_depsgraph_get()
+    wide = 1.3
+    for o in [o for o in root.children_recursive if o.type in ('MESH', 'CURVE')]:
+        whole = o.evaluated_get(seen)
+        bm = bmesh.new()
+        bm.from_mesh(whole.to_mesh())
+        bm.transform(o.matrix_world)
+        material = o.data.materials[0] if o.data.materials else None
+        high = (left + right) / 2 + rnd.uniform(-0.16, 0.16)
+        lean = Vector(((left - right) / (2 * wide) + rnd.uniform(-0.12, 0.12), rnd.uniform(-0.15, 0.15), 1)).normalized()
+        cut = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, high), plane_no=lean, clear_outer=True)
+        edges = [e for e in cut['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+        if edges:
+            # Hollow and dark inside.
+            for face in bmesh.ops.holes_fill(bm, edges=edges)['faces']:
+                face.material_index = 1
+        smooth = not o.data.polygons or o.data.polygons[0].use_smooth if o.type == 'MESH' else True
+        bpy.data.objects.remove(o)
+        if bm.verts:
+            hollow = [face.material_index == 1 for face in bm.faces]
+            mesh = finish(from_bmesh(bm), material, None, smooth=smooth).data
+            mesh.materials.append(look.hole)
+            for face, is_cut in zip(mesh.polygons, hollow):
+                face.material_index = int(is_cut)
+        else:
+            bm.free()
+    for m in list(bpy.data.materials):
+        if m.use_nodes:
+            weather(m)
+    stones = [mat(c, 0.75, bumps=(5, 0.5)) for c in ('#8F7B62', '#A8906E', '#77695A')]
+    k = 1.35 if cells == 4 else 1.05
+    for i, (x, y, r) in enumerate(((-0.95, -0.62, 0.24), (-0.55, -0.88, 0.17), (0.90, -0.60, 0.28), (0.45, -0.95, 0.15), (1.20, -0.12, 0.18), (-1.25, -0.10, 0.16), (0.15, -0.78, 0.12))):
+        stone(root, (x * k, y, 0.24 + r * 0.3), (r, r * 0.85, r * 0.9), stones[i % 3], 20 + i, turn=40 * i)
+    beam = wood('#8A6A4A', '#4E3826')
+    rod(root, (-0.75 * k, -0.95, 0.30), (0.05 * k, -0.62, 0.62), 0.07, beam, tip=0.05)
+    rod(root, (0.72 * k, -0.85, 0.28), (1.05 * k, -0.05, 0.95), 0.065, beam, tip=0.045)
+    green = mat('#6F9440', 0.85, bumps=(16, 0.9))
+    for x, y, z, r in ((-0.98 * k, -0.30, 0.30, 0.24), (0.62 * k, -0.42, 0.32, 0.20), (0.98 * k, 0.30, 0.30, 0.22)):
+        for j in range(4):
+            a = j * 2.4
+            ball(root, (x + r * 0.6 * math.cos(a), y + r * 0.45 * math.sin(a), z), (r * 0.55, r * 0.45, r * 0.28), green)
+    for x, y, tall in ((-1.10, -0.45, 0.42), (0.22, -0.85, 0.36), (1.18, -0.36, 0.44), (-0.20, -0.92, 0.32)):
+        for j in (-1, 0, 1):
+            blade(root, look, (x * k + 0.07 * j, y, 0.22), tall * (1 - 0.2 * abs(j)), 90 - 70 * j, wide=0.05)
+
+
+
 def site(root, look, cells):
     """Foundations: bare ground, string, the first blocks of wax."""
     slab_under(root, look, cells, top=mat('#A8743A', 0.8, bumps=(5, 0.7)), side=look.propolis)
@@ -358,10 +432,12 @@ def scaffold(root, look, which):
 
 def make(root, look, kind, rest):
     """Models it and returns its canvas."""
-    table = {'wall': wall, 'decoration': decoration, 'twig': twig, 'pebble': pebble, 'leaf': dead_leaf, 'rock': rock, 'site': site, 'gate': gate, 'plant': plant, 'scaffold': scaffold}
+    table = {'wall': wall, 'decoration': decoration, 'twig': twig, 'pebble': pebble, 'leaf': dead_leaf, 'rock': rock, 'ruin': ruin, 'site': site, 'gate': gate, 'plant': plant, 'scaffold': scaffold}
     table[kind](root, look, int(rest) if kind in ('wall', 'site', 'rock') else rest)
     if kind in ('site', 'rock'):
         return CANVAS[int(rest)]
+    if kind == 'ruin':
+        return CANVAS[RUINS[rest][0]]
     if kind == 'scaffold':
         return CANVAS[int(rest.split('-')[0])]
     if kind == 'gate':

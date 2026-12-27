@@ -42,8 +42,8 @@ for file in sorted(os.listdir(source)):
         width, foot = CHAMBERS[kind]
         box = image.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
         heights.setdefault(kind, {})[int(level)] = round((image.height - box[1]) * width / image.width - foot)
-    if kind == 'rock':
-        width, foot = ROCKS[level]
+    if kind in ('rock', 'ruin'):
+        width, foot = ROCKS[level] if kind == 'rock' else CHAMBERS[level]
         box = image.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
         print(name, round((image.height - box[1]) * width / image.width - foot), '(HiveStructureArt.obstacleHeight)')
 for kind, levels in heights.items():

@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// A twig, a leaf, a rock: what it costs to have it cleared away, and what it pays.
+/// A ruin: what it costs to repair, and the chamber it turns into.
 struct ObstacleSheet: View {
     @EnvironmentObject private var game: GameStore
     @ObservedObject private var guide = HiveGuide.shared
@@ -14,7 +15,9 @@ struct ObstacleSheet: View {
             GameHeader(title: Text(verbatim: obstacle.map { HiveText.obstacle($0.look) } ?? "")) { dismiss() }
             ScrollView {
                 if let obstacle {
-                    details(obstacle)
+                    Group {
+                        if let kind = obstacle.ruin { repair(obstacle, kind) } else { details(obstacle) }
+                    }
                         .frame(maxWidth: 460)
                         .padding(16)
                         .frame(maxWidth: .infinity)
@@ -24,6 +27,40 @@ struct ObstacleSheet: View {
         .background(GameUI.Palette.panel.ignoresSafeArea())
         // It has been cleared while the sheet was open.
         .onChange(of: obstacle == nil) { _, isGone in if isGone { dismiss() } }
+    }
+
+    /// Before, after, and the price.
+    @ViewBuilder
+    private func repair(_ obstacle: Obstacle, _ kind: StructureKind) -> some View {
+        let block = game.state.repairBlock(obstacle.id)
+        let price = Balance.repair(kind)
+        VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                Image(uiImage: HiveTextures.obstaclePicture(obstacle.look))
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 88, height: 80)
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 20, weight: .black))
+                    .foregroundStyle(GameUI.Palette.header)
+                StructureIcon(kind: kind, level: 1)
+                    .frame(width: 88, height: 80)
+                Spacer(minLength: 0)
+                if let block { HiveBlockBadge(block: block, kind: kind) }
+            }
+            .accessibilityHidden(block == nil)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .gamePanel()
+            HiveBigButton(title: Text("Repair"), honey: price.honey, seconds: price.seconds,
+                          isShort: HiveText.isShortOfHoney(block),
+                          isOn: block == nil && guide.allows(.clear(obstacle.id))) {
+                // The ruin is gone from the list now, which closes the sheet.
+                guard game.repair(obstacle) == nil else { return }
+                guide.events.send(.clearingStarted(obstacle.id))
+            }
+            .accessibilityLabel(Text("Repair the \(kind.name)"))
+            .accessibilityHint(Text(verbatim: block.map { HiveText.explanation($0, for: kind) } ?? ""))
+        }
     }
 
     @ViewBuilder

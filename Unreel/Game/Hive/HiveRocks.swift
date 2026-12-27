@@ -1,7 +1,8 @@
 import SpriteKit
 
-/// The Undertakers and the rocks. Hauling rubbish out is an Undertaker's job, but a rock is too
+/// The Undertakers at the rocks, and a Builder at the ruins. Hauling rubbish out is an Undertaker's job, but a rock is too
 /// big for her: she flies up to it, beats at it with her hands, gets nowhere and tries another.
+/// A Builder does the same with her hammer at an old chamber in ruins.
 /// Nothing comes of it in the game. It points the player to what only they can have cleared away.
 extension HiveScene {
     /// How far to the side of a thing's middle she hovers, so that her hands reach it.
@@ -9,6 +10,8 @@ extension HiveScene {
         switch figure.look {
         case 3: return 74
         case 4: return 90
+        case 5: return 100
+        case 6: return 84
         default: return 46
         }
     }
@@ -22,10 +25,11 @@ extension HiveScene {
         var faces: CGFloat
     }
 
-    /// The things nobody is clearing yet, big rocks first, each with its best side.
-    func rockSpots() -> [RockSpot] {
-        let waiting = (snapshot?.twigs ?? []).filter { $0.progress == nil }
-        return (waiting.filter(\.isRock) + waiting.filter { !$0.isRock }).compactMap { twig in
+    /// The things nobody is working on yet that are for a bee of this role: ruins for a Builder,
+    /// everything else for an Undertaker, big rocks first. Each with its best side.
+    func rockSpots(for role: BeeNode.Role) -> [RockSpot] {
+        let waiting = (snapshot?.twigs ?? []).filter { $0.progress == nil && $0.isRuin == (role == .mender) }
+        return (waiting.filter(\.isBig) + waiting.filter { !$0.isBig }).compactMap { twig in
             guard let figure = twigs[twig.id] else { return nil }
             let middle = figure.middle
             // From the side towards the queen, where the player looks; from the other one if that is built up.
@@ -43,12 +47,12 @@ extension HiveScene {
     /// Which one a bee tries next: nearly always a big rock, not the one she just gave up on,
     /// and not one another bee is at.
     private func nextRock(for bee: BeeNode) -> RockSpot? {
-        let spots = rockSpots()
+        let spots = rockSpots(for: bee.role)
         let taken = Set(bees.filter { $0 !== bee }.compactMap(\.rock))
         let open = spots.filter { !taken.contains($0.id) }
         let fresh = open.filter { $0.id != bee.rock }
         let choices = fresh.isEmpty ? open : fresh
-        let big = choices.filter { twigs[$0.id]?.isRock == true }
+        let big = choices.filter { twigs[$0.id]?.isBig == true }
         return (big.isEmpty || Int.random(in: 0..<6) == 0 ? choices : big).randomElement()
     }
 
@@ -95,7 +99,7 @@ extension HiveScene {
         guard let figure = twigs[id] else { return }
         figure.shudder(way)
         let hit = CGPoint(x: p.x + way * 30, y: p.y + 37)
-        chips(at: hit, depth: figure.node.zPosition + 0.05, away: -way, count: figure.isRock ? 3 : 1)
+        chips(at: hit, depth: figure.node.zPosition + 0.05, away: -way, count: figure.isBig ? 3 : 1)
     }
 
     /// Crumbs of stone.
@@ -120,7 +124,11 @@ extension HiveScene {
     func rocksChanged() {
         let waiting = Set((snapshot?.twigs ?? []).filter { $0.progress == nil }.map(\.id))
         for bee in bees where !bee.isBusy {
-            guard case .heaver = bee.role, let rock = bee.rock, !waiting.contains(rock) else { continue }
+            switch bee.role {
+            case .heaver, .mender: break
+            default: continue
+            }
+            guard let rock = bee.rock, !waiting.contains(rock) else { continue }
             begin(bee)
         }
     }

@@ -83,9 +83,9 @@ struct BuildList: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 HStack(spacing: 12) {
-                    Text(verbatim: "\(game.state.count(kind))/\(limit)")
+                    Text(verbatim: "\(game.state.countTowardLimit(kind))/\(limit)")
                         .font(GameUI.font(15))
-                        .accessibilityLabel(Text("You have \(game.state.count(kind)) of \(limit)."))
+                        .accessibilityLabel(Text("You have \(game.state.countTowardLimit(kind)) of \(limit)."))
                     if cost.seconds > 0 { HiveClock(seconds: cost.seconds, size: 15) }
                 }
             }

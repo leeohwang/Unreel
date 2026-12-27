@@ -67,8 +67,9 @@ extension HiveScene {
         }
         add(.sentry(0))
         // As long as something lies about that nobody has been sent to clear.
-        let hasRubbish = hive.twigs.contains { $0.progress == nil }
+        let hasRubbish = hive.twigs.contains { $0.progress == nil && !$0.isRuin }
         if hasRubbish { add(.heaver(0)) }
+        if hive.twigs.contains(where: \.isRuin) { add(.mender) }
         let posts = hive.built(.guardPost)
         for post in posts { add(.lookout(post.id, 0)) }
         if hive.level(.ripeningGallery) > 0 {
@@ -234,7 +235,7 @@ extension HiveScene {
     /// The middle, half width and height of something builders work on.
     private func workplace(_ id: UUID) -> (middle: CGPoint, half: CGFloat, top: CGFloat)? {
         if let figure = figures[id] { return (figure.middle, HiveLayout.halfWidth(figure.kind), figure.node.topHeight) }
-        if let twig = twigs[id] { return (twig.middle, twig.isRock ? twig.halfWidth : 70, twig.topHeight) }
+        if let twig = twigs[id] { return (twig.middle, twig.isBig ? twig.halfWidth : 70, twig.topHeight) }
         return nil
     }
 
@@ -274,8 +275,10 @@ extension HiveScene {
             return (CGPoint(x: p.x + shift * 5, y: p.y + shift * 2 - 6), 0, i % 2 == 0 ? 1 : -1)
         case .cluster(let i):
             return clusterSpot(i)
-        case .heaver(let i):
-            let spots = rockSpots()
+        case .heaver, .mender:
+            let spots = rockSpots(for: role)
+            var i = 0
+            if case .heaver(let number) = role { i = number }
             guard !spots.isEmpty else { return post(.wander) }
             let spot = spots[i % spots.count]
             return (spot.point, isStill ? 0 : 9, spot.faces)
@@ -313,7 +316,7 @@ extension HiveScene {
         let x = part + CGFloat.random(in: -14...14)
         // Along the front edge of the base, so the bee is never behind the building.
         let y = -58 + max(0, abs(x) - 55)
-        let high = figures[id] == nil && twigs[id]?.isRock != true ? CGFloat.random(in: 4...14) : CGFloat.random(in: 12...max(20, max(site.top, 50) * 0.75 + 12))
+        let high = figures[id] == nil && twigs[id]?.isBig != true ? CGFloat.random(in: 4...14) : CGFloat.random(in: 12...max(20, max(site.top, 50) * 0.75 + 12))
         return (CGPoint(x: site.middle.x + x * k, y: site.middle.y + y * k), high)
     }
 
@@ -360,9 +363,9 @@ extension HiveScene {
                 }
             case .sentry:
                 startsOver = false
-            case .heaver:
+            case .heaver, .mender:
                 // The side she works from is built up now. (Rocks that go: `rocksChanged`.)
-                startsOver = bee.target.map { target in !rockSpots().contains { $0.point == target } } ?? false
+                startsOver = bee.target.map { target in !rockSpots(for: bee.role).contains { $0.point == target } } ?? false
             }
             guard startsOver else { continue }
             if isStill { settle(bee) }
@@ -407,7 +410,7 @@ extension HiveScene {
         case .carrier: ferry(bee)
         case .sleeper: sleep(bee)
         case .cluster: huddle(bee)
-        case .heaver:
+        case .heaver, .mender:
             // Every way to a rock is built up: she has time off.
             if let steps = strain(bee) { carryOut(steps, by: bee) } else { wander(bee) }
         }
