@@ -206,8 +206,9 @@ struct AppShell: View {
     /// The morning report waits for the screen to turn and for the welcome back from winter.
     private var morningReport: Binding<MorningReport?> {
         Binding(get: { isWinterInFront || !shell.hasTurned ? nil : game.report }, set: { new in
-            // Already closed when the player went to watch the raid.
-            if new == nil, game.report != nil { game.closeNews() }
+            // Already closed when the player went to watch the raid. The sheet also goes away while
+            // the screen turns: that isn't the player closing it, so it comes back after the turn.
+            if new == nil, game.report != nil, shell.hasTurned, !isWinterInFront { game.closeNews() }
         })
     }
 

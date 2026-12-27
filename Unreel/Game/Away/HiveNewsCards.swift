@@ -11,15 +11,7 @@ struct HiveNewsCards: View {
     var body: some View {
         let state = game.state
         let events = state.hiveEvents(now: Date())
-        if !events.isEmpty {
-            VStack(spacing: 8) {
-                NewsTitle(Text("Events"))
-                let count = min(columns, events.count)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(maximum: 300), spacing: 10), count: count), spacing: 10) {
-                    ForEach(events) { EventCard(event: $0) }
-                }
-            }
-        }
+        // The attack comes first, so its Watch button shows without scrolling.
         if let raid = state.raidToShow {
             VStack(spacing: 8) {
                 NewsTitle(Text("Your hive was attacked"))
@@ -29,6 +21,15 @@ struct HiveNewsCards: View {
                     game.closeNews(watchingRaid: true)
                 }
                 .frame(maxWidth: 400)
+            }
+        }
+        if !events.isEmpty {
+            VStack(spacing: 8) {
+                NewsTitle(Text("Events"))
+                let count = min(columns, events.count)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(maximum: 300), spacing: 10), count: count), spacing: 10) {
+                    ForEach(events) { EventCard(event: $0) }
+                }
             }
         }
         if let goal = state.goalToShow {

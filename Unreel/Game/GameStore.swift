@@ -251,6 +251,8 @@ final class GameStore: ObservableObject {
     private func settleAwayNews() {
         guard let news = awayPending else { return }
         awayPending = nil
+        // The morning report counts all of this too.
+        if report != nil { toldEvents = events.count }
         guard report == nil, !state.isWintering, state.focus == nil,
               !news.isEmpty || state.raidToShow != nil || state.goalToShow != nil else { return }
         away = news

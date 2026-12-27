@@ -53,15 +53,16 @@ struct WelcomeBackView: View {
     }
 
     private var panel: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             Text("While you were away…")
                 .font(GameUI.font(16))
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: 10) {
                     HiveNewsCards(columns: 2)
                     if !news.isEmpty { gains }
                 }
-                .padding(12)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
                 .frame(maxWidth: .infinity)
                 .background(GeometryReader { proxy in
                     Color.clear.onChange(of: proxy.size.height, initial: true) { _, height in contentHeight = height }
@@ -83,7 +84,7 @@ struct WelcomeBackView: View {
     private var hunee: some View {
         IntroCharacter(speaker: .huneeCalm)
             .frame(height: 150)
-            .offset(x: -92, y: 6)
+            .offset(x: -100, y: 6)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -93,7 +94,10 @@ struct WelcomeBackView: View {
     private var gains: some View {
         VStack(spacing: 8) {
             NewsTitle(Text("Your bees were busy"))
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+            // Up to four in a row, and in the middle when there are fewer.
+            let made = [news.nectar, news.honey, news.pollen, Double(news.beesHatched)].filter { $0 >= 1 }.count
+            let columns = min(4, max(1, made + news.builds.count))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(maximum: 150), spacing: 8), count: columns), spacing: 8) {
                 gain(.nectar, news.nectar)
                 gain(.honey, news.honey)
                 gain(.pollen, news.pollen)
@@ -120,7 +124,7 @@ struct WelcomeBackView: View {
         HStack(spacing: 5) { content() }
             .lineLimit(1)
             .frame(maxWidth: .infinity)
-            .frame(height: 46)
+            .frame(height: 42)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(GameUI.Palette.tile))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(GameUI.Palette.edge, lineWidth: 2))
     }
