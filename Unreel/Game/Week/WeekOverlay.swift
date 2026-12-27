@@ -35,7 +35,7 @@ struct WeekOverlay: View {
         .sheet(item: $sheet, onDismiss: showNews) { which in
             Group {
                 switch which {
-                case .goal: GoalSheet()
+                case .goal: GoalSheet().huneeExplains(.goal)
                 case .raid: RaidSheet(outcome: nil)
                 case .outcome: RaidSheet(outcome: state.week?.lastRaid)
                 }

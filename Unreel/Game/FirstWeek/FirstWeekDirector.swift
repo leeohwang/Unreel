@@ -83,6 +83,8 @@ final class FirstWeekDirector: ObservableObject {
                 state.sendFirstWeekErrand(day, now: now)
             }
         }
+        // Hunee has just said what the new section is for.
+        if let section = day.unlocks?.explains { HuneeTips.shared.remember(section) }
         point(at: day.unlocks)
     }
 
