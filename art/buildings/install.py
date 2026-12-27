@@ -10,6 +10,7 @@ from PIL import Image
 here = os.path.dirname(os.path.abspath(__file__))
 catalog = os.path.join(here, '../../Unreel/Assets.xcassets/Buildings')
 source = sys.argv[1]
+ROCKS = {'3': (200, 62), '4': (220, 76)}
 CHAMBERS = {'queensChamber': (320, 80), 'broodNursery': (220, 76), 'nectarCells': (200, 62), 'ripeningGallery': (220, 76),
             'honeyStores': (220, 76), 'waxWorks': (220, 76), 'pollenPantry': (200, 62), 'guardPost': (200, 62)}
 info = {'author': 'xcode', 'version': 1}
@@ -41,5 +42,9 @@ for file in sorted(os.listdir(source)):
         width, foot = CHAMBERS[kind]
         box = image.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
         heights.setdefault(kind, {})[int(level)] = round((image.height - box[1]) * width / image.width - foot)
+    if kind in ('rock', 'ruin'):
+        width, foot = ROCKS[level] if kind == 'rock' else CHAMBERS[level]
+        box = image.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()
+        print(name, round((image.height - box[1]) * width / image.width - foot), '(HiveStructureArt.obstacleHeight)')
 for kind, levels in heights.items():
     print(kind, [levels[k] for k in sorted(levels)])

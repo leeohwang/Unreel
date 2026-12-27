@@ -246,7 +246,7 @@ struct HiveScreen: View {
         }
         let items = state.structures.map { structure -> HiveSnapshot.Item in
             var item = HiveSnapshot.Item(id: structure.id, kind: structure.kind, level: structure.level,
-                                         at: structure.at, variant: structure.variant ?? 0)
+                                         at: structure.at, variant: structure.variant ?? (structure.restored == true ? 1 : 0))
             if let build = state.build(for: structure.id) {
                 item.progress = progress(build.remainingWork, of: build.totalWork)
                 item.timeLeft = HiveFormat.timeLeft(until: state.projectedFinish(of: build))
@@ -274,7 +274,7 @@ struct HiveScreen: View {
         }
         return HiveSnapshot(items: items, twigs: twigs, bees: state.bees, trips: state.trips.map(\.id),
                             hasNectar: state.nectar >= 1, foragersWaiting: state.foragersWaiting && !state.isWintering,
-                            isAsleep: game.isAsleep,
+                            isAsleep: game.isAsleep, freeBuilders: state.freeBuilderTeams,
                             pace: state.vigorMultiplier(at: Date()), reduceMotion: reduceMotion,
                             isWintering: state.isWintering, trades: state.roster().counts, harvests: harvests)
     }

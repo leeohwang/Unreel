@@ -107,6 +107,9 @@ final class GameStore: ObservableObject {
     @discardableResult
     func clear(_ obstacle: Obstacle) -> GameState.BuildBlock? { act { s, _ in s.clear(obstacle.id) } }
 
+    @discardableResult
+    func repair(_ ruin: Obstacle) -> GameState.BuildBlock? { act { $0.repair(ruin.id, now: $1) } }
+
     /// Carries what waits in a chamber to the stores. Returns how much was moved.
     @discardableResult
     func collect(_ what: Harvest) -> Double { act { s, _ in s.collect(what) } }

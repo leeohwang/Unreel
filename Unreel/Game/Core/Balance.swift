@@ -121,6 +121,34 @@ enum Balance {
     static let clearSeconds: TimeInterval = 60
     static let clearPollen: Double = 5
 
+    /// The looks of old chambers in ruins, and which chamber each was.
+    static let ruins: [Int: StructureKind] = [5: .honeyStores, 6: .guardPost]
+
+    /// What bringing an old chamber back costs. Dearer than a new one, because it comes on top of
+    /// what the Queen's Chamber allows.
+    static func repair(_ kind: StructureKind) -> (honey: Double, seconds: TimeInterval) {
+        kind == .guardPost ? (120, 20 * 60) : (150, 30 * 60)
+    }
+
+    /// The cells an obstacle covers. Twigs, pebbles and leaves (0 to 2) lie on one; a rock (3)
+    /// and a boulder (4) take as much room as a small and a middling chamber.
+    static func obstacleFootprint(_ look: Int) -> [Hex] {
+        switch look {
+        case 3: return footprint(.nectarCells)
+        case 4: return footprint(.honeyStores)
+        default: return ruins[look].map { footprint($0) } ?? [.zero]
+        }
+    }
+
+    /// What clearing an obstacle away costs, how long it takes one builder team, and the pollen under it.
+    static func clearing(_ look: Int) -> (honey: Double, seconds: TimeInterval, pollen: Double) {
+        switch look {
+        case 3: return (40, 5 * 60, 15)
+        case 4: return (80, 20 * 60, 30)
+        default: return (clearHoney, clearSeconds, clearPollen)
+        }
+    }
+
     /// What a new hive starts with.
     static var startingStructures: [Structure] {
         [Structure(kind: .queensChamber, level: 1, at: .zero),
@@ -159,6 +187,26 @@ enum Balance {
         }
         return out
     }
+
+    /// Big rocks lie closer in than the small litter, where the player sees them (and sees the bees
+    /// struggle with them) from the usual distance, but off the ground the first chambers need.
+    /// A hive gets the first `rockCount` of these that are free.
+    static let rockCount = 5
+    /// The old Honey Stores and the old Guard Post, each with other places for when the first is taken.
+    /// On the upper right, the one side of the usual view with no buttons over it.
+    static let ruinPlaces: [(look: Int, at: [Hex])] = [
+        (5, [Hex(6, -1), Hex(7, -2), Hex(-4, -4), Hex(-1, -7), Hex(-10, 3), Hex(8, 0), Hex(3, 6), Hex(4, -9)]),
+        (6, [Hex(6, -6), Hex(6, -5), Hex(-8, 0), Hex(-9, 3), Hex(8, -5), Hex(2, 7), Hex(-2, -8), Hex(9, 1)]),
+    ]
+    static let rockPlaces: [Obstacle] = [
+        Obstacle(look: 4, at: Hex(4, 3)), Obstacle(look: 4, at: Hex(-8, 7)), Obstacle(look: 3, at: Hex(-7, 4)),
+        Obstacle(look: 3, at: Hex(-3, -5)), Obstacle(look: 3, at: Hex(-8, 0)),
+        // For hives that have built on some of those.
+        Obstacle(look: 3, at: Hex(2, 7)), Obstacle(look: 3, at: Hex(2, -7)),
+        Obstacle(look: 3, at: Hex(-2, -6)), Obstacle(look: 3, at: Hex(-10, 5)), Obstacle(look: 3, at: Hex(5, 5)),
+        Obstacle(look: 3, at: Hex(9, -7)), Obstacle(look: 3, at: Hex(-9, -1)), Obstacle(look: 3, at: Hex(4, -10)),
+        Obstacle(look: 3, at: Hex(-11, 7)), Obstacle(look: 3, at: Hex(-5, -5)), Obstacle(look: 3, at: Hex(9, 1)), Obstacle(look: 3, at: Hex(-1, -9)),
+    ]
 
     /// Honey and build time to take `kind` to `level`. Level 1 is the first build.
     static func cost(_ kind: StructureKind, toLevel level: Int) -> (honey: Double, seconds: TimeInterval) {

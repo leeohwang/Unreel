@@ -8,6 +8,7 @@ struct HiveSnapshot: Equatable {
         /// 0 while it is being built for the first time.
         var level: Int
         var at: Hex
+        /// Which decoration it is. For a chamber: 1 when it was a ruin.
         var variant: Int
         /// 0...1 while being built or upgraded, otherwise nil.
         var progress: Double?
@@ -15,7 +16,7 @@ struct HiveSnapshot: Equatable {
         var timeLeft = ""
     }
 
-    /// A twig, pebble or leaf.
+    /// A twig, pebble, leaf, rock or ruin.
     struct Twig: Equatable, Identifiable {
         var id: UUID
         var look: Int
@@ -23,6 +24,11 @@ struct HiveSnapshot: Equatable {
         /// 0...1 while builders clear it, otherwise nil.
         var progress: Double?
         var timeLeft = ""
+
+        var cells: [Hex] { Balance.obstacleFootprint(look).map { $0 + at } }
+        var isRuin: Bool { Balance.ruins[look] != nil }
+        /// Rocks and ruins.
+        var isBig: Bool { look >= 3 }
     }
 
     var items: [Item]
@@ -32,6 +38,8 @@ struct HiveSnapshot: Equatable {
     var hasNectar: Bool
     var foragersWaiting: Bool
     var isAsleep: Bool
+    /// Builder teams with nothing to do.
+    var freeBuilders = 0
     /// How fast the bees go about their work; 1 is normal.
     var pace: Double
     var reduceMotion: Bool

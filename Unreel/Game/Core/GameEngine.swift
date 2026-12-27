@@ -148,8 +148,9 @@ extension GameState {
             if var list = clears {
                 for i in list.indices { list[i].remainingWork -= dt * speed }
                 for done in list where done.remainingWork <= 0.001 {
+                    let look = (obstacles ?? []).first { $0.id == done.obstacleID }?.look ?? 0
                     obstacles = (obstacles ?? []).filter { $0.id != done.obstacleID }
-                    let pollenBack = min(Balance.clearPollen, max(0, pollenCap - pollen))
+                    let pollenBack = min(Balance.clearing(look).pollen, max(0, pollenCap - pollen))
                     pollen += pollenBack
                     events.append(.cleared(pollen: pollenBack))
                 }
@@ -227,7 +228,7 @@ extension GameState {
     func occupiedCells(except id: UUID? = nil) -> Set<Hex> {
         var taken = Set<Hex>()
         for s in structures where s.id != id { taken.formUnion(s.cells) }
-        for o in obstacles ?? [] { taken.insert(o.at) }
+        for o in obstacles ?? [] { taken.formUnion(o.cells) }
         return taken
     }
 
@@ -279,8 +280,9 @@ extension GameState {
     }
 
     /// Gives a hive saved before chambers had places its comb: the old chambers at
-    /// fixed spots, twigs and pebbles around them. Does nothing to newer saves.
+    /// fixed spots, twigs and pebbles around them. Newer saves only get their big rocks, once.
     mutating func migrate() {
+        defer { if rocksLaid == nil { layRocks() } }
         guard placed == nil else { return }
         var list: [Structure] = []
         var known = levels
@@ -321,8 +323,8 @@ extension GameState {
     func placeBlock(_ kind: StructureKind) -> BuildBlock? {
         let chamber = level(.queensChamber)
         let limit = Balance.maxCount(kind, chamberLevel: chamber)
-        if count(kind) >= limit {
-            let nextAt = (chamber + 1...Balance.maxLevel + 1).first { $0 <= Balance.maxLevel && Balance.maxCount(kind, chamberLevel: $0) > count(kind) }
+        if countTowardLimit(kind) >= limit {
+            let nextAt = (chamber + 1...Balance.maxLevel + 1).first { $0 <= Balance.maxLevel && Balance.maxCount(kind, chamberLevel: $0) > countTowardLimit(kind) }
             return .atLimit(count: limit, nextAt: nextAt)
         }
         if !kind.isInstant, freeBuilderTeams == 0 { return .noFreeBuilders }
@@ -425,17 +427,67 @@ extension GameState {
     func clearBlock(_ obstacleID: UUID) -> BuildBlock? {
         if (clears ?? []).contains(where: { $0.obstacleID == obstacleID }) { return .building }
         if freeBuilderTeams == 0 { return .noFreeBuilders }
-        if honey < Balance.clearHoney { return .notEnoughHoney(short: Balance.clearHoney - honey) }
+        let price = clearPrice(obstacleID)
+        if honey < price.honey { return .notEnoughHoney(short: price.honey - honey) }
         return nil
     }
 
-    /// Sends a builder team to clear a twig, pebble or leaf. Pays a little pollen when done.
+    private func clearPrice(_ obstacleID: UUID) -> (honey: Double, seconds: TimeInterval, pollen: Double) {
+        Balance.clearing((obstacles ?? []).first { $0.id == obstacleID }?.look ?? 0)
+    }
+
+    /// Lays the ruins and the big rocks on whatever ground is free. Every hive gets them once: a new one when it
+    /// starts, an older one the next time it is opened. Never against a chamber or on its door.
+    mutating func layRocks() {
+        rocksLaid = true
+        let near = Set(structures.flatMap { $0.cells.flatMap { cell in [cell] + Hex.neighbors.map { cell + $0 } } })
+        var taken = occupiedCells()
+        func lay(_ look: Int, _ at: Hex) -> Bool {
+            let new = Obstacle(look: look, at: at)
+            guard new.cells.allSatisfy({ GameState.isBuildable($0) && !taken.contains($0) && !near.contains($0) }) else { return false }
+            obstacles = (obstacles ?? []) + [new]
+            taken.formUnion(new.cells)
+            return true
+        }
+        for (look, places) in Balance.ruinPlaces { _ = places.first { lay(look, $0) } }
+        var laid = 0
+        for place in Balance.rockPlaces where laid < Balance.rockCount && lay(place.look, place.at) { laid += 1 }
+    }
+
+    /// Sends a builder team to clear a twig, a leaf, a rock. Pays a little pollen when done.
     @discardableResult
     mutating func clear(_ obstacleID: UUID) -> BuildBlock? {
-        guard (obstacles ?? []).contains(where: { $0.id == obstacleID }) else { return .doesNotFit }
+        guard (obstacles ?? []).contains(where: { $0.id == obstacleID && $0.ruin == nil }) else { return .doesNotFit }
         if let block = clearBlock(obstacleID) { return block }
-        honey -= Balance.clearHoney
-        clears = (clears ?? []) + [Clearing(obstacleID: obstacleID, totalWork: Balance.clearSeconds, remainingWork: Balance.clearSeconds)]
+        let price = clearPrice(obstacleID)
+        honey -= price.honey
+        clears = (clears ?? []) + [Clearing(obstacleID: obstacleID, totalWork: price.seconds, remainingWork: price.seconds)]
+        return nil
+    }
+
+    // MARK: Ruins
+
+    /// Why this ruin can't be repaired right now, or nil if it can.
+    func repairBlock(_ obstacleID: UUID) -> BuildBlock? {
+        guard let kind = (obstacles ?? []).first(where: { $0.id == obstacleID })?.ruin else { return .doesNotFit }
+        if freeBuilderTeams == 0 { return .noFreeBuilders }
+        let cost = Balance.repair(kind)
+        if honey < cost.honey { return .notEnoughHoney(short: cost.honey - honey) }
+        return nil
+    }
+
+    /// Starts bringing an old chamber back: from here on it is a structure like any other, at
+    /// level 0 until the builders are done. Call `advance(to:)` first.
+    @discardableResult
+    mutating func repair(_ obstacleID: UUID, now: Date) -> BuildBlock? {
+        if let block = repairBlock(obstacleID) { return block }
+        guard let old = (obstacles ?? []).first(where: { $0.id == obstacleID }), let kind = old.ruin else { return .doesNotFit }
+        let cost = Balance.repair(kind)
+        honey -= cost.honey
+        obstacles?.removeAll { $0.id == obstacleID }
+        let s = Structure(kind: kind, level: 0, at: old.at, restored: true)
+        placed = structures + [s]
+        builds.append(Build(structureID: s.id, kind: kind, toLevel: 1, startedAt: now, totalWork: cost.seconds, remainingWork: cost.seconds))
         return nil
     }
 

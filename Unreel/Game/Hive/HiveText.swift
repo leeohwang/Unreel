@@ -17,6 +17,10 @@ enum HiveText {
         switch look {
         case 0: return String(localized: "Twig")
         case 1: return String(localized: "Pebble")
+        case 3: return String(localized: "Rock")
+        case 4: return String(localized: "Boulder")
+        case 5: return String(localized: "Ruined Honey Stores")
+        case 6: return String(localized: "Ruined Guard Post")
         default: return String(localized: "Leaf")
         }
     }
@@ -25,6 +29,8 @@ enum HiveText {
         switch look {
         case 0: return String(localized: "Clear this twig")
         case 1: return String(localized: "Clear this pebble")
+        case 3: return String(localized: "Clear this rock")
+        case 4: return String(localized: "Clear this boulder")
         default: return String(localized: "Clear this leaf")
         }
     }

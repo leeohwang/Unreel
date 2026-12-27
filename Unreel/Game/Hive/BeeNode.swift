@@ -18,10 +18,19 @@ final class BeeNode: SKNode {
         case sleeper(Int)
         /// In the winter cluster around the queen.
         case cluster(Int)
+        /// Struggling with a rock or a ruin that only the player can send builders to (HiveRocks.swift).
+        case heaver(Int)
+        /// A Builder of a team that has nothing to do.
+        case offDuty(Int)
     }
 
     enum Motion {
         case still, walking, flying, fanning, asleep, shivering
+    }
+
+    /// Bare hands at a rock or a ruin, or the mallet at a building site.
+    enum RockPose: String {
+        case windup, swing
     }
 
     static let usualScale: CGFloat = 1.15
@@ -35,6 +44,8 @@ final class BeeNode: SKNode {
     var isLeaving = false
     /// The cells a wandering bee is flying over.
     var route: [Hex] = []
+    /// The rock she is at, or gave up on last.
+    var rock: UUID?
     /// Where a bee is going or has its place, so that others can keep clear of it.
     var target: CGPoint?
 
@@ -43,6 +54,7 @@ final class BeeNode: SKNode {
     private let picture: SKSpriteNode
     private let isQueen: Bool
     private var motion = Motion.still
+    private var pose: RockPose?
     private var wings: [SKSpriteNode] = []
     private var fold: CGFloat = 0.35
     private var stroke: TimeInterval = 0.06
@@ -85,12 +97,15 @@ final class BeeNode: SKNode {
     var look: BeeLook {
         if isQueen { return .queen }
         switch role {
-        case .builder: return .builder
+        case .builder, .offDuty: return .builder
         case .sentry, .lookout: return .guardBee
         case .nurse: return .nurse
         case .fanner: return .fanner
         case .carrier: return .receiver
-        case .wander, .sleeper, .cluster: return trade
+        case .heaver: return .undertaker
+        // A Builder in the air without work means that a team is free, so nobody else goes about as one.
+        case .wander: return trade == .builder ? .forager : trade
+        case .sleeper, .cluster: return trade
         }
     }
 
@@ -103,7 +118,7 @@ final class BeeNode: SKNode {
     }
 
     private func dress() {
-        let texture = HiveTextures.bee(look, asleep: motion == .asleep)
+        let texture = pose.flatMap { HiveTextures.striking(look, $0) } ?? HiveTextures.bee(look, asleep: motion == .asleep)
         guard picture.texture !== texture || wings.first?.texture == nil else { return }
         picture.texture = texture
         for (wing, own) in zip(wings, HiveTextures.wings(look, asleep: motion == .asleep)) {
@@ -135,6 +150,13 @@ final class BeeNode: SKNode {
         facing = dx < 0 ? -1 : 1
         picture.xScale = facing
         if motion == .flying { picture.zRotation = -0.14 * facing }
+    }
+
+    /// Turns in mid-air as smoothly as on a slow flight, without starting her hovering over.
+    func turn(_ dx: CGFloat) {
+        guard abs(dx) > 1 else { return }
+        facing = dx < 0 ? -1 : 1
+        picture.run(SKAction.scaleX(to: facing, duration: 0.16), withKey: "turn")
     }
 
     /// Every frame: the shadow fades as she climbs, and on a slow flight she turns and leans with the curve.
@@ -184,6 +206,7 @@ final class BeeNode: SKNode {
 
     func set(_ motion: Motion) {
         self.motion = motion
+        pose = nil
         isDrifting = false
         dress()
         picture.removeAllActions()
@@ -223,13 +246,26 @@ final class BeeNode: SKNode {
         }
     }
 
-    /// A short pat with the head and front legs, for building.
-    func pat() {
-        let dip = SKAction.sequence([
-            SKAction.rotate(toAngle: -0.28 * facing, duration: 0.09),
-            SKAction.rotate(toAngle: 0, duration: 0.12),
-        ])
-        picture.run(dip)
+    static let strikeTime: TimeInterval = 0.62
+
+    /// The Undertaker: both hands up high, then down on the rock with all her weight. A Builder at work does it with the mallet.
+    func strike(onHit: @escaping () -> Void) {
+        func show(_ next: RockPose) -> SKAction {
+            SKAction.run { [weak self] in
+                self?.pose = next
+                self?.dress()
+            }
+        }
+        let back = SKAction.rotate(toAngle: 0.16 * facing, duration: 0.24)
+        back.timingMode = .easeOut
+        let down = SKAction.rotate(toAngle: -0.34 * facing, duration: 0.08)
+        down.timingMode = .easeIn
+        let rest = SKAction.rotate(toAngle: -0.14 * facing, duration: 0.16)
+        rest.timingMode = .easeInEaseOut
+        picture.run(SKAction.sequence([
+            show(.windup), back, SKAction.wait(forDuration: 0.06), show(.swing), down, SKAction.run(onHit),
+            SKAction.wait(forDuration: 0.08), rest,
+        ]), withKey: "strike")
     }
 
     /// Climbs, cruises and comes down to `end` over a flight of `duration`.

@@ -204,7 +204,7 @@ final class SwarmTests: XCTestCase {
         XCTAssertEqual(s.structures.map(\.kind), Balance.startingStructures.map(\.kind))
         XCTAssertEqual(s.level(.queensChamber), 1)
         XCTAssertTrue(s.builds.isEmpty)
-        XCTAssertEqual(s.obstacles?.count, Balance.startingObstacles.count)
+        XCTAssertEqual(s.obstacles?.count, Balance.startingObstacles.count + Balance.rockCount + Balance.ruinPlaces.count)
         XCTAssertEqual(s.bees, plan.beesGoing)
         XCTAssertEqual(s.cohorts(at: at(day, 10), calendar: cal).reduce(0) { $0 + $1.count }, s.bees)
         XCTAssertEqual(s.honey, Balance.startingHoney + 200)
