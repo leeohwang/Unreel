@@ -277,20 +277,20 @@ enum HiveTextures {
         case .nurse:
             (near, far, fold, drop) = (CGPoint(x: 0.368, y: 0.392), CGPoint(x: 0.398, y: 0.441), 0.21, 0.060)
         case .builder:
-            (near, far, fold, drop) = (CGPoint(x: 0.451, y: 0.592), CGPoint(x: 0.524, y: 0.596), 0.35, 0.029)
+            (near, far, fold, drop) = (CGPoint(x: 0.451, y: 0.592), CGPoint(x: 0.524, y: 0.596), 1.20, 0.029)
         case .receiver:
             (near, far, fold, drop) = (CGPoint(x: 0.251, y: 0.504), CGPoint(x: 0.290, y: 0.578), 0.31, 0.052)
         case .fanner:
-            (near, far, fold, drop) = (CGPoint(x: 0.441, y: 0.494), CGPoint(x: 0.495, y: 0.525), 0.45, 0.024)
+            (near, far, fold, drop) = (CGPoint(x: 0.441, y: 0.494), CGPoint(x: 0.495, y: 0.525), 0.65, 0.024)
         case .guardBee:
             // Hers are laid back over the other shoulder.
             (near, far, fold) = (CGPoint(x: 0.724, y: 0.549), CGPoint(x: 0.685, y: 0.607), -0.28)
         case .undertaker:
-            (near, far, fold, drop) = (CGPoint(x: 0.300, y: 0.569), CGPoint(x: 0.320, y: 0.630), 0.38, 0.024)
+            (near, far, fold, drop) = (CGPoint(x: 0.300, y: 0.569), CGPoint(x: 0.320, y: 0.630), 0.60, 0.024)
         case .forager:
-            (near, far, fold, drop) = (CGPoint(x: 0.417, y: 0.577), CGPoint(x: 0.485, y: 0.643), 0.52, 0.029)
+            (near, far, fold, drop) = (CGPoint(x: 0.417, y: 0.577), CGPoint(x: 0.485, y: 0.643), 1.10, 0.029)
         case .scout:
-            (near, far, fold, drop) = (CGPoint(x: 0.398, y: 0.476), CGPoint(x: 0.417, y: 0.527), 0.24, 0.014)
+            (near, far, fold, drop) = (CGPoint(x: 0.398, y: 0.476), CGPoint(x: 0.417, y: 0.527), 0.85, 0.014)
         case .drone:
             (near, far, fold, drop) = (CGPoint(x: 0.290, y: 0.591), CGPoint(x: 0.339, y: 0.649), 0.59, 0.081)
         case .queen:
