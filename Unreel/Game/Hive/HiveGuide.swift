@@ -196,8 +196,15 @@ final class HiveGuide: ObservableObject {
     func focusOnRaid() { scene.focusOnRaid() }
 
     func playRaid(wasps: Int, completion: @escaping () -> Void) {
-        scene.playRaid(wasps: wasps, completion: completion)
+        isRaidPlaying = true
+        scene.playRaid(wasps: wasps) { [weak self] in
+            self?.isRaidPlaying = false
+            completion()
+        }
     }
+
+    /// Wasps are over the hive. No arrow points at anything meanwhile.
+    @Published private(set) var isRaidPlaying = false
 
     /// The screen reports every change of the structures here, to find finished builds.
     func structuresChanged(from old: [Structure], to new: [Structure]) {
