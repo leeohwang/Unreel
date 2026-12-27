@@ -8,10 +8,10 @@ extension HiveScene {
     /// How far to the side of a thing's middle she hovers, so that her hands reach it.
     private static func reach(_ figure: TwigFigure) -> CGFloat {
         switch figure.look {
-        case 3: return 74
-        case 4: return 90
-        case 5: return 90
-        case 6: return 74
+        case 3: return 68
+        case 4: return 86
+        case 5: return 78
+        case 6: return 58
         default: return 46
         }
     }
