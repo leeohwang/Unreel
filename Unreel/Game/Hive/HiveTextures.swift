@@ -242,31 +242,42 @@ enum HiveTextures {
         var texture: SKTexture
         /// Where it turns, in the square.
         var root: CGPoint
+        /// How far below its place in the picture it sits: asleep, a bee is down on the ground.
+        var drop: CGFloat
         /// How far it turns to lie folded.
         var fold: CGFloat
     }
 
-    /// The near wing and the far one. art/bees/render.py prints the roots of wings that are a bee's own.
+    /// The near wing and the far one, each bee her own. art/bees/render.py prints the roots.
     static func wings(_ look: BeeLook, asleep: Bool = false) -> [Wing] {
-        var roots = [CGPoint(x: 0.414, y: 0.511), CGPoint(x: 0.460, y: 0.518)]
-        var fold: CGFloat = 0.35
+        let near: CGPoint, far: CGPoint, fold: CGFloat
+        var drop: CGFloat = 0
         switch look {
+        case .nurse:
+            (near, far, fold, drop) = (CGPoint(x: 0.388, y: 0.424), CGPoint(x: 0.402, y: 0.451), 0.2, 0.060)
         case .builder:
-            roots = [CGPoint(x: 0.476, y: 0.562), CGPoint(x: 0.505, y: 0.581)]
+            (near, far, fold) = (CGPoint(x: 0.476, y: 0.562), CGPoint(x: 0.505, y: 0.581), 0.35)
+        case .receiver:
+            (near, far, fold, drop) = (CGPoint(x: 0.324, y: 0.561), CGPoint(x: 0.349, y: 0.593), 0.5, 0.052)
+        case .fanner:
+            (near, far, fold, drop) = (CGPoint(x: 0.476, y: 0.523), CGPoint(x: 0.505, y: 0.536), 0.8, 0.029)
         case .guardBee:
             // Hers are laid back over the other shoulder.
-            roots = [CGPoint(x: 0.573, y: 0.582), CGPoint(x: 0.598, y: 0.561)]
-            fold = -0.35
+            (near, far, fold) = (CGPoint(x: 0.573, y: 0.582), CGPoint(x: 0.598, y: 0.561), -0.35)
+        case .undertaker:
+            (near, far, fold, drop) = (CGPoint(x: 0.315, y: 0.624), CGPoint(x: 0.324, y: 0.642), 0.55, 0.024)
+        case .forager:
+            (near, far, fold) = (CGPoint(x: 0.427, y: 0.597), CGPoint(x: 0.446, y: 0.610), 0.5)
+        case .scout:
+            (near, far, fold, drop) = (CGPoint(x: 0.383, y: 0.554), CGPoint(x: 0.398, y: 0.576), 0.35, 0.014)
         case .drone:
-            // Asleep he sits on the ground.
-            let low: CGFloat = asleep ? 0.081 : 0
-            roots = [CGPoint(x: 0.373, y: 0.574 - low), CGPoint(x: 0.398, y: 0.605 - low)]
-            fold = 0.8
-        default:
-            break
+            (near, far, fold, drop) = (CGPoint(x: 0.373, y: 0.574), CGPoint(x: 0.398, y: 0.605), 0.8, 0.081)
+        case .queen:
+            (near, far, fold) = (CGPoint(x: 0.559, y: 0.581), CGPoint(x: 0.573, y: 0.598), 0.3)
         }
-        let name = look.hasOwnBody ? look.imageName : "bee"
-        return zip(["near", "far"], roots).map { Wing(texture: character("\(name)-wing-\($0)"), root: $1, fold: fold) }
+        return [("near", near), ("far", far)].map { side, root in
+            Wing(texture: character("\(look.imageName)-wing-\(side)"), root: root, drop: asleep ? drop : 0, fold: fold)
+        }
     }
 
     static func bee(_ look: BeeLook, asleep: Bool = false) -> SKTexture {

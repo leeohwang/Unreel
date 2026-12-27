@@ -65,8 +65,6 @@ final class BeeNode: SKNode {
         lift.addChild(picture)
 
         cargo.isHidden = true
-        // In front of her hands.
-        cargo.position = CGPoint(x: 21, y: 27)
         cargo.zPosition = 0.004
         picture.addChild(cargo)
 
@@ -112,9 +110,11 @@ final class BeeNode: SKNode {
             wing.texture = own.texture
             wing.anchorPoint = own.root
             wing.position = CGPoint(x: (own.root.x - HiveTextures.beeFeet.x) * HiveTextures.beeSize.width,
-                                    y: (own.root.y - HiveTextures.beeFeet.y) * HiveTextures.beeSize.height)
+                                    y: (own.root.y - own.drop - HiveTextures.beeFeet.y) * HiveTextures.beeSize.height)
             fold = own.fold
         }
+        // In front of her hands; the Receiver's are around her pot.
+        cargo.position = look == .receiver ? CGPoint(x: 24, y: 40) : CGPoint(x: 21, y: 27)
     }
 
     /// Height above the ground.
@@ -145,7 +145,7 @@ final class BeeNode: SKNode {
         let way: CGFloat = drift < 0 ? -1 : 1
         if abs(drift) > 7, way != facing {
             facing = way
-            picture.run(SKAction.scaleX(to: way, duration: 0.28), withKey: "turn")
+            picture.run(SKAction.scaleX(to: way, duration: 0.16), withKey: "turn")
         }
         picture.zRotation = -min(abs(drift) / 380, 0.16) * facing
     }
@@ -173,6 +173,12 @@ final class BeeNode: SKNode {
         set(.still)
     }
 
+    /// Drops what she is doing and waits where she is: hovering if she is in the air, never hung up there.
+    func standBy() {
+        halt()
+        if altitude > 2 { set(.flying) }
+    }
+
     func set(_ motion: Motion) {
         self.motion = motion
         isDrifting = false
@@ -187,8 +193,8 @@ final class BeeNode: SKNode {
             wing.yScale = 1
             let inAir = motion == .flying || motion == .fanning
             // Spread in the air, folded down behind her back on the ground.
-            // Where bees stand shoulder to shoulder they are tucked in, off the bee next to her.
-            wing.zRotation = inAir ? 0 : (isTucked && !look.hasOwnBody ? 0.8 : fold)
+            // Where bees stand shoulder to shoulder they are drawn in, off the bee next to her.
+            wing.zRotation = inAir ? 0 : fold
             wing.xScale = !inAir && isTucked ? 0.7 : 1
             guard inAir else { continue }
             let beat = motion == .fanning ? 0.04 : 0.06

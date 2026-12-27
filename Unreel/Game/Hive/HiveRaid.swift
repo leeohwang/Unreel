@@ -184,7 +184,7 @@ extension HiveScene {
         for (i, bee) in guards.enumerated() {
             let home = bee.position
             let homeHeight = bee.altitude
-            bee.halt()
+            bee.standBy()
             bee.carry(nil)
             bee.alpha = 1
             bee.isBusy = true
