@@ -259,37 +259,46 @@ enum HiveTextures {
         var drop: CGFloat
         /// How far it turns to lie folded.
         var fold: CGFloat
+        /// Drawn over her back, where it grows out of the fur, instead of behind her.
+        var isInFront = false
+        /// Seconds for one stroke. Big wings are heavy.
+        var stroke: TimeInterval = 0.06
     }
 
     /// The near wing and the far one, each bee her own. art/bees/render.py prints the roots.
     static func wings(_ look: BeeLook, asleep: Bool = false) -> [Wing] {
         let near: CGPoint, far: CGPoint, fold: CGFloat
         var drop: CGFloat = 0
+        // Behind the arm on her hip, the Builder's and the Guard's shoulders and the Drone's headphones.
+        let isBehind = [.builder, .guardBee, .drone, .queen].contains(look)
+        // The big ones are heavy, and nothing about the Drone or the Undertaker is quick.
+        let stroke: TimeInterval = [.fanner, .undertaker, .drone, .queen].contains(look) ? 0.10 : 0.06
         switch look {
         case .nurse:
-            (near, far, fold, drop) = (CGPoint(x: 0.388, y: 0.424), CGPoint(x: 0.402, y: 0.451), 0.2, 0.060)
+            (near, far, fold, drop) = (CGPoint(x: 0.368, y: 0.392), CGPoint(x: 0.398, y: 0.441), 0.21, 0.060)
         case .builder:
-            (near, far, fold) = (CGPoint(x: 0.476, y: 0.562), CGPoint(x: 0.505, y: 0.581), 0.35)
+            (near, far, fold, drop) = (CGPoint(x: 0.451, y: 0.592), CGPoint(x: 0.524, y: 0.596), 0.35, 0.029)
         case .receiver:
-            (near, far, fold, drop) = (CGPoint(x: 0.324, y: 0.561), CGPoint(x: 0.349, y: 0.593), 0.5, 0.052)
+            (near, far, fold, drop) = (CGPoint(x: 0.251, y: 0.504), CGPoint(x: 0.290, y: 0.578), 0.31, 0.052)
         case .fanner:
-            (near, far, fold, drop) = (CGPoint(x: 0.476, y: 0.523), CGPoint(x: 0.505, y: 0.536), 0.8, 0.029)
+            (near, far, fold, drop) = (CGPoint(x: 0.441, y: 0.494), CGPoint(x: 0.495, y: 0.525), 0.45, 0.024)
         case .guardBee:
             // Hers are laid back over the other shoulder.
-            (near, far, fold) = (CGPoint(x: 0.573, y: 0.582), CGPoint(x: 0.598, y: 0.561), -0.35)
+            (near, far, fold) = (CGPoint(x: 0.724, y: 0.549), CGPoint(x: 0.685, y: 0.607), -0.28)
         case .undertaker:
-            (near, far, fold, drop) = (CGPoint(x: 0.315, y: 0.624), CGPoint(x: 0.324, y: 0.642), 0.55, 0.024)
+            (near, far, fold, drop) = (CGPoint(x: 0.300, y: 0.569), CGPoint(x: 0.320, y: 0.630), 0.38, 0.024)
         case .forager:
-            (near, far, fold) = (CGPoint(x: 0.427, y: 0.597), CGPoint(x: 0.446, y: 0.610), 0.5)
+            (near, far, fold, drop) = (CGPoint(x: 0.417, y: 0.577), CGPoint(x: 0.485, y: 0.643), 0.52, 0.029)
         case .scout:
-            (near, far, fold, drop) = (CGPoint(x: 0.383, y: 0.554), CGPoint(x: 0.398, y: 0.576), 0.35, 0.014)
+            (near, far, fold, drop) = (CGPoint(x: 0.398, y: 0.476), CGPoint(x: 0.417, y: 0.527), 0.24, 0.014)
         case .drone:
-            (near, far, fold, drop) = (CGPoint(x: 0.373, y: 0.574), CGPoint(x: 0.398, y: 0.605), 0.8, 0.081)
+            (near, far, fold, drop) = (CGPoint(x: 0.290, y: 0.591), CGPoint(x: 0.339, y: 0.649), 0.59, 0.081)
         case .queen:
-            (near, far, fold) = (CGPoint(x: 0.559, y: 0.581), CGPoint(x: 0.573, y: 0.598), 0.3)
+            (near, far, fold) = (CGPoint(x: 0.559, y: 0.561), CGPoint(x: 0.578, y: 0.603), 0.24)
         }
         return [("near", near), ("far", far)].map { side, root in
-            Wing(texture: character("\(look.imageName)-wing-\(side)"), root: root, drop: asleep ? drop : 0, fold: fold)
+            Wing(texture: character("\(look.imageName)-wing-\(side)"), root: root, drop: asleep ? drop : 0, fold: fold,
+                 isInFront: side == "near" && !isBehind, stroke: stroke)
         }
     }
 

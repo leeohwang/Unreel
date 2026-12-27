@@ -57,6 +57,7 @@ final class BeeNode: SKNode {
     private var pose: RockPose?
     private var wings: [SKSpriteNode] = []
     private var fold: CGFloat = 0.35
+    private var stroke: TimeInterval = 0.06
     private let cargo = SKSpriteNode(color: .clear, size: CGSize(width: 16, height: 18))
     private var facing: CGFloat = 1
     /// On a slow, curved flight, where she looks wherever the curve takes her.
@@ -81,9 +82,8 @@ final class BeeNode: SKNode {
         picture.addChild(cargo)
 
         // Behind the body, each turning around its own root.
-        for i in 0..<2 {
+        for _ in 0..<2 {
             let wing = SKSpriteNode(color: .clear, size: HiveTextures.beeSize)
-            wing.zPosition = -0.001 - CGFloat(i) * 0.001
             picture.addChild(wing)
             wings.append(wing)
         }
@@ -126,7 +126,10 @@ final class BeeNode: SKNode {
             wing.anchorPoint = own.root
             wing.position = CGPoint(x: (own.root.x - HiveTextures.beeFeet.x) * HiveTextures.beeSize.width,
                                     y: (own.root.y - own.drop - HiveTextures.beeFeet.y) * HiveTextures.beeSize.height)
+            // The far wing always behind the near one, and both under what she carries.
+            wing.zPosition = own.isInFront ? 0.002 : (wing === wings.first ? -0.001 : -0.002)
             fold = own.fold
+            stroke = own.stroke
         }
         // In front of her hands; the Receiver's are around her pot.
         cargo.position = look == .receiver ? CGPoint(x: 10, y: 44) : CGPoint(x: 21, y: 27)
@@ -213,11 +216,10 @@ final class BeeNode: SKNode {
             wing.zRotation = inAir ? 0 : fold
             wing.xScale = !inAir && isTucked ? 0.7 : 1
             guard inAir else { continue }
-            let beat = motion == .fanning ? 0.04 : 0.06
-            wing.run(SKAction.repeatForever(SKAction.sequence([
-                SKAction.scaleY(to: 0.45, duration: beat),
-                SKAction.scaleY(to: 1, duration: beat),
-            ])))
+            let down = SKAction.scaleY(to: 0.45, duration: stroke), up = SKAction.scaleY(to: 1, duration: stroke)
+            down.timingMode = .easeInEaseOut
+            up.timingMode = .easeInEaseOut
+            wing.run(SKAction.repeatForever(SKAction.sequence([down, up])))
         }
         switch motion {
         case .still:
