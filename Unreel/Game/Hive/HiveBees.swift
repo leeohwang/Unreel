@@ -8,7 +8,7 @@ import UIKit
 /// they take, around the buildings, come from `map`, which is made again whenever
 /// something on the comb is built, moved or cleared.
 extension HiveScene {
-    private static let mostBees = 30
+    private static let mostBees = 24
     private static let walkSpeed: CGFloat = 38
     /// With nothing to do but look around.
     private static let driftSpeed: CGFloat = 44

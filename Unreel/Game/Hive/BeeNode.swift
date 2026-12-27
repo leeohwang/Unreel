@@ -127,7 +127,7 @@ final class BeeNode: SKNode {
             fold = own.fold
         }
         // In front of her hands; the Receiver's are around her pot.
-        cargo.position = look == .receiver ? CGPoint(x: 24, y: 40) : CGPoint(x: 21, y: 27)
+        cargo.position = look == .receiver ? CGPoint(x: 10, y: 44) : CGPoint(x: 21, y: 27)
     }
 
     /// Height above the ground.
