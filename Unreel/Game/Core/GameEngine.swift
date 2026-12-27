@@ -213,6 +213,7 @@ extension GameState {
         settleSwarm(from: before, now: now, calendar: calendar)
         sweepFieldGuide(now: now, calendar: calendar)
         settleFirstWeek(now: now, calendar: calendar)
+        settleBasket(now: now, calendar: calendar)
         return events
     }
 
@@ -238,8 +239,9 @@ extension GameState {
     }
 
     /// A free spot for a new `kind`, as close to the middle of the hive as there is, or nil if the comb is full.
-    func suggestedSpot(for kind: StructureKind) -> Hex? {
-        let taken = occupiedCells()
+    /// `avoiding` are cells to leave free as well.
+    func suggestedSpot(for kind: StructureKind, avoiding held: Set<Hex> = []) -> Hex? {
+        let taken = occupiedCells().union(held)
         // One free cell is kept between chambers, so bees can walk around them.
         var crowded = taken
         if !kind.isInstant { for hex in taken { for n in Hex.neighbors { crowded.insert(hex + n) } } }
@@ -259,7 +261,8 @@ extension GameState {
         if best == nil, !kind.isInstant {
             // No roomy spot left: accept one that touches its neighbours.
             for q in -Balance.combRadius...Balance.combRadius {
-                for r in -Balance.combRadius...Balance.combRadius where fits(kind, at: Hex(q, r)) {
+                for r in -Balance.combRadius...Balance.combRadius where fits(kind, at: Hex(q, r))
+                    && Balance.footprint(kind).allSatisfy({ !held.contains($0 + Hex(q, r)) }) {
                     let score = Hex(q, r).distance(to: .zero)
                     if score < bestScore { best = Hex(q, r); bestScore = score }
                 }

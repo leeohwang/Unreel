@@ -172,6 +172,7 @@ final class HiveGuide: ObservableObject {
         scene.onTap = { [weak self] target in self?.tapped(target) }
         scene.onPickUp = { [weak self] id in self?.startMoving(id) }
         scene.onCollect = { [weak self] what, id in self?.collect(what, from: id) }
+        scene.onPlot = { [weak self] plot in self?.tapped(plot) }
         scene.onPlacement = { [weak self] placement in self?.placementChanged(placement) }
         scene.onFirstFrame = { [weak self] in self?.hasDrawn = true }
         scene.onViewChange = { [weak self] in self?.tracker.revision += 1 }
@@ -220,6 +221,22 @@ final class HiveGuide: ObservableObject {
             if allows(.obstacle(id)) { openSheet = .obstacle(id) }
         }
     }
+
+    /// An empty plot: straight to placing its chamber there, or a word on what is missing.
+    private func tapped(_ plot: OpenPlot) {
+        guard openSheet == nil, placement == nil, allowed == nil else { return }
+        startPlacing(plot.kind, at: plot.at)
+    }
+
+    /// The empty plots, worked out again only when something on the comb has changed: the
+    /// hive screen asks many times a second.
+    func plots(of state: GameState) -> [OpenPlot] {
+        if let known = knownPlots, known.structures == state.structures, known.obstacles == state.obstacles { return known.plots }
+        let plots = state.openPlots
+        knownPlots = (state.structures, state.obstacles, plots)
+        return plots
+    }
+    private var knownPlots: (structures: [Structure], obstacles: [Obstacle]?, plots: [OpenPlot])?
 
     // MARK: Collecting
 
@@ -353,7 +370,9 @@ final class HiveGuide: ObservableObject {
             notice = HiveText.reason(block, for: kind)
             return false
         }
-        guard let spot = hex ?? state.suggestedSpot(for: kind) else {
+        // The plot shown for it, if there is one, so it lands where the player saw it.
+        let plot = state.introDone ? plots(of: state).first { $0.kind == kind }?.at : nil
+        guard let spot = hex ?? plot ?? state.suggestedSpot(for: kind) else {
             notice = String(localized: "No room left")
             return false
         }

@@ -44,6 +44,12 @@ final class HiveScene: SKScene {
     var onCollect: ((Harvest, UUID) -> Void)?
     /// The bubbles over chambers with something to collect, by the chamber's id.
     var bubbles: [UUID: CollectBubble] = [:]
+    /// What is still to come (HiveNext.swift): empty plots, dozing builders and wasps on the lookout.
+    var plots: [PlotNode] = []
+    var dozing: SKNode?
+    var waspScouts: [WaspNode] = []
+    /// The player tapped an empty plot.
+    var onPlot: ((OpenPlot) -> Void)?
     /// The thing being placed moved to another cell, or can or can't stand there any more.
     var onPlacement: ((HivePlacement) -> Void)?
     /// The camera or the thing being placed moved, so overlays must follow. At most once a frame.
@@ -254,6 +260,7 @@ final class HiveScene: SKScene {
         if let old, Set(old.trades.keys) != Set(new.trades.keys) { tradesChanged() }
         showQueen()
         showBubbles(new, animated: old != nil)
+        showNext(new, before: old)
         needsRoster = true
         // Now it is known where the chambers are.
         if old == nil { cameraLimitsChanged() }
@@ -571,6 +578,7 @@ final class HiveScene: SKScene {
         }
         for twig in twigs.values { twig.bar?.setScale(scale) }
         for bubble in bubbles.values { bubble.setScale(scale) }
+        scaleNext(scale)
     }
 
     // MARK: Taps
@@ -604,6 +612,8 @@ final class HiveScene: SKScene {
             onCollect?(what, id)
         } else if let id = structure(at: p) {
             if isRearranging { onPickUp?(id) } else if let bubble = bubbles[id], !bubble.isBlocked { onCollect?(bubble.what, id) } else { onTap?(.structure(id)) }
+        } else if !isRearranging, let plot = plot(at: p) {
+            onPlot?(plot)
         } else if !isRearranging, let id = twig(at: p) {
             onTap?(.obstacle(id))
         }

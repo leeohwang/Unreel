@@ -266,19 +266,26 @@ struct ResourceBar: View {
                 if let cap, cap > 0 {
                     GeometryReader { proxy in
                         let share = min(1, max(0, value / cap))
+                        // The icon lies over the right end, so the fill starts at its left edge:
+                        // even a little of something shows.
+                        let hidden = height * 0.8
                         HStack(spacing: 0) {
                             Spacer(minLength: 0)
                             Capsule()
                                 .fill(LinearGradient(colors: [resource.color.opacity(0.95), resource.color], startPoint: .top, endPoint: .bottom))
-                                .frame(width: max(share > 0 ? height * 0.6 : 0, proxy.size.width * share))
+                                .frame(width: share > 0 ? hidden + max(5, (proxy.size.width - hidden) * share) : 0)
                         }
                     }
                     .padding(2.5)
                 }
-                Text(verbatim: GameUI.whole(value))
-                    .font(GameUI.font(15))
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text(verbatim: GameUI.whole(value)).font(GameUI.font(15))
+                    // How much there is room for: something to fill.
+                    if let cap, cap > 0 { Text(verbatim: "/\(GameUI.whole(cap))").font(GameUI.font(11)).opacity(0.85) }
+                }
                     .foregroundStyle(.white)
                     .gameOutline()
+                    .padding(.leading, 8)
                     .padding(.trailing, height * 1.1)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

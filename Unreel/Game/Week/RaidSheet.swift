@@ -34,6 +34,7 @@ struct RaidSheet: View {
     private func title(_ state: GameState) -> Text {
         if let outcome { return outcome.drivenOff ? Text("Wasps driven off") : Text("Wasps got through") }
         if let raid = state.raidComing { return Text("Wasps in \(WeekText.countdown(to: raid.landsAt))") }
+        if let next = state.raidOutlook(now: Date()) { return Text("Wasps in \(WeekText.countdown(to: next.landsAt))") }
         return Text("Defence")
     }
 
