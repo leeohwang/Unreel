@@ -30,7 +30,12 @@ struct HiveScreen: View {
             // At night the hive is dark even in light mode, so text on it must be light.
             .environment(\.colorScheme, isDark ? .dark : .light)
             .animation(.easeInOut(duration: 0.8), value: game.isAsleep)
-            .onAppear { isVisible = true }
+            .onAppear {
+                isVisible = true
+                if game.state.introDone { GameCenter.shared.resume() }
+            }
+            .onChange(of: game.state.streak.best) { _, _ in GameCenter.shared.report(game.state) }
+            .onChange(of: game.state.week?.raidsDrivenOff) { _, _ in GameCenter.shared.report(game.state) }
             .onDisappear {
                 isVisible = false
                 guide.setRearranging(false)
@@ -227,6 +232,10 @@ struct HiveScreen: View {
         HStack(alignment: .bottom, spacing: 8) {
             // The list of chambers and "show the whole hive" live in the gear's menu.
             if guide.shows(.gear) { gearMenu }
+            // Friends' leaderboards.
+            if game.state.introDone {
+                HiveRoundButton(symbol: "trophy.fill", label: Text("Friends")) { GameCenter.shared.open() }
+            }
         }
     }
 

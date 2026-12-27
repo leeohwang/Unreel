@@ -4,7 +4,7 @@ title: Unreel privacy policy
 
 # Unreel privacy policy
 
-*Last updated: December 23, 2026*
+*Last updated: December 27, 2026*
 
 Unreel is a free app that shows the Instagram website with Reels and Explore blocked.
 
@@ -14,7 +14,9 @@ Unreel is a free app that shows the Instagram website with Reels and Explore blo
 
 **Apple Health (optional).** The app's home screen is Nectar, a game about a bee hive. If you connect Apple Health, Nectar reads your sleep, heart rate variability, resting heart rate, steps and workouts to set your hive's daily vigor and confirm your goals. It only reads this data and never writes to Apple Health. The readings are used only on your iPhone. They are never sent to us or anyone else, never included in the anonymous statistics below, and never used for advertising. Nectar saves the daily vigor score it works out from them, but not the readings themselves. You can turn access off at any time in the iPhone's Settings > Health > Data Access & Devices.
 
-**Your hive and journal.** Your game progress, tasks, sleep targets and journal entries are stored only on your iPhone and in your own device backup, if you make one. We cannot see them.
+**Your hive and journal.** Your game progress, tasks, sleep targets and journal entries are stored only on your iPhone and in your own device backup, if you make one (the two leaderboard numbers below are the one exception, and only if you join). We cannot see them.
+
+**Friend leaderboards (optional).** If you tap the trophy in the hive and sign in to Apple's Game Center, Nectar sends Game Center two numbers: your longest streak and how many wasp raids your hive has driven off. Your Game Center friends and other players can see them under your Game Center nickname. Nothing about your sleep, health, tasks, journal or Instagram is ever sent. If you never tap the trophy, nothing is sent. Game Center is run by Apple under Apple's privacy policy.
 
 **Stats on your device.** Unreel counts how many times it blocked Reels or Explore and how long you use the app each day. These counts are stored only on your iPhone.
 
