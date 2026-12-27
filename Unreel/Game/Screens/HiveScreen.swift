@@ -274,10 +274,9 @@ struct HiveScreen: View {
         }
         return HiveSnapshot(items: items, twigs: twigs, bees: state.bees, trips: state.trips.map(\.id),
                             hasNectar: state.nectar >= 1, foragersWaiting: state.foragersWaiting && !state.isWintering,
-                            isAsleep: game.isAsleep,
+                            isAsleep: game.isAsleep, freeBuilders: state.freeBuilderTeams,
                             pace: state.vigorMultiplier(at: Date()), reduceMotion: reduceMotion,
-                            isWintering: state.isWintering, trades: state.roster().counts,
-                            freeBuilders: state.freeBuilderTeams, harvests: harvests)
+                            isWintering: state.isWintering, trades: state.roster().counts, harvests: harvests)
     }
 
     // MARK: Banners and toasts
