@@ -5,6 +5,8 @@ import SwiftUI
 // is on their own, with a screen full of buttons they have never pressed. So one bouncing
 // arrow stays: it points at the first thing in the list below that the player has not
 // tried yet and that is open to them right now, and moves on to the next once they have.
+// The tabs along the bottom are apart from that: every tab never opened has a small arrow
+// of its own, all at once, until it is opened (TabArrow in HuneeTips.swift).
 // It is gone for good when everything has been tried, and it stops pointing at a thing the
 // player has passed over on several visits.
 
@@ -28,6 +30,8 @@ enum ExploreFeature: String, CaseIterable, Hashable {
 
     /// Whether the thing sits at the top of the screen, so the arrow stands below it and points up.
     var isAtTop: Bool { self == .goal || self == .colony }
+    /// A tab of the strip along the bottom, which has its own arrow.
+    var isTab: Bool { self == .today || self == .journal || self == .instagram }
 }
 
 extension View {
@@ -97,7 +101,7 @@ struct NextActionArrow: View {
     private var target: Target? {
         // The first week's own arrow has the screen while it shows.
         guard firstWeek.pointing == nil else { return nil }
-        for feature in ExploreFeature.allCases where guide.mayPoint(at: feature) && isOpen(feature) {
+        for feature in ExploreFeature.allCases where !feature.isTab && guide.mayPoint(at: feature) && isOpen(feature) {
             if feature == .collect {
                 let state = game.state
                 for what in Harvest.allCases where state.showsCollect(what) && !state.storesFull(for: what) {
@@ -122,16 +126,13 @@ struct NextActionArrow: View {
     private func isOpen(_ feature: ExploreFeature) -> Bool {
         let state = game.state
         switch feature {
-        case .collect, .today, .instagram: return true
+        case .collect: return true
+        case .today, .journal, .instagram: return false
         case .build: return canBuildNow
         case .meadow: return state.unlocked(.dance)
         case .goal: return state.unlocked(.weeklyGoal) && state.week?.goal == nil
         case .season: return state.seasonOpen
         case .colony: return state.unlocked(.colony)
-        // The journal is for the evening.
-        case .journal:
-            let hour = Calendar.current.component(.hour, from: Date())
-            return state.journal.isEmpty && (hour >= 17 || hour < Balance.dayStartHour)
         }
     }
 }

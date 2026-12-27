@@ -69,6 +69,7 @@ struct HiveScreen: View {
                 .presentationDragIndicator(.visible)
         case .buildList:
             BuildList()
+                .huneeExplains(.build)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         case .chambers:
@@ -80,6 +81,7 @@ struct HiveScreen: View {
             SettingsView()
         case .colony:
             ColonyScreen()
+                .huneeExplains(.colony)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         case .fieldGuide:
@@ -499,7 +501,10 @@ private struct HiveGearPanel: View {
                         game.clearEvents()
                         onReset()
                     }
-                    debugItem("Arrows: forget what I tried") { guide.debugForgetExplored() }
+                    debugItem("Arrows: forget what I tried") {
+                        guide.debugForgetExplored()
+                        HuneeTips.shared.debugForget()
+                    }
                 }
             }
         }
