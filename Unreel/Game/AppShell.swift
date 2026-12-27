@@ -95,7 +95,7 @@ struct AppShell: View {
             }
             .tint(Art.Resource.honey.color)
             // While the intro dims the hive, VoiceOver stays with the intro.
-            .accessibilityHidden(intro.coversHive || isWinterInFront || firstWeek.isReading)
+            .accessibilityHidden(intro.coversHive || isWinterInFront || welcomeBack != nil || firstWeek.isReading)
             .allowsHitTesting(!isWinterInFront)
 
             // Under the tabs, so Instagram stays in reach.
@@ -109,10 +109,16 @@ struct AppShell: View {
                     .padding(.bottom, 6)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .ignoresSafeArea(.keyboard)
-                    .accessibilityHidden(intro.coversHive || firstWeek.isReading)
+                    .accessibilityHidden(intro.coversHive || welcomeBack != nil || firstWeek.isReading)
             }
 
             if let wake = game.state.winterWakeToShow { WinterWakeCard(wake: wake) }
+
+            // Back after a few hours. On a day's first visit the morning report tells the news instead.
+            if let news = welcomeBack {
+                WelcomeBackView(news: news)
+                    .transition(.opacity)
+            }
 
             // The first-run intro. Its arrows are in a window of their own (IntroWindow).
             IntroOverlay()
@@ -127,6 +133,7 @@ struct AppShell: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: shell.showInstagram)
+        .animation(.easeOut(duration: 0.2), value: welcomeBack != nil)
         .onChange(of: shell.showInstagram) { _, showing in
             if showing { instagramLoaded = true }
             Orientation.set(forInstagram: showing)
@@ -148,6 +155,7 @@ struct AppShell: View {
         .onReceive(tick) { _ in
             if scenePhase == .active, !shell.showInstagram {
                 game.refresh()
+                game.openNewsIfWaiting()
                 firstWeek.showIfDue()
             }
         }
@@ -180,7 +188,14 @@ struct AppShell: View {
 
     /// The morning report waits for the screen to turn and for the welcome back from winter.
     private var morningReport: Binding<MorningReport?> {
-        Binding(get: { isWinterInFront || !shell.hasTurned ? nil : game.report }, set: { game.report = $0 })
+        Binding(get: { isWinterInFront || !shell.hasTurned ? nil : game.report }, set: { new in
+            // Already closed when the player went to watch the raid.
+            if new == nil, game.report != nil { game.closeNews() }
+        })
+    }
+
+    private var welcomeBack: AwayNews? {
+        isWinterInFront || !shell.hasTurned || game.report != nil ? nil : game.away
     }
 
     /// During the intro there is only the hive. The tabs also make way for the keyboard
