@@ -21,7 +21,7 @@ struct HiveScreen: View {
     /// Whether the hive is really in front of the user.
     private var isInFront: Bool { isVisible && scenePhase == .active && !shell.showInstagram }
     /// Toasts wait until nothing covers the hive.
-    private var canShowEvents: Bool { isInFront && shell.hasTurned && !isGearOpen && guide.openSheet == nil && game.report == nil && !isWinterInFront }
+    private var canShowEvents: Bool { isInFront && shell.hasTurned && !isGearOpen && guide.openSheet == nil && !game.hasNews && !isWinterInFront }
     /// The hive winters, or the welcome back from winter shows.
     private var isWinterInFront: Bool { game.state.isWintering || game.state.winterWakeToShow != nil }
 
@@ -48,6 +48,13 @@ struct HiveScreen: View {
             .onChange(of: game.report?.day) { _, day in
                 // The morning report needs the screen to itself.
                 if day != nil {
+                    guide.openSheet = nil
+                    guide.cancelPlacement(force: true)
+                }
+            }
+            .onChange(of: game.away != nil) { _, showing in
+                // So does the welcome back.
+                if showing {
                     guide.openSheet = nil
                     guide.cancelPlacement(force: true)
                 }
@@ -317,6 +324,8 @@ struct HiveScreen: View {
     private func takeEvents() {
         guard canShowEvents, !game.events.isEmpty else { return }
         let events = game.events
+        // The bees still fly in, but what the welcome back has told needs no message.
+        let untold = Array(events.dropFirst(game.toldEvents))
         game.clearEvents()
 
         var loads: [Double] = []
@@ -329,7 +338,7 @@ struct HiveScreen: View {
         }
         if !loads.isEmpty { guide.scene.flyHome(loads: loads) }
 
-        show(HiveToast.make(from: events))
+        show(HiveToast.make(from: untold))
     }
 
     private var hasNewSeasonStep: Bool { canShowEvents && game.state.unseenSeasonSteps > 0 }
@@ -362,7 +371,7 @@ struct HiveScreen: View {
 
     /// The menu makes way for anything else that wants the screen.
     private var gearMustClose: Bool {
-        !isInFront || isPlacing || guide.openSheet != nil || game.report != nil || isWinterInFront
+        !isInFront || isPlacing || guide.openSheet != nil || game.hasNews || isWinterInFront
             || firstWeek.isReading || !guide.allows(.gear) || !guide.shows(.gear)
     }
 
@@ -486,7 +495,13 @@ private struct HiveGearPanel: View {
                     debugItem("Skip 8 hours") { game.debugSkip(hours: 8) }
                     debugItem("Away 4 days") { game.debugAway(days: 4) }
                     debugItem("Away 20 days") { game.debugAway(days: 20) }
+                    debugItem("Away 3 hours") { game.debugRewind(seconds: 3 * 3600) }
+                    debugItem("Away 3 hours, wasps landed") {
+                        game.debugRaid(inSeconds: -60)
+                        game.debugRewind(seconds: 3 * 3600)
+                    }
                     debugItem("Wasps land in 8 seconds") { game.debugRaid() }
+                    debugItem("Wasps land in a day") { game.debugRaid(inSeconds: 100_000) }
                     debugItem("Season +10 petals") { game.debugPetals(10) }
                 }
                 Group {
