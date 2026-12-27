@@ -51,6 +51,20 @@ final class RocksTests: XCTestCase {
         for cell in boulder.cells { XCTAssertTrue(s.fits(.decoration, at: cell)) }
     }
 
+    func testAGrownHiveStillGetsEveryRockAndRuin() {
+        var s = GameState(now: start)
+        s.obstacles = Balance.startingObstacles
+        for kind in [StructureKind.broodNursery, .ripeningGallery, .guardPost, .pollenPantry, .nectarCells, .honeyStores,
+                     .guardPost, .pollenPantry, .nectarCells, .honeyStores, .guardPost] {
+            guard let spot = s.suggestedSpot(for: kind) else { return XCTFail("no room for \(kind)") }
+            s.placed?.append(Structure(kind: kind, level: 3, at: spot))
+        }
+        s.layRocks()
+        XCTAssertEqual(rocks(s).count, Balance.rockCount)
+        XCTAssertEqual((s.obstacles ?? []).filter { $0.ruin != nil }.count, Balance.ruinPlaces.count)
+        assertTidy(s)
+    }
+
     func testARockTooDearSaysHowMuchIsMissing() throws {
         var s = GameState(now: start)
         s.honey = 30

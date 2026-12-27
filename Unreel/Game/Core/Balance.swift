@@ -195,8 +195,8 @@ enum Balance {
     /// The old Honey Stores and the old Guard Post, each with other places for when the first is taken.
     /// On the upper right, the one side of the usual view with no buttons over it.
     static let ruinPlaces: [(look: Int, at: [Hex])] = [
-        (5, [Hex(7, -2), Hex(-4, -4), Hex(-1, -7), Hex(-10, 3), Hex(8, 0), Hex(3, 6), Hex(4, -9)]),
-        (6, [Hex(6, -5), Hex(-8, 0), Hex(-9, 3), Hex(8, -5), Hex(2, 7), Hex(-2, -8), Hex(9, 1)]),
+        (5, [Hex(6, -1), Hex(7, -2), Hex(-4, -4), Hex(-1, -7), Hex(-10, 3), Hex(8, 0), Hex(3, 6), Hex(4, -9)]),
+        (6, [Hex(6, -6), Hex(6, -5), Hex(-8, 0), Hex(-9, 3), Hex(8, -5), Hex(2, 7), Hex(-2, -8), Hex(9, 1)]),
     ]
     static let rockPlaces: [Obstacle] = [
         Obstacle(look: 4, at: Hex(4, 3)), Obstacle(look: 4, at: Hex(-8, 7)), Obstacle(look: 3, at: Hex(-7, 4)),
@@ -205,6 +205,7 @@ enum Balance {
         Obstacle(look: 3, at: Hex(2, 7)), Obstacle(look: 3, at: Hex(2, -7)),
         Obstacle(look: 3, at: Hex(-2, -6)), Obstacle(look: 3, at: Hex(-10, 5)), Obstacle(look: 3, at: Hex(5, 5)),
         Obstacle(look: 3, at: Hex(9, -7)), Obstacle(look: 3, at: Hex(-9, -1)), Obstacle(look: 3, at: Hex(4, -10)),
+        Obstacle(look: 3, at: Hex(-11, 7)), Obstacle(look: 3, at: Hex(-5, -5)), Obstacle(look: 3, at: Hex(9, 1)), Obstacle(look: 3, at: Hex(-1, -9)),
     ]
 
     /// Honey and build time to take `kind` to `level`. Level 1 is the first build.

@@ -317,7 +317,9 @@ extension HiveScene {
         // Along the front edge of the base, so the bee is never behind the building.
         let y = -58 + max(0, abs(x) - 55)
         let high = figures[id] == nil && twigs[id]?.isBig != true ? CGFloat.random(in: 4...14) : CGFloat.random(in: 12...max(20, max(site.top, 50) * 0.75 + 12))
-        return (CGPoint(x: site.middle.x + x * k, y: site.middle.y + y * k), high)
+        // Side by side at a rock, which is narrower than three builders at a building's scale.
+        let spread = twigs[id]?.isBig == true ? max(k, 1) : k
+        return (CGPoint(x: site.middle.x + x * spread, y: site.middle.y + y * k), high)
     }
 
     private func jitter(_ p: CGPoint, _ reach: CGFloat) -> CGPoint {
