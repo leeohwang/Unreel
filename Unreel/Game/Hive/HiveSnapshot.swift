@@ -41,6 +41,13 @@ struct HiveSnapshot: Equatable {
     var trades: [BeeRole: Int] = [:]
     /// What waits on the comb to be collected.
     var harvests: [Waiting] = []
+    /// Where chambers are still missing, and for each whether its honey is in the stores.
+    var plots: [OpenPlot] = []
+    var canPayPlots: [Bool] = []
+    /// A builder team has nothing to do.
+    var hasIdleBuilders = false
+    /// Wasps circling the hive before a raid.
+    var waspScouts = 0
 
     /// Something a chamber has ready for the player.
     struct Waiting: Equatable {

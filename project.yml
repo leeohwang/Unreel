@@ -56,6 +56,7 @@ targets:
       path: Unreel/Unreel.entitlements
       properties:
         com.apple.developer.family-controls: true
+        com.apple.developer.game-center: true
         com.apple.developer.healthkit: true
         com.apple.security.application-groups:
           - group.com.leeohwang.unreel

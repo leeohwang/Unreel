@@ -24,7 +24,11 @@ struct WeekOverlay: View {
             if state.introDone {
                 // In a hive's first week each arrives on its own day.
                 if state.unlocked(.weeklyGoal) { goalChip.firstWeekSpotlight(.weeklyGoal, below: true).explores(.goal) }
-                if let raid = state.raidComing, state.unlocked(.raids) { raidChip(raid).firstWeekSpotlight(.raids, below: true) }
+                if state.unlocked(.raids) {
+                    raidChip.firstWeekSpotlight(.raids, below: true)
+                } else {
+                    lockedRaidChip
+                }
             }
         }
         .fixedSize()
@@ -32,6 +36,8 @@ struct WeekOverlay: View {
         .onChange(of: canShow, initial: true) { _, _ in showNews() }
         .onChange(of: state.raidToShow?.id) { _, _ in showNews() }
         .onChange(of: state.week?.goal?.metAt) { _, _ in showNews() }
+        // The morning report and the welcome back need the screen to themselves.
+        .onChange(of: game.hasNews) { _, hasNews in if hasNews { sheet = nil } }
         .sheet(item: $sheet, onDismiss: showNews) { which in
             Group {
                 switch which {
@@ -60,14 +66,49 @@ struct WeekOverlay: View {
         .accessibilityLabel(Text("Weekly goal"))
     }
 
-    private func raidChip(_ raid: WaspRaid) -> some View {
-        Button { sheet = .raid } label: {
-            WeekChip(symbol: "exclamationmark.shield.fill", tint: Art.color(.guardPost)) {
-                Text(verbatim: "\(raid.wasps) · \(WeekText.countdown(to: raid.landsAt))")
+    /// The hive's defence against the next wasps, all week long: red while it falls short of
+    /// wasps that are on their way.
+    private var raidChip: some View {
+        let state = game.state
+        let outlook = state.raidOutlook(now: Date())
+        let wasps = outlook?.wasps ?? RaidBalance.wasps(chamberLevel: state.level(.queensChamber))
+        let defence = state.raidDefence.total
+        let isSighted = outlook?.isSighted == true
+        let color: Color = defence >= wasps ? GameUI.Palette.green : isSighted ? Color(red: 1, green: 0.48, blue: 0.42) : GameUI.Palette.honey
+        let time: String? = outlook.map { WeekText.countdown(to: $0.landsAt) }
+        return Button { sheet = .raid } label: {
+            GameChip {
+                waspPicture
+                Image(systemName: "shield.lefthalf.filled").foregroundStyle(color)
+                Text(verbatim: "\(defence)/\(wasps)").foregroundStyle(color).monospacedDigit()
+                if let time { Text(verbatim: time).monospacedDigit() }
             }
+            .lineLimit(1)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("\(raid.wasps) wasps land in \(WeekText.countdown(to: raid.landsAt))"))
+        .accessibilityLabel(time.map { Text("\(wasps) wasps land in \($0)") } ?? Text("Defence"))
+        .accessibilityValue(Text("Defence \(defence) of \(wasps)"))
+    }
+
+    /// Before the first week comes to the wasps: that they will come, and on which day.
+    private var lockedRaidChip: some View {
+        let day = FirstWeekDay.unlocking(.raids).rawValue
+        return Button { guide.notice = String(localized: "Wasps: day \(day)") } label: {
+            GameChip {
+                waspPicture.saturation(0)
+                Image(systemName: "lock.fill")
+                Text("Day \(day)")
+            }
+            .lineLimit(1)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Wasps come on day \(day)"))
+    }
+
+    private var waspPicture: some View {
+        Image("wasp").resizable().scaledToFit().frame(width: 22, height: 22).padding(.vertical, -3)
     }
 
     /// Plays a raid that landed while the player was away, then shows how it went.

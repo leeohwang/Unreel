@@ -51,6 +51,15 @@ Lead with **free** everywhere: most competitors charge $5 to $10 a month, and "f
 - Usage Data > Product Interaction. Used for: Analytics. Linked to user: **No**. Used for tracking: **No**
 - (If you ship without a TelemetryDeck ID: "Data Not Collected")
 
+## Game Center
+
+- Turn on **Game Center** for the app's bundle ID (com.leeohwang.unreelapp). The entitlement is set in `project.yml`.
+- In App Store Connect, open the app, then Game Center, and add two classic leaderboards. Both: integer format, best score, high to low.
+  - Id `nectar.streak`, name "Longest streak"
+  - Id `nectar.raids`, name "Wasp raids beaten"
+- Until they exist the trophy button works but shows no scores.
+- Health data never goes to Game Center. Keep it that way (guideline 5.1.3).
+
 ## Apple Health
 
 - Turn on **HealthKit** for the app's bundle ID (com.leeohwang.unreelapp) in the developer portal. The entitlement is set in `project.yml`. The extensions don't need it.

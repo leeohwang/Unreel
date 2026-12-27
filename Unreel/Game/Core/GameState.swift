@@ -355,6 +355,8 @@ struct GameState: Codable, Equatable {
     var ripeHoney: Double?
     /// Pollen waiting at the Queen's Chamber to be collected.
     var pollenWaiting: Double?
+    /// Today's basket (Basket.swift). Nil in saves from before baskets.
+    var basket: DailyBasket?
 
     /// A new hive: the four starting chambers stand in the middle of the comb, with
     /// twigs, pebbles and leaves scattered further out, and the intro still to come.

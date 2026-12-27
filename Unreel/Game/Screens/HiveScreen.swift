@@ -30,7 +30,12 @@ struct HiveScreen: View {
             // At night the hive is dark even in light mode, so text on it must be light.
             .environment(\.colorScheme, isDark ? .dark : .light)
             .animation(.easeInOut(duration: 0.8), value: game.isAsleep)
-            .onAppear { isVisible = true }
+            .onAppear {
+                isVisible = true
+                if game.state.introDone { GameCenter.shared.resume() }
+            }
+            .onChange(of: game.state.streak.best) { _, _ in GameCenter.shared.report(game.state) }
+            .onChange(of: game.state.week?.raidsDrivenOff) { _, _ in GameCenter.shared.report(game.state) }
             .onDisappear {
                 isVisible = false
                 guide.setRearranging(false)
@@ -179,7 +184,8 @@ struct HiveScreen: View {
     /// The builders that are free, over the button that gives them work.
     private var buildButton: some View {
         let state = game.state
-        return VStack(spacing: 5) {
+        return VStack(alignment: .trailing, spacing: 5) {
+            NextGoalCard()
             GameChip {
                 Image(systemName: "hammer.fill").foregroundStyle(GameUI.Palette.honey)
                 Text(verbatim: "\(state.freeBuilderTeams)/\(state.builderTeams)")
@@ -225,6 +231,7 @@ struct HiveScreen: View {
                 HStack(spacing: 8) {
                     if game.state.unlocked(.dance) { MeadowButton().firstWeekSpotlight(.dance).firstWeekSpotlight(.scouts).explores(.meadow) }
                     SeasonButton().firstWeekSpotlight(.season).explores(.season)
+                    BasketButton()
                 }
             }
             tools
@@ -235,6 +242,10 @@ struct HiveScreen: View {
         HStack(alignment: .bottom, spacing: 8) {
             // The list of chambers and "show the whole hive" live in the gear's menu.
             if guide.shows(.gear) { gearMenu }
+            // Friends' leaderboards.
+            if game.state.introDone {
+                HiveRoundButton(symbol: "trophy.fill", label: Text("Friends")) { GameCenter.shared.open() }
+            }
         }
     }
 
@@ -272,11 +283,24 @@ struct HiveScreen: View {
                 harvests.append(HiveSnapshot.Waiting(what: what, isFull: state.isHoldFull(what), isBlocked: state.storesFull(for: what)))
             }
         }
+        // What is still to come shows under the same conditions.
+        let showsNext = state.introDone && !state.isWintering && !isPlacing
+        let plots = showsNext ? guide.plots(of: state) : []
         return HiveSnapshot(items: items, twigs: twigs, bees: state.bees, trips: state.trips.map(\.id),
                             hasNectar: state.nectar >= 1, foragersWaiting: state.foragersWaiting && !state.isWintering,
                             isAsleep: game.isAsleep,
                             pace: state.vigorMultiplier(at: Date()), reduceMotion: reduceMotion,
-                            isWintering: state.isWintering, trades: state.roster().counts, harvests: harvests)
+                            isWintering: state.isWintering, trades: state.roster().counts, harvests: harvests,
+                            plots: plots, canPayPlots: plots.map { state.honey >= $0.honey },
+                            hasIdleBuilders: showsNext && !game.isAsleep && state.freeBuilderTeams > 0,
+                            waspScouts: showsNext ? waspScouts(of: state) : 0)
+    }
+
+    /// One wasp keeps watch from the moment they are sighted, two on the last day, three in the last hours.
+    private func waspScouts(of state: GameState) -> Int {
+        guard let raid = state.raidComing, state.unlocked(.raids) else { return 0 }
+        let left = raid.landsAt.timeIntervalSinceNow
+        return left < 3 * 3600 ? 3 : left < 24 * 3600 ? 2 : 1
     }
 
     // MARK: Banners and toasts
@@ -521,6 +545,10 @@ private struct HiveGearPanel: View {
                         guide.debugForgetExplored()
                         HuneeTips.shared.debugForget()
                     }
+                }
+                Group {
+                    debugItem("Basket: one more thing done") { game.debugFillBasket() }
+                    debugItem("Wasps land in 20 hours") { game.debugSightRaid() }
                 }
             }
         }
