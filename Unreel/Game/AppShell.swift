@@ -151,9 +151,9 @@ struct AppShell: View {
             if old == .today { tips.left(.today) } else if old == .journal { tips.left(.journal) }
             if new == .today { tips.opened(.today) } else if new == .journal { tips.opened(.journal) }
         }
-        // The morning report takes the screen from one of Hunee's boxes.
-        .onChange(of: game.report?.day) { _, day in
-            if day != nil { tips.close() }
+        // The morning report and the welcome back take the screen from one of Hunee's boxes.
+        .onChange(of: game.hasNews) { _, hasNews in
+            if hasNews { tips.close() }
         }
         // A notification or the shield's button asked for a page on Instagram.
         .onChange(of: deepLink.pendingPath) { _, path in
@@ -224,7 +224,7 @@ struct AppShell: View {
     /// Arrows over the tabs never opened: once the intro is over, and not while someone is talking.
     private var showsTabArrows: Bool {
         game.state.introDone && intro.mode == .off && !firstWeek.isReading && tips.showing == nil
-            && !isWinterInFront && game.report == nil
+            && !isWinterInFront && !game.hasNews
             && !(shell.tab == .hive && (guide.tabArrowsWait || game.state.firstWeekLesson != nil))
     }
 
