@@ -16,17 +16,17 @@ import UIKit
 ///
 /// | Names                                              | Covers  | Canvas    | Anchor   |
 /// |----------------------------------------------------|---------|-----------|----------|
-/// | structure-queensChamber                            | 7 cells | 260 x 300 | 130, 80  |
+/// | structure-queensChamber                            | 7 cells | 320 x 350 | 160, 80  |
 /// | structure-broodNursery, -ripeningGallery,          |         |           |          |
-/// |   -honeyStores, -waxWorks                          | 4 cells | 190 x 240 | 95, 76   |
-/// | structure-nectarCells, -pollenPantry, -guardPost   | 3 cells | 180 x 230 | 90, 62   |
+/// |   -honeyStores, -waxWorks                          | 4 cells | 220 x 290 | 110, 76  |
+/// | structure-nectarCells, -pollenPantry, -guardPost   | 3 cells | 200 x 270 | 100, 62  |
 /// | structure-wall                                     | 1 cell  | 100 x 120 | 50, 36   |
 /// | structure-decoration                               | 1 cell  | 100 x 120 | 50, 36   |
 /// | hive-twig, hive-pebble, hive-leaf                  | 1 cell  | 100 x 120 | 50, 36   |
 /// | hive-site-7, hive-site-4, hive-site-3 (just begun) | as above| as above  | as above |
 /// | hive-scaffold-7-80 (cells, height in steps of 20)  | as above| as above  | as above |
 /// | hive-plant-0 to hive-plant-7                       | -       | 100 x 150 | 50, 6    |
-/// | hive-gate                                          | -       | 260 x 300 | 130, 80  |
+/// | hive-gate                                          | -       | 320 x 350 | 160, 80  |
 ///
 /// - Levels: "structure-honeyStores-3" is used for that level only and wins over
 ///   "structure-honeyStores", which is used for every level.
@@ -55,14 +55,14 @@ enum HiveTextures {
         }
     }
 
-    static let largeCanvas = Canvas(260, 300, foot: 80)
+    static let largeCanvas = Canvas(320, 350, foot: 80)
     static let smallCanvas = Canvas(100, 120, foot: 36)
 
     static func canvas(_ kind: StructureKind) -> Canvas {
         switch Balance.footprint(kind).count {
         case 7: return largeCanvas
-        case 4: return Canvas(190, 240, foot: 76)
-        case 3: return Canvas(180, 230, foot: 62)
+        case 4: return Canvas(220, 290, foot: 76)
+        case 3: return Canvas(200, 270, foot: 62)
         default: return smallCanvas
         }
     }

@@ -118,6 +118,12 @@ class Look:
     def __init__(self):
         self.cream = mat('#FBE3A6', 0.5, soft=0.25, coat=0.15)
         self.tile = mat('#EFC67E', 0.55, soft=0.15, coat=0.12, bumps=(3, 0.25))
+        self.marble = mat('#FFF1CF', 0.30, soft=0.2, coat=0.5)
+        self.marble = mat('#FFF1CF', 0.30, soft=0.2, coat=0.5)
+        self.black = mat('#2A2430', 0.22, coat=1.0)
+        self.steel = mat('#4A4552', 0.28, metal=0.5, coat=0.6)
+        self.blackrope = rope('#4B4152', '#151017')
+        self.royal = mat('#5B21B6', 0.30, coat=0.6)
         self.wax = mat('#F6C44F', 0.42, soft=0.25, coat=0.25)
         self.deep = mat('#D98B1E', 0.45, soft=0.1, coat=0.2)
         self.propolis = mat('#8E431A', 0.4, coat=0.35)
@@ -162,12 +168,18 @@ def footprint(cells):
     return [(x - mx, y - my) for x, y in pts]
 
 
-def slab_under(root, look, cells, top=None, side=None):
-    """One thick tile for each cell, with a rim."""
-    top, side = top or look.tile, side or look.propolis
+def slab_under(root, look, cells, top=None, side=None, level=1):
+    """One thick tile for each cell, with a rim. It gets grander with the level: a line of gold
+    at 2, a gold rim at 3, gold sides and pale marble at 4, black stone set in gold at 5."""
+    side = side or (look.propolis if level < 4 else look.gold if level == 4 else look.black)
+    top = top or (look.tile if level < 4 else look.marble if level == 4 else look.black)
     for x, y in footprint(cells):
         hexa(root, (x, y, 0), RADIUS * 0.985, FLOOR - 0.07, side, bevel=0.03)
-        hexa(root, (x, y, FLOOR - 0.10), RADIUS * 0.97, 0.10, top, bevel=0.045)
+        if level >= 2:
+            hexa(root, (x, y, FLOOR - 0.115), RADIUS * 1.0, 0.035 if level == 2 else 0.065, look.gold, bevel=0.012)
+        hexa(root, (x, y, FLOOR - 0.10), RADIUS * 0.96, 0.10, top, bevel=0.045)
+        if level >= 4:
+            hexa(root, (x, y, FLOOR - 0.013), RADIUS * 0.80, 0.02, look.gold, bevel=0.008)
         hexa(root, (x, y, FLOOR - 0.005), RADIUS * 0.74, 0.02, top, bevel=0.012)
 
 
@@ -448,6 +460,86 @@ def ball_low(parent, at, size, material):
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=2, radius=size)
     return finish(from_bmesh(bm), material, parent, at)
+
+
+# MARK: Grandeur, for the high levels
+
+def spike(parent, a, b, radius, material):
+    """A stinger: a curved horn from a to b."""
+    a, b = Vector(a), Vector(b)
+    m = (a + b) / 2 + Vector((0, 0, -(b - a).length * 0.10)) + Vector(((b.x - a.x) * 0.12, 0, 0))
+    return tube(parent, [a, m, b], radius, material, taper=[1.0, 0.72, 0.02])
+
+
+def great_wing(parent, look, at, side, size, lean=0, frame=None, pane=None, lobes=3):
+    """A huge metal wing that rises behind a building: blades in a fan, each with a rib."""
+    g = group(parent, at, (-8, 0, side * 10))
+    frame, pane = frame or look.gold, pane or look.royal
+    for i in range(lobes):
+        long = size * (1.0 - 0.20 * i)
+        h = group(g, (0, 0.05 * i, 0), (0, side * (24 + 30 * i + lean), 0))
+        pts = []
+        for k in range(44):
+            a = 2 * math.pi * k / 44
+            rise = (1 - math.cos(a)) / 2
+            pts.append((math.sin(a) * (0.22 + 0.78 * rise ** 1.2) * long * 0.23 + side * long * 0.10 * math.sin(rise * math.pi), rise * long))
+        slab(h, pts, 0.05, pane, bevel=0.012)
+        tube(h, [(x, -0.02, z) for x, z in pts[::4]], size * 0.026, frame, closed=True)
+        tube(h, [(0, -0.05, 0.05), (side * long * 0.10, -0.05, long * 0.5), (0, -0.05, long * 0.94)], size * 0.018, frame, taper=[1.4, 1, 0.5])
+        for t in (0.42, 0.62, 0.80):
+            for s in (-1, 1):
+                x0 = side * long * 0.10 * math.sin(t * math.pi)
+                tube(h, [(x0, -0.05, t * long), (x0 + s * long * 0.09, -0.05, (t + 0.05) * long), (x0 + s * long * 0.16, -0.05, (t + 0.13) * long)], size * 0.010, frame)
+    ball(g, (0, -0.08, 0.04), size * 0.085, frame)
+    return g
+
+
+def statue(parent, look, at, size, turn=0, spear=True):
+    """A golden bee on guard."""
+    g = group(parent, at, (0, 0, turn), scale=size)
+    hexa(g, (0, 0, 0), 0.34, 0.16, look.black, top=0.30, bevel=0.03, point=False)
+    z = 0.16
+    lathe(g, [(0, 0), (0.13, 0.06), (0.23, 0.26), (0.24, 0.40), (0.15, 0.56), (0, 0.60)], look.gold, at=(0, 0.02, z), sides=40, detail=1)
+    for t, r in ((0.20, 0.215), (0.36, 0.245)):
+        ring(g, (0, 0.02, z + t), r, 0.038, look.black)
+    ball(g, (0, 0, z + 0.62), (0.19, 0.17, 0.16), look.gold)
+    ball(g, (0, -0.03, z + 0.90), (0.19, 0.17, 0.18), look.gold)
+    for s in (-1, 1):
+        ball(g, (s * 0.10, -0.15, z + 0.92), (0.065, 0.05, 0.085), look.black)
+        tube(g, [(s * 0.07, -0.05, z + 1.05), (s * 0.11, -0.08, z + 1.20), (s * 0.20, -0.14, z + 1.24)], 0.024, look.gold)
+        h = group(g, (s * 0.08, 0.14, z + 0.66), (-16, s * 44, 0))
+        ball(h, (0, 0, 0.36), (0.15, 0.022, 0.36), look.gold)
+        h = group(g, (s * 0.08, 0.15, z + 0.58), (-16, s * 84, 0))
+        ball(h, (0, 0, 0.25), (0.11, 0.022, 0.25), look.gold)
+    if spear:
+        rod(g, (0.27, -0.12, 0.10), (0.27, -0.12, z + 1.25), 0.028, look.black, sides=12)
+        lathe(g, [(0.0, 0), (0.075, 0.07), (0, 0.32)], look.gold, at=(0.27, -0.12, z + 1.22), sides=4, smooth=False)
+        ball(g, (0.20, -0.14, z + 0.52), 0.07, look.gold)
+        tube(g, [(0.14, -0.05, z + 0.66), (0.22, -0.13, z + 0.60), (0.20, -0.14, z + 0.52)], 0.045, look.gold)
+    return g
+
+
+def wasp_skull(parent, look, at, size, turn=0):
+    """A trophy: the mask of a beaten wasp."""
+    g = group(parent, at, (0, 0, turn), scale=size)
+    bone = mat('#F4E6C2', 0.45, coat=0.3)
+    slab(g, [(-0.42, 0.30), (0, 0.46), (0.42, 0.30), (0.34, -0.12), (0.12, -0.46), (-0.12, -0.46), (-0.34, -0.12)], 0.22, bone, bevel=0.07)
+    for s in (-1, 1):
+        slab(g, [(s * 0.07, 0.02), (s * 0.30, 0.22), (s * 0.27, -0.06), (s * 0.12, -0.13)], 0.06, look.black, at=(0, -0.12, 0), bevel=0.01)
+        spike(g, (s * 0.10, -0.08, -0.40), (s * 0.02, -0.16, -0.76), 0.07, look.gold)
+        spike(g, (s * 0.24, 0, 0.36), (s * 0.56, 0, 0.82), 0.065, look.black)
+    return g
+
+
+def gold_bars(parent, look, at, rows=3, size=0.16, turn=0):
+    """A pyramid of six-sided bars, as gold is stacked in a vault."""
+    g = group(parent, at, (0, 0, turn))
+    for r in range(rows):
+        for i in range(rows - r):
+            x = (i - (rows - r - 1) / 2) * size * 1.80
+            o = lathe(g, [(0, 0), (size, 0), (size, size * 3.2), (0, size * 3.2)], look.gold, at=(x, size * 1.6, size * 0.87 + r * size * 1.56), turn=(90, 0, 0), sides=6, bevel=0.02, smooth=False)
+            o.rotation_euler = (math.radians(90), math.radians(0), 0)
+    return g
 
 
 # MARK: Flowers
