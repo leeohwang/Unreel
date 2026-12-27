@@ -36,9 +36,7 @@ extension GameState {
         if let tremble = trembleStart(after: now, calendar: calendar) {
             all.append(PlannedAlert(id: "tremble-\(GameState.day(of: tremble.at, calendar: calendar))", fireAt: tremble.at,
                                     title: "Foragers are waiting",
-                                    body: tremble.cause == .honeyFull
-                                        ? "The honey stores are full, so they can't unload. Spend honey or add room."
-                                        : "The nectar cells are full, so they can't unload. More cells or a bigger Ripening Gallery will help."))
+                                    body: Self.trembleBody(tremble.cause)))
         }
         // The morning report, at the target wake time.
         let wake = GameState.next(minutes: targets.wakeMinutes, after: now, calendar: calendar)
@@ -68,5 +66,13 @@ extension GameState {
         let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         let bed = targets.bedtimeMinutes, wake = targets.wakeMinutes
         return bed > wake ? (m >= bed || m < wake) : (m >= bed && m < wake)
+    }
+
+    static func trembleBody(_ cause: TrembleCause) -> String {
+        switch cause {
+        case .honeyFull: return "The honey stores are full, so they can't unload. Spend honey or add room."
+        case .honeyWaiting: return "The nectar cells are full of ripe honey. Collect it to make room."
+        case .cellsFull: return "The nectar cells are full, so they can't unload. More cells or a bigger Ripening Gallery will help."
+        }
     }
 }

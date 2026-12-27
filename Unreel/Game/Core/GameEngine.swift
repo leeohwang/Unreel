@@ -158,18 +158,19 @@ extension GameState {
             }
             noteNightFinished(since: finishedBefore)
 
-            // Receivers ripen nectar into honey. Waiting foragers unload as room appears.
+            // Receivers ripen nectar into honey, in the cells. Ripe honey waits there to be
+            // collected and keeps its room, so waiting foragers unload only into what is left.
             let pool = nectar + nectarWaiting
-            let ripened = max(0, min(pool, ripenPerHourBase * vigorNow * ripenMultiplier(roster) * swarmBoost(.ripening) * hours, honeyCap - honey))
-            honey += ripened
+            let ripened = max(0, min(nectar, ripenPerHourBase * vigorNow * ripenMultiplier(roster) * swarmBoost(.ripening) * hours))
+            ripeHoney = waiting(.honey) + ripened
             tally.honeyRipened += ripened
             settleNectar(pool - ripened)
 
-            // Locked hours become pollen.
+            // Locked hours become pollen, which waits at the Queen's Chamber.
             if let since = lockOnSince, until > since {
                 let lockedHours = until.timeIntervalSince(max(clock, since)) / 3600
-                let earned = max(0, min(lockedHours * Balance.pollenPerLockedHour * swarmBoost(.pollen), pollenCap - pollen))
-                pollen += earned
+                let earned = max(0, min(lockedHours * Balance.pollenPerLockedHour * swarmBoost(.pollen), hold(.pollen) - waiting(.pollen)))
+                pollenWaiting = waiting(.pollen) + earned
                 tally.pollenEarned += earned
             }
 
@@ -213,12 +214,6 @@ extension GameState {
         sweepFieldGuide(now: now, calendar: calendar)
         settleFirstWeek(now: now, calendar: calendar)
         return events
-    }
-
-    /// Puts as much nectar as fits into the cells and leaves the rest with waiting foragers.
-    private mutating func settleNectar(_ total: Double) {
-        nectar = min(nectarCap, max(0, total))
-        nectarWaiting = max(0, total - nectar)
     }
 
     // MARK: The comb
@@ -370,6 +365,8 @@ extension GameState {
         guard let s = structure(id) else { return .maxLevel }
         let cost = Balance.cost(s.kind, toLevel: s.level + 1)
         honey -= cost.honey
+        // Builders empty a chamber before they work on it. What does not fit stays put.
+        for what in Harvest.allCases where what.chamber == s.kind { collect(what) }
         let seconds = work ?? cost.seconds
         builds.append(Build(structureID: id, kind: s.kind, toLevel: s.level + 1, startedAt: now, totalWork: seconds, remainingWork: seconds))
         return nil

@@ -33,7 +33,10 @@ enum HiveLayout {
 
     /// How many cells fit along the shorter side of the screen (its height, in landscape):
     /// at the usual zoom, as far out and as close as it goes.
-    static let cellsAcrossAtHome: CGFloat = 9
+    static let cellsAcrossAtHome: CGFloat = 6.6
+    /// Home backs away up to here for a nearby chamber, and up to the next for one to collect from.
+    static let cellsAcrossAtHomeOthers: CGFloat = 7.5
+    static let cellsAcrossAtHomeMost: CGFloat = 10
     static let cellsAcrossFar: CGFloat = 15
     static let cellsAcrossNear: CGFloat = 3.4
 
@@ -125,6 +128,10 @@ enum HiveLayout {
         default: return 0.36
         }
     }
+
+    /// The Queen's Chamber is drawn larger than its cells: it is the heart of the hive and
+    /// the first thing the eye should land on.
+    static func emphasis(_ kind: StructureKind) -> CGFloat { kind == .queensChamber ? 1.16 : 1 }
 
     /// Things lower on the screen are nearer, so they draw in front.
     static func depth(_ y: CGFloat) -> CGFloat { (worldSize.height / 2 - y) * 0.1 }

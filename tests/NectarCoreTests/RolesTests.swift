@@ -95,9 +95,11 @@ final class RolesTests: XCTestCase {
         s.advance(to: at(5, 9, 1), calendar: cal)
         let nursesBefore = s.roster(at: at(5, 10), calendar: cal).count(.nurse)
         s.advance(to: at(5, 13), lockOnSince: at(5, 11), calendar: cal)
+        s.collect(.pollen)
+        s.advance(to: at(5, 14), calendar: cal)
         XCTAssertEqual(s.bees, 11)
         XCTAssertEqual(s.cohorts(at: at(5, 13), calendar: cal).last, BeeCohort(day: "2027-01-05", count: 2))
-        XCTAssertEqual(s.roster(at: at(5, 13), calendar: cal).count(.nurse), nursesBefore + 1)
+        XCTAssertEqual(s.roster(at: at(5, 14), calendar: cal).count(.nurse), nursesBefore + 1)
         XCTAssertTrue(s.hasDiscovered("life-egg"))
     }
 

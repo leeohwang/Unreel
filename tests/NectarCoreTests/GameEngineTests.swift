@@ -99,7 +99,8 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(s.pollenCap, 60 + 120)
         XCTAssertEqual(s.level(.honeyStores), 2)
         // Clearing a twig takes a builder team and pays pollen.
-        XCTAssertEqual(s.obstacles?.count, 36)
+        XCTAssertEqual(s.obstacles?.count, Balance.startingObstacleCount)
+        XCTAssertTrue(s.obstacles!.allSatisfy { $0.at.distance(to: .zero) >= Balance.obstacleInnerRing })
         let twig = s.obstacles![0]
         XCTAssertFalse(s.fits(.wall, at: twig.at))
         XCTAssertNil(s.clear(twig.id))
@@ -107,7 +108,7 @@ final class GameEngineTests: XCTestCase {
         XCTAssertEqual(s.clear(s.obstacles![1].id), .noFreeBuilders)
         let events = s.advance(to: at(5, 9, 2), calendar: cal)
         XCTAssertEqual(events, [.cleared(pollen: 5)])
-        XCTAssertEqual(s.obstacles?.count, 35)
+        XCTAssertEqual(s.obstacles?.count, Balance.startingObstacleCount - 1)
         XCTAssertTrue(s.fits(.wall, at: twig.at))
         XCTAssertEqual(s.freeBuilderTeams, 1)
     }
@@ -181,7 +182,12 @@ final class GameEngineTests: XCTestCase {
         // Ripens at 15 an hour with no gallery.
         s.advance(to: at(5, 10, 50), calendar: cal)
         XCTAssertEqual(s.nectar, 6, accuracy: 0.01)
+        // Ripe honey waits in the cells until it is collected.
+        XCTAssertEqual(s.honey, 120, accuracy: 0.01)
+        XCTAssertEqual(s.waiting(.honey), 15, accuracy: 0.01)
+        XCTAssertEqual(s.collect(.honey), 15, accuracy: 0.01)
         XCTAssertEqual(s.honey, 135, accuracy: 0.01)
+        XCTAssertEqual(s.waiting(.honey), 0, accuracy: 0.01)
         // After bedtime the hive is asleep.
         XCTAssertEqual(s.tick(b.id, now: at(5, 23, 30), calendar: cal), .hiveAsleep)
     }
@@ -207,17 +213,90 @@ final class GameEngineTests: XCTestCase {
 
     func testNectarCapMakesForagersWait() {
         var s = GameState(now: at(5, 9))
-        s.honey = s.honeyCap // nothing can ripen
+        s.honey = 0
         s.trips = [ForagerTrip(scout: "Sage", nectar: 200, leftAt: at(5, 9), returnsAt: at(5, 9, 30), taskTitle: "x")]
-        s.advance(to: at(5, 10), calendar: cal)
+        s.advance(to: at(5, 9, 30), calendar: cal)
         XCTAssertEqual(s.nectar, 150)
         XCTAssertEqual(s.nectarWaiting, 50)
         XCTAssertTrue(s.foragersWaiting)
-        s.honey = 0
-        s.advance(to: at(5, 12), calendar: cal)
+        // Ripening frees no room: ripe honey stays in the cells until it is collected.
+        s.advance(to: at(5, 11, 30), calendar: cal)
+        XCTAssertEqual(s.honey, 0)
+        XCTAssertEqual(s.waiting(.honey), 30, accuracy: 0.01)
+        XCTAssertEqual(s.nectar, 120, accuracy: 0.01)
+        XCTAssertEqual(s.nectarWaiting, 50, accuracy: 0.01)
+        XCTAssertEqual(s.trembleCause, .honeyWaiting)
+        // Collecting carries it to the stores and lets waiting foragers in.
+        XCTAssertEqual(s.collect(.honey), 30, accuracy: 0.01)
         XCTAssertEqual(s.honey, 30, accuracy: 0.01)
         XCTAssertEqual(s.nectar, 150, accuracy: 0.01)
         XCTAssertEqual(s.nectarWaiting, 20, accuracy: 0.01)
+    }
+
+    func testFullCellsStopAndFullStoresKeepTheRest() {
+        var s = GameState(now: at(5, 9))
+        s.honey = s.honeyCap - 40
+        s.nectar = 150
+        // Ten hours ripens all 150; the cells hold no more than that however long it is left.
+        s.advance(to: at(6, 9), calendar: cal)
+        XCTAssertEqual(s.waiting(.honey), 150, accuracy: 0.01)
+        XCTAssertTrue(s.isHoldFull(.honey))
+        XCTAssertTrue(s.showsCollect(.honey))
+        XCTAssertEqual(s.nectarRoom, 0, accuracy: 0.01)
+        // Only 40 fits in the stores. The other 110 stays in the cells; nothing is lost.
+        XCTAssertEqual(s.collect(.honey), 40, accuracy: 0.01)
+        XCTAssertEqual(s.honey, s.honeyCap, accuracy: 0.01)
+        XCTAssertEqual(s.waiting(.honey), 110, accuracy: 0.01)
+        XCTAssertTrue(s.storesFull(for: .honey))
+        XCTAssertEqual(s.collect(.honey), 0)
+        // A bigger chamber holds more.
+        s.placed = s.structures.map { var c = $0; if c.kind == .nectarCells { c.level = 2 }; return c }
+        XCTAssertEqual(s.hold(.honey), 300)
+    }
+
+    func testPollenWaitsAtTheQueensChamber() {
+        var s = GameState(now: at(5, 9))
+        // 20 locked hours would be 100 pollen; a level 1 chamber holds 60.
+        s.advance(to: at(6, 5), lockOnSince: at(5, 9), calendar: cal)
+        XCTAssertEqual(s.pollen, 0)
+        XCTAssertEqual(s.waiting(.pollen), 60, accuracy: 0.01)
+        XCTAssertTrue(s.isHoldFull(.pollen))
+        XCTAssertEqual(s.collect(.pollen), 60, accuracy: 0.01)
+        XCTAssertEqual(s.pollen, 60, accuracy: 0.01)
+        XCTAssertEqual(s.waiting(.pollen), 0)
+        XCTAssertFalse(s.showsCollect(.pollen))
+    }
+
+    func testUpgradingEmptiesTheChamberFirst() {
+        var s = GameState(now: at(5, 9))
+        s.placed = s.structures.map { var c = $0; if c.kind == .queensChamber { c.level = 2 }; return c }
+        s.honey = 400
+        s.ripeHoney = 50
+        XCTAssertNil(s.upgrade(id(s, .nectarCells), now: at(5, 9)))
+        XCTAssertEqual(s.honey, 400 - Balance.cost(.nectarCells, toLevel: 2).honey + 50, accuracy: 0.01)
+        XCTAssertEqual(s.waiting(.honey), 0)
+    }
+
+    func testASaveFromBeforeCollectingKeepsEverything() throws {
+        var s = GameState(now: at(5, 9))
+        s.honey = 321; s.nectar = 77; s.pollen = 33; s.nectarWaiting = 12
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as? [String: Any])
+        json["ripeHoney"] = nil
+        json["pollenWaiting"] = nil
+        let old = try JSONDecoder().decode(GameState.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertNil(old.ripeHoney)
+        XCTAssertEqual(old.honey, 321)
+        XCTAssertEqual(old.nectar, 77)
+        XCTAssertEqual(old.pollen, 33)
+        XCTAssertEqual(old.nectarWaiting, 12)
+        XCTAssertEqual(old.waiting(.honey), 0)
+        XCTAssertEqual(old.waiting(.pollen), 0)
+        var later = old
+        later.advance(to: at(5, 10), calendar: cal)
+        // Nothing is taken away; the hour's ripening now waits in the cells.
+        XCTAssertEqual(later.honey, 321)
+        XCTAssertEqual(later.pollen, 33)
+        XCTAssertEqual(later.nectar + later.nectarWaiting + later.waiting(.honey), 89, accuracy: 0.01)
     }
 
     func testPollenFromLockedHoursRaisesBees() {
@@ -226,12 +305,18 @@ final class GameEngineTests: XCTestCase {
         s.advance(to: at(5, 13), lockOnSince: at(5, 11), calendar: cal)
         // 2 locked hours = 10 pollen = 1 bee.
         XCTAssertEqual(s.tally.pollenEarned, 10, accuracy: 0.01)
+        // Nurses can only use pollen that has been collected.
+        XCTAssertEqual(s.bees, 10)
+        s.collect(.pollen)
+        s.advance(to: at(5, 14), lockOnSince: nil, calendar: cal)
         XCTAssertEqual(s.bees, 11)
         // Lock off: nothing.
         s.advance(to: at(5, 20), lockOnSince: nil, calendar: cal)
         XCTAssertEqual(s.bees, 11)
-        // Nights count too.
+        // Nights count too: 12 locked hours fill the chamber's 60.
         s.advance(to: at(6, 8), lockOnSince: at(5, 20), calendar: cal)
+        XCTAssertEqual(s.collect(.pollen), 60, accuracy: 0.01)
+        s.advance(to: at(6, 12), lockOnSince: nil, calendar: cal)
         XCTAssertEqual(s.bees, 17)
     }
 

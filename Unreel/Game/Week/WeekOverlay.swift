@@ -23,7 +23,7 @@ struct WeekOverlay: View {
         HStack(spacing: 6) {
             if state.introDone {
                 // In a hive's first week each arrives on its own day.
-                if state.unlocked(.weeklyGoal) { goalChip.firstWeekSpotlight(.weeklyGoal, below: true) }
+                if state.unlocked(.weeklyGoal) { goalChip.firstWeekSpotlight(.weeklyGoal, below: true).explores(.goal) }
                 if let raid = state.raidComing, state.unlocked(.raids) { raidChip(raid).firstWeekSpotlight(.raids, below: true) }
             }
         }
@@ -35,7 +35,7 @@ struct WeekOverlay: View {
         .sheet(item: $sheet, onDismiss: showNews) { which in
             Group {
                 switch which {
-                case .goal: GoalSheet()
+                case .goal: GoalSheet().huneeExplains(.goal)
                 case .raid: RaidSheet(outcome: nil)
                 case .outcome: RaidSheet(outcome: state.week?.lastRaid)
                 }

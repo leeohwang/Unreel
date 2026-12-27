@@ -144,7 +144,7 @@ final class WeekTests: XCTestCase {
         XCTAssertEqual(s.weekAlerts(now: at(6, 10), calendar: cal).map(\.fireAt), [at(9, 17)])
 
         // No Guard Post: the wasps take a tenth of the nectar and nothing else.
-        // Full honey stores, so the nectar stays nectar until they land.
+        // By the time they land it has ripened, and uncollected honey is theirs to take too.
         s.honey = s.honeyCap
         s.nectar = 100
         let honey = s.honey, bees = s.bees
@@ -216,7 +216,7 @@ final class WeekTests: XCTestCase {
         s.advance(to: at(30, 12), calendar: cal)
         XCTAssertNil(s.raidToShow)
         XCTAssertGreaterThan(nectarBefore, 0)
-        XCTAssertGreaterThan(s.nectar + s.honey, 99)
+        XCTAssertGreaterThan(s.nectar + s.waiting(.honey), 99)
     }
 
     func testAYoungHiveIsLeftAlone() {

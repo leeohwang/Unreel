@@ -8,12 +8,16 @@ struct SeasonButton: View {
     var body: some View {
         if game.state.seasonOpen, let progress = game.seasonProgress {
             let count: Int = progress.claimable.count
-            TileButton(title: nil, color: GameUI.Palette.tile, side: 46, action: { isOpen = true }) {
+            TileButton(title: nil, color: GameUI.Palette.tile, side: 46, action: {
+                HiveGuide.shared.sawSeason(claims: count)
+                isOpen = true
+            }) {
                 BloomIcon(bloom: progress.bloom, size: 32)
             }
             .accessibilityLabel(Text("\(progress.bloom.name) season"))
             .accessibilityValue(count > 0 ? Text("\(count) to claim") : Text(verbatim: ""))
             .accessibilityIdentifier("season-button")
+            .hiveFrame(.seasonButton)
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
                     CountBadge(count: count)
@@ -22,7 +26,7 @@ struct SeasonButton: View {
                         .accessibilityHidden(true)
                 }
             }
-            .sheet(isPresented: $isOpen) { SeasonScreen() }
+            .sheet(isPresented: $isOpen) { SeasonScreen().huneeExplains(.season) }
         }
     }
 }

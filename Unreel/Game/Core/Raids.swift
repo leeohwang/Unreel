@@ -113,11 +113,15 @@ extension GameState {
                            idlePosts: idle, lossCap: RaidBalance.maxLossShare * (1 - cut))
     }
 
+    /// What wasps can get at: nectar at the gate and everything in the Nectar Cells, ripe honey
+    /// that was never collected included. Honey in the stores is safe.
+    var raidable: Double { nectar + nectarWaiting + waiting(.honey) }
+
     /// What a raid of `wasps` would take if it landed right now.
     func raidLoss(wasps: Int) -> Double {
         let defence = raidDefence
         let through = 1 - min(1, Double(defence.total) / Double(max(wasps, 1)))
-        return ((nectar + nectarWaiting) * defence.lossCap * through).rounded(.down)
+        return (raidable * defence.lossCap * through).rounded(.down)
     }
 
     // MARK: The week's raid
@@ -163,13 +167,16 @@ extension GameState {
             return
         }
         let defence = raidDefence
-        let lost = min(nectar + nectarWaiting, raidLoss(wasps: raid.wasps))
+        let lost = min(raidable, raidLoss(wasps: raid.wasps))
         var outcome = RaidOutcome(landedAt: raid.landsAt, wasps: raid.wasps, defence: defence.total,
                                   turnedAway: min(raid.wasps, defence.total), nectarLost: lost, honeyWon: 0)
         // Waiting foragers lose theirs first: it was never stored.
         let fromWaiting = min(nectarWaiting, lost)
         nectarWaiting -= fromWaiting
-        nectar = max(0, nectar - (lost - fromWaiting))
+        let fromNectar = min(nectar, lost - fromWaiting)
+        nectar -= fromNectar
+        ripeHoney = max(0, waiting(.honey) - (lost - fromWaiting - fromNectar))
+        settleNectar(nectar + nectarWaiting)
         if outcome.drivenOff {
             outcome.honeyWon = max(0, min(honeyCap - honey, RaidBalance.honeyPerChamberLevel * Double(max(1, level(.queensChamber)))))
             honey += outcome.honeyWon
