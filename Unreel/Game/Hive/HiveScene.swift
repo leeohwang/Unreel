@@ -169,7 +169,7 @@ final class HiveScene: SKScene {
         let dt = min(max(currentTime - lastTime, 0), 0.1)
         lastTime = currentTime
         moveCamera(dt)
-        updateBees()
+        updateBees(dt)
         if let onFirstFrame {
             self.onFirstFrame = nil
             // Once this frame has been drawn.

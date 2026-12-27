@@ -74,6 +74,7 @@ struct HiveScreen: View {
                 .presentationDragIndicator(.visible)
         case .buildList:
             BuildList()
+                .huneeExplains(.build)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         case .chambers:
@@ -85,6 +86,7 @@ struct HiveScreen: View {
             SettingsView()
         case .colony:
             ColonyScreen()
+                .huneeExplains(.colony)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         case .fieldGuide:
@@ -124,7 +126,7 @@ struct HiveScreen: View {
             .padding(.bottom, 6)
             if guide.placement != nil { PlacingControls() }
             IntroChamberArrow()
-            NextActionArrow(canShow: canShowEvents && !isPlacing && !isGearOpen && guide.allowed == nil && game.state.introDone
+            NextActionArrow(canShow: canShowEvents && !guide.isRaidPlaying && !isPlacing && !isGearOpen && guide.allowed == nil && game.state.introDone
                                 // A new day of the first week is about to be told.
                                 && !firstWeek.isReading && game.state.firstWeekLesson == nil && IntroDirector.shared.mode == .off
                                 // A message above the tabs is read first: the arrow would stand on it.
@@ -132,6 +134,7 @@ struct HiveScreen: View {
                             canBuildNow: canBuildNow)
             if isGearOpen { gearPanel }
         }
+        .onChange(of: isGearOpen || !toasts.isEmpty, initial: true) { _, wait in guide.tabArrowsWait = wait }
         .onChange(of: gearMustClose) { _, must in
             if must { isGearOpen = false }
         }
@@ -523,7 +526,10 @@ private struct HiveGearPanel: View {
                         game.clearEvents()
                         onReset()
                     }
-                    debugItem("Arrows: forget what I tried") { guide.debugForgetExplored() }
+                    debugItem("Arrows: forget what I tried") {
+                        guide.debugForgetExplored()
+                        HuneeTips.shared.debugForget()
+                    }
                 }
                 Group {
                     debugItem("Basket: one more thing done") { game.debugFillBasket() }

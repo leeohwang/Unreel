@@ -22,18 +22,23 @@ private struct GameTabBar: View {
     @Binding var tab: Shell.Tab
     /// Today's tasks still to do, shown as a red count on the Today tab.
     var todayLeft = 0
+    /// Whether tabs the player has never opened get their arrows now.
+    var showsArrows = false
 
     var body: some View {
         HStack(spacing: 4) {
             item(.hive, "hexagon.fill", Text("Hive"))
             item(.today, "checklist", Text("Today")).hiveFrame(.todayTab).explores(.today)
+                .modifier(TabArrow(feature: .today, canShow: showsArrows))
                 .overlay(alignment: .topTrailing) {
                     if todayLeft > 0, tab != .today {
                         CountBadge(count: todayLeft).offset(x: 2, y: -8).allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
             item(.journal, "book.closed.fill", Text("Journal")).explores(.journal)
+                .modifier(TabArrow(feature: .journal, canShow: showsArrows))
             item(.instagram, "paperplane.fill", Text("Instagram")).explores(.instagram)
+                .modifier(TabArrow(feature: .instagram, canShow: showsArrows))
         }
         .padding(4)
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(GameUI.Palette.edge.opacity(0.88)))
@@ -72,6 +77,7 @@ struct AppShell: View {
     @ObservedObject private var firstWeek = FirstWeekDirector.shared
     @ObservedObject private var guide = HiveGuide.shared
     @ObservedObject private var keyboard = KeyboardWatch.shared
+    @ObservedObject private var tips = HuneeTips.shared
     @Environment(\.scenePhase) private var scenePhase
     /// Instagram isn't loaded until it is first opened.
     @State private var instagramLoaded = false
@@ -105,7 +111,8 @@ struct AppShell: View {
 
             if showsTabs {
                 GameTabBar(tab: tabSelection,
-                           todayLeft: game.state.introDone ? game.state.tasks(on: game.today).filter { !$0.isDone }.count : 0)
+                           todayLeft: game.state.introDone ? game.state.tasks(on: game.today).filter { !$0.isDone }.count : 0,
+                           showsArrows: showsTabArrows)
                     .padding(.bottom, 6)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .ignoresSafeArea(.keyboard)
@@ -118,6 +125,8 @@ struct AppShell: View {
             IntroOverlay()
             // Hunee's lesson of the day, in a new hive's first week.
             FirstWeekOverlay()
+            // Hunee says what a tab is for, the first time it is opened.
+            HuneeTipLayer(features: [.today, .journal, .instagram])
 
             if instagramLoaded {
                 RootView(isShowing: shell.showInstagram) { shell.showInstagram = false }
@@ -130,6 +139,14 @@ struct AppShell: View {
         .onChange(of: shell.showInstagram) { _, showing in
             if showing { instagramLoaded = true }
             Orientation.set(forInstagram: showing)
+        }
+        .onChange(of: shell.tab) { old, new in
+            if old == .today { tips.left(.today) } else if old == .journal { tips.left(.journal) }
+            if new == .today { tips.opened(.today) } else if new == .journal { tips.opened(.journal) }
+        }
+        // The morning report takes the screen from one of Hunee's boxes.
+        .onChange(of: game.report?.day) { _, day in
+            if day != nil { tips.close() }
         }
         // A notification or the shield's button asked for a page on Instagram.
         .onChange(of: deepLink.pendingPath) { _, path in
@@ -189,6 +206,13 @@ struct AppShell: View {
         !intro.hidesTabBar && !keyboard.isUp && !(shell.tab == .hive && (guide.placement != nil || guide.isRearranging))
     }
 
+    /// Arrows over the tabs never opened: once the intro is over, and not while someone is talking.
+    private var showsTabArrows: Bool {
+        game.state.introDone && intro.mode == .off && !firstWeek.isReading && tips.showing == nil
+            && !isWinterInFront && game.report == nil
+            && !(shell.tab == .hive && (guide.tabArrowsWait || guide.isRaidPlaying || game.state.firstWeekLesson != nil))
+    }
+
     /// Keeps the last row of a list above the tabs.
     private var roomForTabs: some View {
         Color.clear.frame(height: showsTabs ? GameTabBar.height + 8 : 0)
@@ -197,7 +221,12 @@ struct AppShell: View {
     /// The Instagram tab doesn't switch tabs: it opens Instagram over the game.
     private var tabSelection: Binding<Shell.Tab> {
         Binding(get: { shell.tab }, set: { new in
-            if new == .instagram { shell.showInstagram = true } else { shell.tab = new }
+            if new == .instagram {
+                // The first time, Hunee says what it is before it opens.
+                if !tips.opened(.instagram, then: { shell.showInstagram = true }) { shell.showInstagram = true }
+            } else {
+                shell.tab = new
+            }
         })
     }
 }

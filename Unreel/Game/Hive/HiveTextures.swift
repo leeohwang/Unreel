@@ -16,17 +16,17 @@ import UIKit
 ///
 /// | Names                                              | Covers  | Canvas    | Anchor   |
 /// |----------------------------------------------------|---------|-----------|----------|
-/// | structure-queensChamber                            | 7 cells | 260 x 300 | 130, 80  |
+/// | structure-queensChamber                            | 7 cells | 320 x 350 | 160, 80  |
 /// | structure-broodNursery, -ripeningGallery,          |         |           |          |
-/// |   -honeyStores, -waxWorks                          | 4 cells | 190 x 240 | 95, 76   |
-/// | structure-nectarCells, -pollenPantry, -guardPost   | 3 cells | 180 x 230 | 90, 62   |
+/// |   -honeyStores, -waxWorks                          | 4 cells | 220 x 290 | 110, 76  |
+/// | structure-nectarCells, -pollenPantry, -guardPost   | 3 cells | 200 x 270 | 100, 62  |
 /// | structure-wall                                     | 1 cell  | 100 x 120 | 50, 36   |
 /// | structure-decoration                               | 1 cell  | 100 x 120 | 50, 36   |
 /// | hive-twig, hive-pebble, hive-leaf                  | 1 cell  | 100 x 120 | 50, 36   |
 /// | hive-site-7, hive-site-4, hive-site-3 (just begun) | as above| as above  | as above |
 /// | hive-scaffold-7-80 (cells, height in steps of 20)  | as above| as above  | as above |
 /// | hive-plant-0 to hive-plant-7                       | -       | 100 x 150 | 50, 6    |
-/// | hive-gate                                          | -       | 260 x 300 | 130, 80  |
+/// | hive-gate                                          | -       | 320 x 350 | 160, 80  |
 ///
 /// - Levels: "structure-honeyStores-3" is used for that level only and wins over
 ///   "structure-honeyStores", which is used for every level.
@@ -55,14 +55,14 @@ enum HiveTextures {
         }
     }
 
-    static let largeCanvas = Canvas(260, 300, foot: 80)
+    static let largeCanvas = Canvas(320, 350, foot: 80)
     static let smallCanvas = Canvas(100, 120, foot: 36)
 
     static func canvas(_ kind: StructureKind) -> Canvas {
         switch Balance.footprint(kind).count {
         case 7: return largeCanvas
-        case 4: return Canvas(190, 240, foot: 76)
-        case 3: return Canvas(180, 230, foot: 62)
+        case 4: return Canvas(220, 290, foot: 76)
+        case 3: return Canvas(200, 270, foot: 62)
         default: return smallCanvas
         }
     }
@@ -237,14 +237,42 @@ enum HiveTextures {
     static let beeSize = CGSize(width: 84, height: 84)
     /// Where the feet and the root of the wings are in it, from the left and the bottom.
     static let beeFeet = CGPoint(x: 0.515, y: 0.093)
-    static let nearWingRoot = CGPoint(x: 0.414, y: 0.511)
-    static let farWingRoot = CGPoint(x: 0.460, y: 0.518)
+
+    struct Wing {
+        var texture: SKTexture
+        /// Where it turns, in the square.
+        var root: CGPoint
+        /// How far it turns to lie folded.
+        var fold: CGFloat
+    }
+
+    /// The near wing and the far one. art/bees/render.py prints the roots of wings that are a bee's own.
+    static func wings(_ look: BeeLook, asleep: Bool = false) -> [Wing] {
+        var roots = [CGPoint(x: 0.414, y: 0.511), CGPoint(x: 0.460, y: 0.518)]
+        var fold: CGFloat = 0.35
+        switch look {
+        case .builder:
+            roots = [CGPoint(x: 0.476, y: 0.562), CGPoint(x: 0.505, y: 0.581)]
+        case .guardBee:
+            // Hers are laid back over the other shoulder.
+            roots = [CGPoint(x: 0.573, y: 0.582), CGPoint(x: 0.598, y: 0.561)]
+            fold = -0.35
+        case .drone:
+            // Asleep he sits on the ground.
+            let low: CGFloat = asleep ? 0.081 : 0
+            roots = [CGPoint(x: 0.373, y: 0.574 - low), CGPoint(x: 0.398, y: 0.605 - low)]
+            fold = 0.8
+        default:
+            break
+        }
+        let name = look.hasOwnBody ? look.imageName : "bee"
+        return zip(["near", "far"], roots).map { Wing(texture: character("\(name)-wing-\($0)"), root: $1, fold: fold) }
+    }
 
     static func bee(_ look: BeeLook, asleep: Bool = false) -> SKTexture {
         character(asleep ? look.asleepImageName : look.bodyImageName)
     }
-    static var nearWing: SKTexture { character("bee-wing-near") }
-    static var farWing: SKTexture { character("bee-wing-far") }
+    static let waspWingRoot = CGPoint(x: 0.414, y: 0.511)
     static var wasp: SKTexture { character("wasp-body") }
     static var waspWings: SKTexture { character("wasp-wings") }
 

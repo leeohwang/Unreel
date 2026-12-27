@@ -33,6 +33,8 @@ final class FirstWeekDirector: ObservableObject {
         let state = game.state
         let guide = HiveGuide.shared
         guard !isReading, IntroDirector.shared.mode == .off, let day = state.firstWeekLesson,
+              // Hunee says one thing at a time.
+              HuneeTips.shared.showing == nil,
               // A raid that just landed, a goal just met and the morning report go first.
               state.raidToShow == nil, !(state.week?.goal.map { $0.isMet && !$0.metSeen } ?? false),
               game.report == nil, !state.morningReportDue(now: Date()),
@@ -83,6 +85,8 @@ final class FirstWeekDirector: ObservableObject {
                 state.sendFirstWeekErrand(day, now: now)
             }
         }
+        // Hunee has just said what the new section is for.
+        if let section = day.unlocks?.explains { HuneeTips.shared.remember(section) }
         point(at: day.unlocks)
     }
 

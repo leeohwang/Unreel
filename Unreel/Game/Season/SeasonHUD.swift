@@ -26,7 +26,7 @@ struct SeasonButton: View {
                         .accessibilityHidden(true)
                 }
             }
-            .sheet(isPresented: $isOpen) { SeasonScreen() }
+            .sheet(isPresented: $isOpen) { SeasonScreen().huneeExplains(.season) }
         }
     }
 }

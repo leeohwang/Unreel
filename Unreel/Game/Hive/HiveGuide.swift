@@ -197,8 +197,15 @@ final class HiveGuide: ObservableObject {
     func focusOnRaid() { scene.focusOnRaid() }
 
     func playRaid(wasps: Int, completion: @escaping () -> Void) {
-        scene.playRaid(wasps: wasps, completion: completion)
+        isRaidPlaying = true
+        scene.playRaid(wasps: wasps) { [weak self] in
+            self?.isRaidPlaying = false
+            completion()
+        }
     }
+
+    /// Wasps are over the hive. No arrow points at anything meanwhile.
+    @Published private(set) var isRaidPlaying = false
 
     /// The screen reports every change of the structures here, to find finished builds.
     func structuresChanged(from old: [Structure], to new: [Structure]) {
@@ -290,6 +297,9 @@ final class HiveGuide: ObservableObject {
         explored.insert(feature.rawValue)
         UserDefaults.standard.set(Array(explored), forKey: HiveGuide.exploredKey)
     }
+
+    /// The gear's menu or a message is where the tabs' arrows would stand, so they wait. Set by the hive screen.
+    @Published var tabArrowsWait = false
 
     /// Just after a feature was tapped no arrow shows.
     @Published private(set) var arrowRests = false
