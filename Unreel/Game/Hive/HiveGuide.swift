@@ -274,6 +274,9 @@ final class HiveGuide: ObservableObject {
         UserDefaults.standard.set(Array(explored), forKey: HiveGuide.exploredKey)
     }
 
+    /// The gear's menu or a message is where the tabs' arrows would stand, so they wait. Set by the hive screen.
+    @Published var tabArrowsWait = false
+
     /// Just after a feature was tapped no arrow shows.
     @Published private(set) var arrowRests = false
     private var rest = 0
