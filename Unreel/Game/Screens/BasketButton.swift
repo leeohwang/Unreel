@@ -30,6 +30,8 @@ struct BasketButton: View {
             }
             .accessibilityLabel(Text("Daily basket"))
             .accessibilityValue(state.basketOpened ? Text("Opened") : Text("\(state.basketFill) of \(Balance.basketSize)"))
+            // The morning report and the welcome back need the screen to themselves.
+            .onChange(of: game.hasNews) { _, hasNews in if hasNews { isOpen = false } }
             .sheet(isPresented: $isOpen, onDismiss: { taken = nil }) {
                 BasketSheet(taken: taken)
                     .environmentObject(game)

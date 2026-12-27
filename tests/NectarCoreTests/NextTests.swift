@@ -136,6 +136,15 @@ final class NextTests: XCTestCase {
         XCTAssertEqual(s.nextGoal?.isReady, false)
     }
 
+    func testWhileTheLastNeedIsBuiltTheGoalIsTheQueen() {
+        var s = hive()
+        s.honey = 500
+        for kind in [StructureKind.broodNursery, .guardPost] { add(&s, kind, level: 1) }
+        XCTAssertNil(s.place(.ripeningGallery, at: s.suggestedSpot(for: .ripeningGallery)!, now: at(4, 10)))
+        XCTAssertEqual(s.nextGoal?.kind, .queensChamber)
+        XCTAssertEqual(s.nextGoal?.isReady, false)
+    }
+
     func testEveryGoalFitsInTheStoresAndAFinishedHiveHasNone() {
         for level in 1...4 {
             var s = hive()

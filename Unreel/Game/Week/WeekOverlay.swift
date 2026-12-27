@@ -36,6 +36,8 @@ struct WeekOverlay: View {
         .onChange(of: canShow, initial: true) { _, _ in showNews() }
         .onChange(of: state.raidToShow?.id) { _, _ in showNews() }
         .onChange(of: state.week?.goal?.metAt) { _, _ in showNews() }
+        // The morning report and the welcome back need the screen to themselves.
+        .onChange(of: game.hasNews) { _, hasNews in if hasNews { sheet = nil } }
         .sheet(item: $sheet, onDismiss: showNews) { which in
             Group {
                 switch which {

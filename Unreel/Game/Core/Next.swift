@@ -60,7 +60,13 @@ extension GameState {
         var others: [NextGoal] = []
         for s in structures where !s.kind.isInstant && isOnlyWaitingForHoney(upgradeBlock(s.id)) { others.append(goal(s.kind, upgrading: s)) }
         for kind in StructureKind.chambers where isOnlyWaitingForHoney(placeBlock(kind)) { others.append(goal(kind, upgrading: nil)) }
-        return others.min { $0.honey < $1.honey }
+        if let cheapest = others.min(by: { $0.honey < $1.honey }) { return cheapest }
+        // Builders are at the last thing the queen needs: her next level is what to save for meanwhile.
+        guard let queen = structures.first(where: { $0.kind == .queensChamber && $0.level > 0 }), build(for: queen.id) == nil,
+              queen.level < Balance.maxLevel(.queensChamber) else { return nil }
+        var next = goal(.queensChamber, upgrading: queen)
+        next.isReady = false
+        return next
     }
 
     private func isOnlyWaitingForHoney(_ block: BuildBlock?) -> Bool {
