@@ -223,7 +223,7 @@ final class HiveScene: SKScene {
         let hasMoved = old.map { !new.hasSamePlaces(as: $0) } ?? true
         if hasMoved {
             map = HiveMap(blocks: new.items.map { HiveMap.Block(id: $0.id, kind: $0.kind, at: $0.at) },
-                          obstacles: new.twigs.map(\.at))
+                          obstacles: new.twigs.flatMap(\.cells))
         }
         let moved = showItems(new, before: old, hasMoved: hasMoved)
         showTwigs(new, before: old)
@@ -368,27 +368,32 @@ final class HiveScene: SKScene {
             if let ready = twigs[twig.id] {
                 figure = ready
             } else {
-                let sprite = StructureNode.sprite(HiveTextures.obstacle(twig.look), on: HiveTextures.smallCanvas)
-                sprite.position = HiveLayout.point(twig.at)
-                // Small and quiet: something to tidy up one day, not something to look at.
-                sprite.setScale(0.86)
-                sprite.alpha = 0.82
-                sprite.zPosition = HiveLayout.depth(sprite.position.y)
-                stage.addChild(sprite)
-                figure = TwigFigure(node: sprite, at: twig.at)
+                figure = TwigFigure(twig)
+                stage.addChild(figure.node)
+                if let shade = figure.shade { shadows.addChild(shade) }
                 twigs[twig.id] = figure
             }
             if let progress = twig.progress {
                 let bar = figure.bar ?? makeBar()
                 figure.bar = bar
-                bar.position = CGPoint(x: figure.node.position.x, y: figure.node.position.y + 62)
+                figure.placeBar()
                 bar.show(progress: progress, timeLeft: twig.timeLeft)
             } else {
                 figure.bar?.removeFromParent()
                 figure.bar = nil
             }
         }
-        for id in gone { twigs.removeValue(forKey: id)?.remove() }
+        for id in gone {
+            guard let figure = twigs.removeValue(forKey: id) else { continue }
+            if figure.isRock, !new.reduceMotion {
+                // It breaks up.
+                let middle = CGPoint(x: figure.middle.x, y: figure.middle.y + figure.topHeight * 0.4)
+                chips(at: middle, depth: figure.node.zPosition + 0.05, away: 0, count: 14, reach: figure.halfWidth * 1.6)
+                sparkle(at: middle, reach: figure.halfWidth, count: 10)
+            }
+            figure.remove()
+        }
+        rocksChanged()
     }
 
     // MARK: Building the world
@@ -592,7 +597,22 @@ final class HiveScene: SKScene {
 
     private func twig(at p: CGPoint) -> UUID? {
         let hex = HiveLayout.hex(at: p)
-        return twigs.first { $0.value.at == hex }?.key
+        return twigs.first { $0.value.cells.contains(hex) }?.key ?? rock(at: p)
+    }
+
+    /// The rock whose picture is at a point, also above its own cells.
+    private func rock(at p: CGPoint) -> UUID? {
+        twigs.filter { _, rock in
+            rock.isRock && abs(p.x - rock.middle.x) < rock.halfWidth * 0.7
+                && p.y >= rock.middle.y && p.y < rock.middle.y + rock.topHeight
+        }.min { $0.value.middle.y < $1.value.middle.y }?.key
+    }
+
+    /// The rock stands in front of the structure at the same point, so the tap is meant for it.
+    private func rock(at p: CGPoint, before structure: UUID?) -> UUID? {
+        guard let id = rock(at: p), let rock = twigs[id] else { return nil }
+        if let structure, let figure = figures[structure], figure.middle.y < rock.middle.y { return nil }
+        return id
     }
 
     func tapped(at p: CGPoint) {
@@ -602,6 +622,8 @@ final class HiveScene: SKScene {
             if !Balance.footprint(placement.kind).contains(where: { $0 + placement.at == hex }) { moveGhost(toward: p) }
         } else if !isRearranging, let (what, id) = bubble(at: p) {
             onCollect?(what, id)
+        } else if !isRearranging, let id = rock(at: p, before: structure(at: p)) {
+            onTap?(.obstacle(id))
         } else if let id = structure(at: p) {
             if isRearranging { onPickUp?(id) } else if let bubble = bubbles[id], !bubble.isBlocked { onCollect?(bubble.what, id) } else { onTap?(.structure(id)) }
         } else if !isRearranging, let id = twig(at: p) {

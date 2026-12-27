@@ -1,6 +1,6 @@
 # The buildings
 
-Every building of the hive, the walls, flowers, meadow plants and rubbish are small programs that
+Every building of the hive, the walls, flowers, meadow plants, rocks and rubbish are small programs that
 model them in Blender, like the bees next door. All of it is original.
 
 - `parts.py`: materials, comb tiles, coiled wax, petals, doors, jars, flowers, and the camera.

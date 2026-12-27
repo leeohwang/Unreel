@@ -18,10 +18,17 @@ final class BeeNode: SKNode {
         case sleeper(Int)
         /// In the winter cluster around the queen.
         case cluster(Int)
+        /// Struggling with a rock that only the player can have cleared (HiveRocks.swift).
+        case heaver(Int)
     }
 
     enum Motion {
         case still, walking, flying, fanning, asleep, shivering
+    }
+
+    /// Bare hands at a rock.
+    enum RockPose: String {
+        case windup, swing
     }
 
     static let usualScale: CGFloat = 1.15
@@ -35,6 +42,8 @@ final class BeeNode: SKNode {
     var isLeaving = false
     /// The cells a wandering bee is flying over.
     var route: [Hex] = []
+    /// The rock she is at, or gave up on last.
+    var rock: UUID?
     /// Where a bee is going or has its place, so that others can keep clear of it.
     var target: CGPoint?
 
@@ -43,6 +52,7 @@ final class BeeNode: SKNode {
     private let picture: SKSpriteNode
     private let isQueen: Bool
     private var motion = Motion.still
+    private var pose: RockPose?
     private var wings: [SKSpriteNode] = []
     private var fold: CGFloat = 0.35
     private let cargo = SKSpriteNode(color: .clear, size: CGSize(width: 16, height: 18))
@@ -92,6 +102,7 @@ final class BeeNode: SKNode {
         case .nurse: return .nurse
         case .fanner: return .fanner
         case .carrier: return .receiver
+        case .heaver: return .undertaker
         case .wander, .sleeper, .cluster: return trade
         }
     }
@@ -105,7 +116,7 @@ final class BeeNode: SKNode {
     }
 
     private func dress() {
-        let texture = HiveTextures.bee(look, asleep: motion == .asleep)
+        let texture = pose.map { HiveTextures.undertaker($0) } ?? HiveTextures.bee(look, asleep: motion == .asleep)
         guard picture.texture !== texture || wings.first?.texture == nil else { return }
         picture.texture = texture
         for (wing, own) in zip(wings, HiveTextures.wings(look, asleep: motion == .asleep)) {
@@ -175,6 +186,7 @@ final class BeeNode: SKNode {
 
     func set(_ motion: Motion) {
         self.motion = motion
+        pose = nil
         isDrifting = false
         dress()
         picture.removeAllActions()
@@ -222,6 +234,28 @@ final class BeeNode: SKNode {
             SKAction.rotate(toAngle: 0, duration: 0.12),
         ])
         picture.run(dip)
+    }
+
+    static let strikeTime: TimeInterval = 0.62
+
+    /// Both hands up over her head, then down on the rock in front of her with all her weight.
+    func strike(onHit: @escaping () -> Void) {
+        func show(_ next: RockPose) -> SKAction {
+            SKAction.run { [weak self] in
+                self?.pose = next
+                self?.dress()
+            }
+        }
+        let back = SKAction.rotate(toAngle: 0.16 * facing, duration: 0.24)
+        back.timingMode = .easeOut
+        let down = SKAction.rotate(toAngle: -0.34 * facing, duration: 0.08)
+        down.timingMode = .easeIn
+        let rest = SKAction.rotate(toAngle: -0.14 * facing, duration: 0.16)
+        rest.timingMode = .easeInEaseOut
+        picture.run(SKAction.sequence([
+            show(.windup), back, SKAction.wait(forDuration: 0.06), show(.swing), down, SKAction.run(onHit),
+            SKAction.wait(forDuration: 0.08), rest,
+        ]), withKey: "strike")
     }
 
     /// Climbs, cruises and comes down to `end` over a flight of `duration`.

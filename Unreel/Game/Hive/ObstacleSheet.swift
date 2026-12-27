@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A twig, pebble or leaf: what it costs to have it cleared away, and what it pays.
+/// A twig, a leaf, a rock: what it costs to have it cleared away, and what it pays.
 struct ObstacleSheet: View {
     @EnvironmentObject private var game: GameStore
     @ObservedObject private var guide = HiveGuide.shared
@@ -30,6 +30,7 @@ struct ObstacleSheet: View {
     private func details(_ obstacle: Obstacle) -> some View {
         let clearing = (game.state.clears ?? []).first { $0.obstacleID == obstacle.id }
         let block = game.state.clearBlock(obstacle.id)
+        let price = Balance.clearing(obstacle.look)
         VStack(spacing: 14) {
             HStack(spacing: 14) {
                 Image(uiImage: HiveTextures.obstaclePicture(obstacle.look))
@@ -47,7 +48,7 @@ struct ObstacleSheet: View {
                         .accessibilityLabel(Text("Clearing progress"))
                         .accessibilityValue(Text(verbatim: percent(clearing)))
                 } else {
-                    Amount(.pollen, Balance.clearPollen, size: 24)
+                    Amount(.pollen, Balance.clearing(obstacle.look).pollen, size: 24)
                     Spacer(minLength: 0)
                     if let block { HiveBlockBadge(block: block, kind: nil) }
                 }
@@ -55,7 +56,7 @@ struct ObstacleSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .gamePanel()
             if clearing == nil {
-                HiveBigButton(title: Text("Clear"), honey: Balance.clearHoney, seconds: Balance.clearSeconds,
+                HiveBigButton(title: Text("Clear"), honey: price.honey, seconds: price.seconds,
                               isShort: HiveText.isShortOfHoney(block),
                               isOn: block == nil && guide.allows(.clear(obstacle.id))) {
                     guard game.clear(obstacle) == nil else { return }

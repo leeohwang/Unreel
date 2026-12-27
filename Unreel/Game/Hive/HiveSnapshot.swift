@@ -15,7 +15,7 @@ struct HiveSnapshot: Equatable {
         var timeLeft = ""
     }
 
-    /// A twig, pebble or leaf.
+    /// A twig, pebble, leaf or rock.
     struct Twig: Equatable, Identifiable {
         var id: UUID
         var look: Int
@@ -23,6 +23,9 @@ struct HiveSnapshot: Equatable {
         /// 0...1 while builders clear it, otherwise nil.
         var progress: Double?
         var timeLeft = ""
+
+        var cells: [Hex] { Balance.obstacleFootprint(look).map { $0 + at } }
+        var isRock: Bool { look >= 3 }
     }
 
     var items: [Item]

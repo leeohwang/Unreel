@@ -480,6 +480,7 @@ extension GameState {
     mutating func startFresh(bees newBees: Int, honey newHoney: Double, now: Date) {
         placed = Balance.startingStructures
         obstacles = Balance.startingObstacles
+        layRocks()
         builds = []
         clears = nil
         levels = [:]

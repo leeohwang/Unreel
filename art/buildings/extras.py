@@ -206,6 +206,50 @@ def dead_leaf(root, look, _):
     tube(g, [(0.06, 0, 0.02), (-0.16, -0.02, 0.05)], 0.03, look.wood)
 
 
+def stone(root, at, size, material, seed, turn=0):
+    """A boulder with flat, chunky faces: a ball that `seed` has cut pieces off."""
+    rnd = random.Random(seed)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1)
+    for i in range(15):
+        a, up_ = i * 2.4 + rnd.uniform(-0.5, 0.5), rnd.uniform(-0.25, 1.0)
+        flat = math.sqrt(max(0, 1 - up_ * up_))
+        way = Vector((flat * math.cos(a), flat * math.sin(a), up_))
+        cut = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=way * rnd.uniform(0.72, 0.86), plane_no=way, clear_outer=True)
+        edges = [e for e in cut['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+        if edges:
+            bmesh.ops.contextual_create(bm, geom=edges)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    return finish(from_bmesh(bm), material, root, at, turn=(0, 0, turn), bevel=0.035)
+
+
+def rock(root, look, cells):
+    """Too big for a bee to move: one great stone with smaller ones around it, 3 or 4 cells wide."""
+    dark, mid, pale = (mat(c, 0.7, coat=0.08, bumps=(5, 0.45)) for c in ('#77747C', '#918D92', '#AFA9A6'))
+    if cells == 3:
+        stone(root, (0.06, 0.08, 0.50), (1.02, 0.80, 1.02), mid, 4)
+        stone(root, (-0.92, -0.10, 0.22), (0.50, 0.44, 0.48), dark, 9, turn=30)
+        stone(root, (0.72, -0.62, 0.14), (0.36, 0.32, 0.30), pale, 5)
+        moss = [(-0.10, 0.02, 1.36, 0.42), (0.34, 0.06, 1.26, 0.26)]
+        grass = [(-0.42, -0.70, 0.42), (1.12, -0.10, 0.36), (-1.28, 0.10, 0.34)]
+    else:
+        stone(root, (-0.42, 0.24, 0.68), (1.12, 0.92, 1.42), mid, 12)
+        stone(root, (0.86, 0.06, 0.40), (0.82, 0.70, 0.84), dark, 7, turn=50)
+        stone(root, (0.18, -0.74, 0.20), (0.52, 0.42, 0.44), pale, 3, turn=15)
+        stone(root, (-1.36, -0.34, 0.14), (0.36, 0.32, 0.32), pale, 8)
+        moss = [(-0.50, 0.14, 1.86, 0.44), (-0.12, 0.16, 1.72, 0.28), (0.92, -0.02, 1.08, 0.34)]
+        grass = [(-0.86, -0.76, 0.46), (0.86, -0.70, 0.38), (1.66, 0.0, 0.42), (-1.70, 0.05, 0.36)]
+    green = mat('#6F9440', 0.85, bumps=(16, 0.9))
+    for i, (x, y, z, r) in enumerate(moss):
+        for k in range(5):
+            a = k * 2.4 + i
+            ball(root, (x + r * 0.5 * math.cos(a), y + r * 0.35 * math.sin(a), z - 0.03 * k), (r * 0.52, r * 0.42, r * 0.20), green, turn=(0, 8 - 16 * (i % 2), 20 * k))
+    for x, y, tall in grass:
+        for k in (-1, 0, 1):
+            blade(root, look, (x + 0.07 * k, y, 0), tall * (1 - 0.2 * abs(k)), 90 - 70 * k, wide=0.05)
+
+
 def site(root, look, cells):
     """Foundations: bare ground, string, the first blocks of wax."""
     slab_under(root, look, cells, top=mat('#A8743A', 0.8, bumps=(5, 0.7)), side=look.propolis)
@@ -314,9 +358,9 @@ def scaffold(root, look, which):
 
 def make(root, look, kind, rest):
     """Models it and returns its canvas."""
-    table = {'wall': wall, 'decoration': decoration, 'twig': twig, 'pebble': pebble, 'leaf': dead_leaf, 'site': site, 'gate': gate, 'plant': plant, 'scaffold': scaffold}
-    table[kind](root, look, int(rest) if kind in ('wall', 'site') else rest)
-    if kind == 'site':
+    table = {'wall': wall, 'decoration': decoration, 'twig': twig, 'pebble': pebble, 'leaf': dead_leaf, 'rock': rock, 'site': site, 'gate': gate, 'plant': plant, 'scaffold': scaffold}
+    table[kind](root, look, int(rest) if kind in ('wall', 'site', 'rock') else rest)
+    if kind in ('site', 'rock'):
         return CANVAS[int(rest)]
     if kind == 'scaffold':
         return CANVAS[int(rest.split('-')[0])]

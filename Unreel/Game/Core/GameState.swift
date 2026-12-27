@@ -147,12 +147,16 @@ struct Structure: Codable, Identifiable, Equatable {
     var cells: [Hex] { Balance.footprint(kind).map { $0 + at } }
 }
 
-/// A twig, pebble or leaf on the comb that builders can clear away.
+/// Something on the comb that builders can clear away: litter, or a rock too big for a bee to move.
 struct Obstacle: Codable, Identifiable, Equatable {
     var id = UUID()
-    /// 0 twig, 1 pebble, 2 leaf.
+    /// 0 twig, 1 pebble, 2 leaf, 3 rock, 4 boulder.
     var look: Int
+    /// The anchor cell; `cells` are the ones it covers.
     var at: Hex
+
+    var cells: [Hex] { Balance.obstacleFootprint(look).map { $0 + at } }
+    var isRock: Bool { look >= 3 }
 }
 
 /// Builders clearing an obstacle.
@@ -301,6 +305,8 @@ struct GameState: Codable, Equatable {
     /// Everything standing on the comb. Read it through `structures`.
     var placed: [Structure]?
     var obstacles: [Obstacle]?
+    /// The big rocks have been laid on this comb. Nil in saves from before there were any.
+    var rocksLaid: Bool?
     var clears: [Clearing]?
     var hiveName: String?
     /// Nil in saves from before the intro existed: those hives have nothing to be shown.
@@ -357,12 +363,13 @@ struct GameState: Codable, Equatable {
     var pollenWaiting: Double?
 
     /// A new hive: the four starting chambers stand in the middle of the comb, with
-    /// twigs, pebbles and leaves scattered further out, and the intro still to come.
+    /// rocks around them, twigs, pebbles and leaves further out, and the intro still to come.
     init(now: Date) {
         createdAt = now
         clock = now
         placed = Balance.startingStructures
         obstacles = Balance.startingObstacles
+        layRocks()
         intro = IntroProgress()
     }
 

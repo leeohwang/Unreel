@@ -121,6 +121,25 @@ enum Balance {
     static let clearSeconds: TimeInterval = 60
     static let clearPollen: Double = 5
 
+    /// The cells an obstacle covers. Twigs, pebbles and leaves (0 to 2) lie on one; a rock (3)
+    /// and a boulder (4) take as much room as a small and a middling chamber.
+    static func obstacleFootprint(_ look: Int) -> [Hex] {
+        switch look {
+        case 3: return footprint(.nectarCells)
+        case 4: return footprint(.honeyStores)
+        default: return [.zero]
+        }
+    }
+
+    /// What clearing an obstacle away costs, how long it takes one builder team, and the pollen under it.
+    static func clearing(_ look: Int) -> (honey: Double, seconds: TimeInterval, pollen: Double) {
+        switch look {
+        case 3: return (40, 5 * 60, 15)
+        case 4: return (80, 20 * 60, 30)
+        default: return (clearHoney, clearSeconds, clearPollen)
+        }
+    }
+
     /// What a new hive starts with.
     static var startingStructures: [Structure] {
         [Structure(kind: .queensChamber, level: 1, at: .zero),
@@ -159,6 +178,19 @@ enum Balance {
         }
         return out
     }
+
+    /// Big rocks lie closer in than the small litter, where the player sees them (and sees the bees
+    /// struggle with them) from the usual distance, but off the ground the first chambers need.
+    /// A hive gets the first `rockCount` of these that are free.
+    static let rockCount = 5
+    static let rockPlaces: [Obstacle] = [
+        Obstacle(look: 4, at: Hex(5, 3)), Obstacle(look: 4, at: Hex(-4, -4)), Obstacle(look: 3, at: Hex(-7, 4)),
+        Obstacle(look: 3, at: Hex(6, -5)), Obstacle(look: 3, at: Hex(8, -2)),
+        // For hives that have built on some of those.
+        Obstacle(look: 3, at: Hex(-8, 0)), Obstacle(look: 3, at: Hex(2, 7)), Obstacle(look: 3, at: Hex(2, -7)),
+        Obstacle(look: 3, at: Hex(-2, -6)), Obstacle(look: 3, at: Hex(-10, 5)), Obstacle(look: 3, at: Hex(5, 5)),
+        Obstacle(look: 3, at: Hex(9, -7)), Obstacle(look: 3, at: Hex(-9, -1)), Obstacle(look: 3, at: Hex(4, -10)),
+    ]
 
     /// Honey and build time to take `kind` to `level`. Level 1 is the first build.
     static func cost(_ kind: StructureKind, toLevel level: Int) -> (honey: Double, seconds: TimeInterval) {

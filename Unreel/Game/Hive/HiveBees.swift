@@ -66,6 +66,9 @@ extension HiveScene {
             return roles
         }
         add(.sentry(0))
+        // As long as something lies about that nobody has been sent to clear.
+        let hasRubbish = hive.twigs.contains { $0.progress == nil }
+        if hasRubbish { add(.heaver(0)) }
         let posts = hive.built(.guardPost)
         for post in posts { add(.lookout(post.id, 0)) }
         if hive.level(.ripeningGallery) > 0 {
@@ -78,6 +81,7 @@ extension HiveScene {
         if hive.level(.broodNursery) > 0 { add(.nurse(0)) }
         if isLarge {
             add(.sentry(1))
+            if hasRubbish { add(.heaver(1)) }
             if hive.level(.ripeningGallery) > 0 { add(.fanner(1)) }
             if hive.level(.broodNursery) > 0 { add(.nurse(1)) }
         }
@@ -230,7 +234,7 @@ extension HiveScene {
     /// The middle, half width and height of something builders work on.
     private func workplace(_ id: UUID) -> (middle: CGPoint, half: CGFloat, top: CGFloat)? {
         if let figure = figures[id] { return (figure.middle, HiveLayout.halfWidth(figure.kind), figure.node.topHeight) }
-        if let twig = twigs[id] { return (twig.node.position, 70, 24) }
+        if let twig = twigs[id] { return (twig.middle, twig.isRock ? twig.halfWidth : 70, twig.topHeight) }
         return nil
     }
 
@@ -270,6 +274,11 @@ extension HiveScene {
             return (CGPoint(x: p.x + shift * 5, y: p.y + shift * 2 - 6), 0, i % 2 == 0 ? 1 : -1)
         case .cluster(let i):
             return clusterSpot(i)
+        case .heaver(let i):
+            let spots = rockSpots()
+            guard !spots.isEmpty else { return post(.wander) }
+            let spot = spots[i % spots.count]
+            return (spot.point, isStill ? 0 : 9, spot.faces)
         }
     }
 
@@ -304,7 +313,7 @@ extension HiveScene {
         let x = part + CGFloat.random(in: -14...14)
         // Along the front edge of the base, so the bee is never behind the building.
         let y = -58 + max(0, abs(x) - 55)
-        let high = figures[id] == nil ? CGFloat.random(in: 4...14) : CGFloat.random(in: 12...max(20, max(site.top, 50) * 0.75 + 12))
+        let high = figures[id] == nil && twigs[id]?.isRock != true ? CGFloat.random(in: 4...14) : CGFloat.random(in: 12...max(20, max(site.top, 50) * 0.75 + 12))
         return (CGPoint(x: site.middle.x + x * k, y: site.middle.y + y * k), high)
     }
 
@@ -351,6 +360,9 @@ extension HiveScene {
                 }
             case .sentry:
                 startsOver = false
+            case .heaver:
+                // The side she works from is built up now. (Rocks that go: `rocksChanged`.)
+                startsOver = bee.target.map { target in !rockSpots().contains { $0.point == target } } ?? false
             }
             guard startsOver else { continue }
             if isStill { settle(bee) }
@@ -366,7 +378,7 @@ extension HiveScene {
     // MARK: Rounds
 
     /// Drops whatever the bee was doing and starts its job.
-    private func begin(_ bee: BeeNode) {
+    func begin(_ bee: BeeNode) {
         let isAppearing = bee.alpha < 1
         if !isStill { bee.target = nil }
         bee.route = []
@@ -395,6 +407,9 @@ extension HiveScene {
         case .carrier: ferry(bee)
         case .sleeper: sleep(bee)
         case .cluster: huddle(bee)
+        case .heaver:
+            // Every way to a rock is built up: she has time off.
+            if let steps = strain(bee) { carryOut(steps, by: bee) } else { wander(bee) }
         }
     }
 
@@ -630,9 +645,10 @@ extension HiveScene {
 
     /// A slow flight in soft curves around everything that stands in the way. Where there is no way
     /// around, over it. `altitude` is where it ends: on the ground at 0, otherwise she stays in the air.
-    private func drift(_ bee: BeeNode, from start: CGPoint? = nil, to end: CGPoint, altitude: CGFloat) -> [SKAction] {
+    /// `cell` is the last free one on the way, for an end that lies on something.
+    func drift(_ bee: BeeNode, from start: CGPoint? = nil, to end: CGPoint, altitude: CGFloat, by cell: Hex? = nil) -> [SKAction] {
         let start = start ?? bee.position
-        let from = HiveLayout.hex(at: start), to = HiveLayout.hex(at: end)
+        let from = HiveLayout.hex(at: start), to = cell ?? HiveLayout.hex(at: end)
         let cells = map.path(from: from, to: to)
         bee.route = cells ?? []
         // Each keeps a little to one side, so bees on the same path don't fly in one line.
@@ -641,7 +657,7 @@ extension HiveScene {
             let p = HiveLayout.point(cell)
             return CGPoint(x: p.x + side, y: p.y + ahead)
         }
-        return drift(bee, through: [start] + corners + [end], cruise: cells == nil ? 105 : max(altitude, CGFloat.random(in: 38...58)), altitude: altitude)
+        return drift(bee, through: [start] + corners + [end], cruise: cells == nil && distance(start, end) > HiveLayout.cellWidth * 1.5 ? 105 : max(altitude, CGFloat.random(in: 38...58)), altitude: altitude)
     }
 
     private func drift(_ bee: BeeNode, through points: [CGPoint], cruise: CGFloat, altitude: CGFloat) -> [SKAction] {

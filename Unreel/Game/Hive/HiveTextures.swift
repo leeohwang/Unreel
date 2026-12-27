@@ -23,6 +23,8 @@ import UIKit
 /// | structure-wall                                     | 1 cell  | 100 x 120 | 50, 36   |
 /// | structure-decoration                               | 1 cell  | 100 x 120 | 50, 36   |
 /// | hive-twig, hive-pebble, hive-leaf                  | 1 cell  | 100 x 120 | 50, 36   |
+/// | hive-rock-4 (boulder)                              | 4 cells | 220 x 290 | 110, 76  |
+/// | hive-rock-3 (rock)                                 | 3 cells | 200 x 270 | 100, 62  |
 /// | hive-site-7, hive-site-4, hive-site-3 (just begun) | as above| as above  | as above |
 /// | hive-scaffold-7-80 (cells, height in steps of 20)  | as above| as above  | as above |
 /// | hive-plant-0 to hive-plant-7                       | -       | 100 x 150 | 50, 6    |
@@ -58,8 +60,10 @@ enum HiveTextures {
     static let largeCanvas = Canvas(320, 350, foot: 80)
     static let smallCanvas = Canvas(100, 120, foot: 36)
 
-    static func canvas(_ kind: StructureKind) -> Canvas {
-        switch Balance.footprint(kind).count {
+    static func canvas(_ kind: StructureKind) -> Canvas { canvas(cells: Balance.footprint(kind).count) }
+
+    static func canvas(cells: Int) -> Canvas {
+        switch cells {
         case 7: return largeCanvas
         case 4: return Canvas(220, 290, foot: 76)
         case 3: return Canvas(200, 270, foot: 62)
@@ -144,13 +148,15 @@ enum HiveTextures {
     }
 
     static func obstacle(_ look: Int) -> SKTexture {
-        cached(obstacleName(look)) { onCanvas(smallCanvas) { $0.obstacle(look) } }
+        cached(obstacleName(look)) { onCanvas(canvas(cells: Balance.obstacleFootprint(look).count)) { $0.obstacle(look) } }
     }
 
     static func obstaclePicture(_ look: Int) -> UIImage {
         let name = obstacleName(look)
         if let ready = pictures[name] { return ready }
-        let image = UIImage(named: name) ?? onCanvas(smallCanvas) { $0.obstacle(look) }
+        let space = canvas(cells: Balance.obstacleFootprint(look).count)
+        var image = UIImage(named: name) ?? onCanvas(space) { $0.obstacle(look) }
+        if look >= 3 { image = small(trimmed(image, on: space, top: HiveStructureArt.obstacleHeight(look))) }
         pictures[name] = image
         return image
     }
@@ -159,6 +165,8 @@ enum HiveTextures {
         switch look {
         case 0: return "hive-twig"
         case 1: return "hive-pebble"
+        case 3: return "hive-rock-3"
+        case 4: return "hive-rock-4"
         default: return "hive-leaf"
         }
     }
@@ -272,6 +280,8 @@ enum HiveTextures {
     static func bee(_ look: BeeLook, asleep: Bool = false) -> SKTexture {
         character(asleep ? look.asleepImageName : look.bodyImageName)
     }
+    /// The Undertaker at a rock: her hands over her head, or coming down on it.
+    static func undertaker(_ pose: BeeNode.RockPose) -> SKTexture { character("bee-undertaker-\(pose.rawValue)") }
     static let waspWingRoot = CGPoint(x: 0.414, y: 0.511)
     static var wasp: SKTexture { character("wasp-body") }
     static var waspWings: SKTexture { character("wasp-wings") }
