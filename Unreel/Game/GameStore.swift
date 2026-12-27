@@ -12,6 +12,15 @@ final class GameStore: ObservableObject {
     @Published private(set) var state: GameState
     /// Set when a new day's morning report is ready; the shell shows it and clears it.
     @Published var report: MorningReport?
+    /// Set after a few hours away, when there is no morning report: what happened meanwhile.
+    /// The shell shows it; `closeNews()` clears it.
+    @Published private(set) var away: AwayNews?
+    /// The same while it isn't settled yet whether the morning report takes its place.
+    @Published private var awayPending: AwayNews?
+    /// How many of `events` the welcome back has told already, so they need no message of their own.
+    private(set) var toldEvents = 0
+    /// Calls of `appBecameActive()` that are still running.
+    private var openings = 0
     /// The latest things that happened (builds done, foragers back), newest last.
     /// Screens may show them and call `clearEvents()`.
     @Published private(set) var events: [GameEvent] = []
@@ -43,6 +52,7 @@ final class GameStore: ObservableObject {
     func refresh(now: Date = Date()) {
         let before = state
         let new = state.advance(to: now, lockOnSince: LockStore.lockedSince)
+        if let news = state.awayNews(since: before, events: new, now: now) { awayPending = news }
         // The hive only counts as left alone while nobody has it open (Winter.swift).
         state.noteOpened(now: now)
         state.prepareDay(now: now)
@@ -56,7 +66,10 @@ final class GameStore: ObservableObject {
         if !new.isEmpty { GameAlerts.sync(state.plannedAlerts(now: now)) }
     }
 
-    func clearEvents() { events.removeAll() }
+    func clearEvents() {
+        events.removeAll()
+        toldEvents = 0
+    }
 
     /// Runs one change to the game: brings the hive up to now, applies `body`, saves,
     /// and reschedules notifications. Every screen action goes through here.
@@ -196,6 +209,11 @@ final class GameStore: ObservableObject {
     /// When the app opens: wakes the hive if a new day has started (reading last
     /// night's sleep from Apple Health when allowed) and checks the things the phone can confirm.
     func appBecameActive() async {
+        openings += 1
+        defer {
+            openings -= 1
+            settleAwayNews()
+        }
         refresh()
         // The morning report waits until the intro is over, and until a wintering hive is woken.
         guard state.introDone, !state.isWintering else { return }
@@ -217,6 +235,40 @@ final class GameStore: ObservableObject {
             act(now: now) { $0.setVigor(from: sleep, now: $1); $0.noteNight(sleep, now: $1) }
         }
         await confirmMeasuredTasks(now: now)
+    }
+
+    // MARK: News on coming back
+
+    /// The morning report or the welcome back shows, or is about to. Everything else that
+    /// opens by itself waits for this to be false.
+    var hasNews: Bool { report != nil || away != nil || awayPending != nil }
+
+    /// Coming back from hours in Instagram, inside the app, is a return to the hive too.
+    /// Call it after `refresh()` while the game shows.
+    func openNewsIfWaiting() {
+        guard awayPending != nil, openings == 0 else { return }
+        Task { await appBecameActive() }
+    }
+
+    /// Shows the welcome back, unless the morning report has the floor or nothing happened.
+    private func settleAwayNews() {
+        guard let news = awayPending else { return }
+        awayPending = nil
+        // The morning report counts all of this too.
+        if report != nil { toldEvents = events.count }
+        guard report == nil, !state.isWintering, state.focus == nil,
+              !news.isEmpty || state.raidToShow != nil || state.goalToShow != nil else { return }
+        away = news
+        toldEvents = events.count
+    }
+
+    /// Closes the morning report or the welcome back. Both have told of a raid and of a met
+    /// goal, so those don't open screens of their own, unless the player wants to watch the raid.
+    func closeNews(watchingRaid: Bool = false) {
+        if state.goalToShow != nil { markGoalSeen() }
+        if !watchingRaid, state.raidToShow != nil { markRaidSeen() }
+        away = nil
+        report = nil
     }
 
     /// Checks right away whether the phone can already confirm a measured task (after adding one).
@@ -277,6 +329,8 @@ final class GameStore: ObservableObject {
     func debugReset() {
         state = GameState(now: Date())
         report = nil
+        away = nil
+        awayPending = nil
         save()
     }
     #endif

@@ -37,7 +37,7 @@ final class FirstWeekDirector: ObservableObject {
               HuneeTips.shared.showing == nil,
               // A raid that just landed, a goal just met and the morning report go first.
               state.raidToShow == nil, !(state.week?.goal.map { $0.isMet && !$0.metSeen } ?? false),
-              game.report == nil, !state.morningReportDue(now: Date()),
+              !game.hasNews, !state.morningReportDue(now: Date()),
               Shell.shared.tab == .hive, !Shell.shared.showInstagram,
               UIApplication.shared.applicationState == .active,
               guide.placement == nil, guide.openSheet == nil, !guide.isRearranging,
