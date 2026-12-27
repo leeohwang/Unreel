@@ -267,7 +267,7 @@ extension HiveScene {
             return (clearSpot(in: map.strollCells, for: nil).point, isStill ? 0 : 42, Bool.random() ? 1 : -1)
         case .builder(let id, let i):
             let spot = workSpot(on: id, i)
-            return (spot.point, spot.altitude, (workplace(id)?.middle.x ?? spot.point.x) - spot.point.x)
+            return (spot.point, isStill ? 0 : spot.altitude, (workplace(id)?.middle.x ?? spot.point.x) - spot.point.x)
         case .sentry(let i):
             let gate = gatePoint
             return (CGPoint(x: gate.x + (i == 0 ? -46 : 46), y: gate.y - 34 - CGFloat(i) * 12), isStill ? 0 : 30, i == 0 ? 1 : -1)
@@ -329,15 +329,17 @@ extension HiveScene {
     private func workSpot(on id: UUID, _ index: Int) -> (point: CGPoint, altitude: CGFloat) {
         guard let site = workplace(id) else { return (gatePoint, 0) }
         let k = site.half / 110
+        let isSmall = figures[id] == nil && twigs[id]?.isBig != true
         // Each builder has its own part of the site: the middle, the left or the right.
-        let part: CGFloat = [0, -68, 68][index % 3]
-        let x = part + CGFloat.random(in: -14...14)
+        // At least a bee's width apart, or they would hide the site and each other.
+        let aside = isSmall ? 68 * k : max(92, 68 * k)
+        let part: CGFloat = [0, -aside, aside][index % 3]
+        let x = part + CGFloat.random(in: -14...14) * k
         // Along the front edge of the base, so the bee is never behind the building.
-        let y = -58 + max(0, abs(x) - 55)
-        let high = figures[id] == nil && twigs[id]?.isBig != true ? CGFloat.random(in: 4...14) : CGFloat.random(in: 12...max(20, max(site.top, 50) * 0.75 + 12))
-        // Side by side at a rock, which is narrower than three builders at a building's scale.
-        let spread = twigs[id]?.isBig == true ? max(k, 1) : k
-        return (CGPoint(x: site.middle.x + x * spread, y: site.middle.y + y * k), high)
+        let y = -58 + max(0, min(abs(x) / k, 90) - 55)
+        // Not so high that the mallet comes down on air above the scaffolding.
+        let high = isSmall ? CGFloat.random(in: 4...14) : CGFloat.random(in: 12...max(20, max(site.top, 50) * 0.35 + 12))
+        return (CGPoint(x: site.middle.x + x, y: site.middle.y + y * k), high)
     }
 
     private func jitter(_ p: CGPoint, _ reach: CGFloat) -> CGPoint {
@@ -463,7 +465,14 @@ extension HiveScene {
 
     /// Open comb around the Queen's Chamber, where the player looks first.
     private var idleCells: [Hex] {
-        let near = map.strollCells.filter { (2...5).contains($0.distance(to: Hex(0, 0))) }
+        // Never at a rock or a ruin, or she would seem to be after it herself.
+        let big = twigs.values.filter(\.isBig).flatMap(\.cells)
+        // Nor right behind a chamber, which would hide her.
+        let ahead = [Hex(0, 1), Hex(-1, 1), Hex(-1, 2)]
+        let near = map.strollCells.filter { cell in
+            (2...4).contains(cell.distance(to: Hex(0, 0))) && !big.contains { $0.distance(to: cell) <= 2 }
+                && !ahead.contains { map.structure(on: cell + $0) != nil }
+        }
         return near.isEmpty ? map.strollCells : near
     }
 
@@ -477,11 +486,7 @@ extension HiveScene {
         for _ in 0..<Int.random(in: 2...4) {
             let toward = side
             steps.append(pause(0.9, 1.8))
-            // Not on a slow flight any more, or the curve would turn her back.
-            steps.append(SKAction.run { [weak bee] in
-                bee?.set(.flying)
-                bee?.face(toward)
-            })
+            steps.append(SKAction.run { [weak bee] in bee?.turn(toward) })
             side = -side
         }
         steps.append(pause(0.8, 1.6))

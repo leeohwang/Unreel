@@ -152,6 +152,13 @@ final class BeeNode: SKNode {
         if motion == .flying { picture.zRotation = -0.14 * facing }
     }
 
+    /// Turns in mid-air as smoothly as on a slow flight, without starting her hovering over.
+    func turn(_ dx: CGFloat) {
+        guard abs(dx) > 1 else { return }
+        facing = dx < 0 ? -1 : 1
+        picture.run(SKAction.scaleX(to: facing, duration: 0.16), withKey: "turn")
+    }
+
     /// Every frame: the shadow fades as she climbs, and on a slow flight she turns and leans with the curve.
     func followFlight(_ seconds: CGFloat) {
         let high = min(max(lift.position.y, 0), 130) / 130
