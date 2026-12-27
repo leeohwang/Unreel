@@ -1,17 +1,17 @@
 import SpriteKit
 
-/// The Undertakers at the rocks, and a Builder at the ruins. Hauling rubbish out is an Undertaker's job, but a rock is too
-/// big for her: she flies up to it, beats at it with her hands, gets nowhere and tries another.
-/// A Builder does the same with her hammer at an old chamber in ruins.
-/// Nothing comes of it in the game. It points the player to what only they can have cleared away.
+/// The Undertakers at the rocks and ruins. Hauling rubbish out is an Undertaker's job, but these are too
+/// big for her: she flies up to one, beats at it with her hands, gets nowhere and tries another.
+/// Nothing comes of it in the game. It points the player to what only they can have cleared away or repaired,
+/// while the Builders who could do it fly about with nothing to do (`offDuty` in HiveBees.swift).
 extension HiveScene {
     /// How far to the side of a thing's middle she hovers, so that her hands reach it.
     private static func reach(_ figure: TwigFigure) -> CGFloat {
         switch figure.look {
         case 3: return 74
         case 4: return 90
-        case 5: return 100
-        case 6: return 84
+        case 5: return 90
+        case 6: return 74
         default: return 46
         }
     }
@@ -25,10 +25,12 @@ extension HiveScene {
         var faces: CGFloat
     }
 
-    /// The things nobody is working on yet that are for a bee of this role: ruins for a Builder,
-    /// everything else for an Undertaker, big rocks first. Each with its best side.
+    /// The things nobody is working on yet, big ones first, each with its best side. The second Undertaker
+    /// keeps to the ruins and the first to everything else, as long as there are both.
     func rockSpots(for role: BeeNode.Role) -> [RockSpot] {
-        let waiting = (snapshot?.twigs ?? []).filter { $0.progress == nil && $0.isRuin == (role == .mender) }
+        let all = (snapshot?.twigs ?? []).filter { $0.progress == nil }
+        let own = all.filter { $0.isRuin == (role == .heaver(1)) }
+        let waiting = own.isEmpty ? all : own
         return (waiting.filter(\.isBig) + waiting.filter { !$0.isBig }).compactMap { twig in
             guard let figure = twigs[twig.id] else { return nil }
             let middle = figure.middle
@@ -70,9 +72,8 @@ extension HiveScene {
         let away = HiveLayout.point(spot.cell)
         // Low, with her hands at the height of the rock.
         let low: CGFloat = 9
-        // Where her hands or her mallet end up.
-        let arm = bee.role == .mender ? CGPoint(x: 41, y: 30) : CGPoint(x: 30, y: 37)
-        let hit = CGPoint(x: spot.point.x + spot.faces * arm.x, y: spot.point.y + arm.y)
+        // Where her hands end up.
+        let hit = CGPoint(x: spot.point.x + spot.faces * 30, y: spot.point.y + 37)
         var steps = drift(bee, to: spot.point, altitude: low, by: spot.cell)
         for round in 0..<2 {
             steps.append(SKAction.run { [weak bee] in
@@ -138,11 +139,7 @@ extension HiveScene {
     func rocksChanged() {
         let waiting = Set((snapshot?.twigs ?? []).filter { $0.progress == nil }.map(\.id))
         for bee in bees where !bee.isBusy {
-            switch bee.role {
-            case .heaver, .mender: break
-            default: continue
-            }
-            guard let rock = bee.rock, !waiting.contains(rock) else { continue }
+            guard case .heaver = bee.role, let rock = bee.rock, !waiting.contains(rock) else { continue }
             begin(bee)
         }
     }

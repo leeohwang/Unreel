@@ -45,6 +45,8 @@ struct HiveSnapshot: Equatable {
     var isWintering = false
     /// How many bees have each job. Off duty, they are dressed for it.
     var trades: [BeeRole: Int] = [:]
+    /// Builder teams with nothing to do.
+    var freeBuilders = 0
     /// What waits on the comb to be collected.
     var harvests: [Waiting] = []
 

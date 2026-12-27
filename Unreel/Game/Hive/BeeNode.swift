@@ -18,17 +18,17 @@ final class BeeNode: SKNode {
         case sleeper(Int)
         /// In the winter cluster around the queen.
         case cluster(Int)
-        /// Struggling with a rock that only the player can have cleared (HiveRocks.swift).
+        /// Struggling with a rock or a ruin that only the player can send builders to (HiveRocks.swift).
         case heaver(Int)
-        /// A Builder hammering at a ruin that only the player can have repaired.
-        case mender
+        /// A Builder of a team that has nothing to do.
+        case offDuty(Int)
     }
 
     enum Motion {
         case still, walking, flying, fanning, asleep, shivering
     }
 
-    /// Bare hands at a rock, or the mallet at a ruin.
+    /// Bare hands at a rock or a ruin, or the mallet at a building site.
     enum RockPose: String {
         case windup, swing
     }
@@ -97,13 +97,15 @@ final class BeeNode: SKNode {
     var look: BeeLook {
         if isQueen { return .queen }
         switch role {
-        case .builder, .mender: return .builder
+        case .builder, .offDuty: return .builder
         case .sentry, .lookout: return .guardBee
         case .nurse: return .nurse
         case .fanner: return .fanner
         case .carrier: return .receiver
         case .heaver: return .undertaker
-        case .wander, .sleeper, .cluster: return trade
+        // A Builder in the air without work means that a team is free, so nobody else goes about as one.
+        case .wander: return trade == .builder ? .forager : trade
+        case .sleeper, .cluster: return trade
         }
     }
 
@@ -235,18 +237,9 @@ final class BeeNode: SKNode {
         }
     }
 
-    /// A short pat with the head and front legs, for building.
-    func pat() {
-        let dip = SKAction.sequence([
-            SKAction.rotate(toAngle: -0.28 * facing, duration: 0.09),
-            SKAction.rotate(toAngle: 0, duration: 0.12),
-        ])
-        picture.run(dip)
-    }
-
     static let strikeTime: TimeInterval = 0.62
 
-    /// The Undertaker: both hands up high, then down on the rock with all her weight. A Builder does it with the hammer.
+    /// The Undertaker: both hands up high, then down on the rock with all her weight. A Builder at work does it with the mallet.
     func strike(onHit: @escaping () -> Void) {
         func show(_ next: RockPose) -> SKAction {
             SKAction.run { [weak self] in

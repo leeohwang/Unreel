@@ -29,4 +29,4 @@ roots and feet in `HiveTextures.swift` have to change with them.
 
 The Undertaker has two more pictures, `undertaker-windup` and `undertaker-swing`: bare hands at a rock
 (`AT_ROCK` in cast.py). Render them again whenever the Undertaker changes,
-and `builder-swing`, her mallet down on a ruin, whenever the Builder does.
+and `builder-swing`, a Builder's mallet down on what she builds, whenever the Builder does.

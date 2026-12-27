@@ -296,8 +296,8 @@ enum HiveTextures {
     static func bee(_ look: BeeLook, asleep: Bool = false) -> SKTexture {
         character(asleep ? look.asleepImageName : look.bodyImageName)
     }
-    /// Striking at a rock or a ruin. The Undertaker's bare hands go up and come down; the Builder's
-    /// usual picture has the mallet up already. Nobody else does it.
+    /// Striking: the Undertaker's bare hands at a rock or a ruin go up and come down; the Builder's
+    /// usual picture has the mallet up already, for when she is at work. Nobody else does it.
     static func striking(_ look: BeeLook, _ pose: BeeNode.RockPose) -> SKTexture? {
         switch (look, pose) {
         case (.undertaker, _), (.builder, .swing): return character("\(look.imageName)-\(pose.rawValue)")
