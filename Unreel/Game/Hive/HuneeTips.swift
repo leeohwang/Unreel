@@ -47,8 +47,8 @@ final class HuneeTips: ObservableObject {
         HuneeTipScript.text(feature) != nil && !hasExplained(feature) && showing == nil
             && GameStore.shared.state.introDone && IntroDirector.shared.mode == .off
             && !FirstWeekDirector.shared.isReading
-            // The morning report has the screen to itself.
-            && GameStore.shared.report == nil
+            // The morning report and the welcome back have the screen to themselves.
+            && !GameStore.shared.hasNews
     }
 
     /// The player opened `feature`. Returns whether Hunee speaks; `then` runs when the bubble is closed.

@@ -5,107 +5,11 @@ enum BeeLoad: String {
     case nectar, honey, wax
 }
 
-/// Placeholder bees, seen from the side and facing right.
-struct HiveBeeArt {
+/// Placeholder drops of nectar and honey, and flakes of wax.
+struct HiveLoadArt {
     let brush: HiveBrush
 
-    func worker() { bee(abdomen: CGRect(x: 4, y: 15, width: 23, height: 15), headX: 35) }
-
-    func queen() {
-        bee(abdomen: CGRect(x: 3, y: 15, width: 37, height: 15), headX: 48)
-        // A drop of royal jelly on her forehead instead of a crown.
-        brush.fill(brush.oval(CGPoint(x: 48, y: 13), 7, 7), .violet.lighter(0.2))
-        brush.stroke(brush.oval(CGPoint(x: 48, y: 13), 7, 7), .violet.darker(0.4), 1)
-    }
-
-    private func bee(abdomen: CGRect, headX: CGFloat) {
-        let ink = HiveInk.ink
-        // Legs.
-        for x in [headX - 13, headX - 8, headX - 3] {
-            brush.line(CGPoint(x: x, y: 26), CGPoint(x: x - 1.5, y: 33), ink, 1.8)
-        }
-        // Striped abdomen.
-        let body = CGPath(ellipseIn: abdomen, transform: nil)
-        brush.shade(body, HiveInk(1.0, 0.82, 0.30), HiveInk(0.93, 0.58, 0.10))
-        brush.cg.saveGState()
-        brush.cg.addPath(body)
-        brush.cg.clip()
-        var x = abdomen.minX + 3
-        while x < abdomen.maxX - 4 {
-            brush.fill(CGPath(rect: CGRect(x: x, y: abdomen.minY, width: 3.8, height: abdomen.height), transform: nil), ink)
-            x += 8
-        }
-        brush.fill(brush.oval(CGPoint(x: abdomen.midX, y: abdomen.minY + 3), abdomen.width * 0.6, 3.5), HiveInk(1, 1, 1, 0.35))
-        brush.cg.restoreGState()
-        brush.stroke(body, ink, 1.4)
-        // Fuzzy collar.
-        let collar = brush.oval(CGPoint(x: headX - 8, y: 21), 14, 14)
-        brush.shade(collar, HiveInk(1.0, 0.90, 0.58), HiveInk(0.90, 0.68, 0.30))
-        brush.stroke(collar, ink.alpha(0.8), 1.2)
-        // Head, eye and feelers.
-        for tip in [CGPoint(x: headX + 4, y: 7), CGPoint(x: headX + 8, y: 9)] {
-            let feeler = CGMutablePath()
-            feeler.move(to: CGPoint(x: headX + 1, y: 15))
-            feeler.addQuadCurve(to: tip, control: CGPoint(x: headX + 1, y: 9))
-            brush.stroke(feeler, ink, 1.4)
-            brush.fill(brush.oval(tip, 3, 3), ink)
-        }
-        brush.fill(brush.oval(CGPoint(x: headX, y: 20), 13, 13), ink.lighter(0.08))
-        brush.fill(brush.oval(CGPoint(x: headX + 2.5, y: 19), 5, 6), HiveInk(1, 1, 1))
-        brush.fill(brush.oval(CGPoint(x: headX + 3.5, y: 19.5), 2.6, 3.4), HiveInk(0.08, 0.05, 0.03))
-    }
-
-    /// A wasp: longer and darker than a bee, with a narrow waist, amber bands and a sting.
-    func wasp() {
-        let dark = HiveInk(0.16, 0.10, 0.09), band = HiveInk(0.98, 0.56, 0.12)
-        for x in [CGFloat(38), 43, 48] { brush.line(CGPoint(x: x, y: 25), CGPoint(x: x - 5, y: 35), dark, 1.6) }
-        // The tapering abdomen, ending in the sting.
-        let body = CGMutablePath()
-        body.move(to: CGPoint(x: 31, y: 20))
-        body.addCurve(to: CGPoint(x: 1, y: 30), control1: CGPoint(x: 24, y: 8), control2: CGPoint(x: 8, y: 15))
-        body.addCurve(to: CGPoint(x: 31, y: 20), control1: CGPoint(x: 12, y: 33), control2: CGPoint(x: 27, y: 31))
-        body.closeSubpath()
-        brush.shade(body, dark.lighter(0.12), dark)
-        brush.cg.saveGState()
-        brush.cg.addPath(body)
-        brush.cg.clip()
-        for x in [CGFloat(8), 15.5, 23] {
-            brush.line(CGPoint(x: x + 1, y: 8), CGPoint(x: x - 2, y: 34), band, 3)
-        }
-        brush.cg.restoreGState()
-        brush.stroke(body, dark, 1.5)
-        // The waist, the chest and the head.
-        brush.line(CGPoint(x: 30, y: 20), CGPoint(x: 37, y: 20), dark, 2.6)
-        let chest = brush.oval(CGPoint(x: 42, y: 20), 14, 12)
-        brush.shade(chest, dark.lighter(0.25), dark)
-        brush.line(CGPoint(x: 39, y: 15.5), CGPoint(x: 45, y: 15.5), band, 2)
-        for tip in [CGPoint(x: 59, y: 6), CGPoint(x: 62, y: 10)] {
-            let feeler = CGMutablePath()
-            feeler.move(to: CGPoint(x: 54, y: 15))
-            feeler.addQuadCurve(to: tip, control: CGPoint(x: 54, y: 8))
-            brush.stroke(feeler, dark, 1.4)
-        }
-        let head = brush.oval(CGPoint(x: 54, y: 20), 11, 12)
-        brush.fill(head, band)
-        brush.stroke(head, dark, 1.6)
-        // A slanted, cross eye.
-        brush.fill(brush.oval(CGPoint(x: 56, y: 19.5), 5, 6), HiveInk(1, 1, 1))
-        brush.fill(brush.oval(CGPoint(x: 57, y: 20.3), 2.6, 3.2), dark)
-        brush.line(CGPoint(x: 52, y: 15.5), CGPoint(x: 59, y: 18), dark, 1.8)
-    }
-
-    func wing() {
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: 9, y: 23))
-        path.addCurve(to: CGPoint(x: 9, y: 1), control1: CGPoint(x: 0, y: 16), control2: CGPoint(x: -1, y: 2))
-        path.addCurve(to: CGPoint(x: 9, y: 23), control1: CGPoint(x: 19, y: 2), control2: CGPoint(x: 18, y: 16))
-        path.closeSubpath()
-        brush.fill(path, HiveInk(0.93, 0.98, 1, 0.82))
-        brush.stroke(path, HiveInk(0.35, 0.40, 0.50, 0.7), 1)
-        brush.line(CGPoint(x: 9, y: 21), CGPoint(x: 9, y: 7), HiveInk(0.35, 0.40, 0.50, 0.35), 0.8)
-    }
-
-    func load(_ load: BeeLoad) {
+    func draw(_ load: BeeLoad) {
         if load == .wax {
             let flake = HiveLayout.hexPath(center: CGPoint(x: 8, y: 9), radius: 7)
             brush.shade(flake, .paleWax.lighter(0.4), .wax)

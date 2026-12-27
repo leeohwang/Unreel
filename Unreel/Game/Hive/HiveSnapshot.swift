@@ -37,6 +37,8 @@ struct HiveSnapshot: Equatable {
     var reduceMotion: Bool
     /// The hive is in its winter cluster.
     var isWintering = false
+    /// How many bees have each job. Off duty, they are dressed for it.
+    var trades: [BeeRole: Int] = [:]
     /// What waits on the comb to be collected.
     var harvests: [Waiting] = []
 

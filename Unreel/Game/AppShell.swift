@@ -101,7 +101,7 @@ struct AppShell: View {
             }
             .tint(Art.Resource.honey.color)
             // While the intro dims the hive, VoiceOver stays with the intro.
-            .accessibilityHidden(intro.coversHive || isWinterInFront || firstWeek.isReading)
+            .accessibilityHidden(intro.coversHive || isWinterInFront || welcomeBack != nil || firstWeek.isReading)
             .allowsHitTesting(!isWinterInFront)
 
             // Under the tabs, so Instagram stays in reach.
@@ -116,10 +116,16 @@ struct AppShell: View {
                     .padding(.bottom, 6)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .ignoresSafeArea(.keyboard)
-                    .accessibilityHidden(intro.coversHive || firstWeek.isReading)
+                    .accessibilityHidden(intro.coversHive || welcomeBack != nil || firstWeek.isReading)
             }
 
             if let wake = game.state.winterWakeToShow { WinterWakeCard(wake: wake) }
+
+            // Back after a few hours. On a day's first visit the morning report tells the news instead.
+            if let news = welcomeBack {
+                WelcomeBackView(news: news)
+                    .transition(.opacity)
+            }
 
             // The first-run intro. Its arrows are in a window of their own (IntroWindow).
             IntroOverlay()
@@ -136,6 +142,7 @@ struct AppShell: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: shell.showInstagram)
+        .animation(.easeOut(duration: 0.2), value: welcomeBack != nil)
         .onChange(of: shell.showInstagram) { _, showing in
             if showing { instagramLoaded = true }
             Orientation.set(forInstagram: showing)
@@ -144,9 +151,9 @@ struct AppShell: View {
             if old == .today { tips.left(.today) } else if old == .journal { tips.left(.journal) }
             if new == .today { tips.opened(.today) } else if new == .journal { tips.opened(.journal) }
         }
-        // The morning report takes the screen from one of Hunee's boxes.
-        .onChange(of: game.report?.day) { _, day in
-            if day != nil { tips.close() }
+        // The morning report and the welcome back take the screen from one of Hunee's boxes.
+        .onChange(of: game.hasNews) { _, hasNews in
+            if hasNews { tips.close() }
         }
         // A notification or the shield's button asked for a page on Instagram.
         .onChange(of: deepLink.pendingPath) { _, path in
@@ -165,6 +172,7 @@ struct AppShell: View {
         .onReceive(tick) { _ in
             if scenePhase == .active, !shell.showInstagram {
                 game.refresh()
+                game.openNewsIfWaiting()
                 firstWeek.showIfDue()
             }
         }
@@ -197,7 +205,15 @@ struct AppShell: View {
 
     /// The morning report waits for the screen to turn and for the welcome back from winter.
     private var morningReport: Binding<MorningReport?> {
-        Binding(get: { isWinterInFront || !shell.hasTurned ? nil : game.report }, set: { game.report = $0 })
+        Binding(get: { isWinterInFront || !shell.hasTurned ? nil : game.report }, set: { new in
+            // Already closed when the player went to watch the raid. The sheet also goes away while
+            // the screen turns: that isn't the player closing it, so it comes back after the turn.
+            if new == nil, game.report != nil, shell.hasTurned, !isWinterInFront { game.closeNews() }
+        })
+    }
+
+    private var welcomeBack: AwayNews? {
+        isWinterInFront || !shell.hasTurned || game.report != nil ? nil : game.away
     }
 
     /// During the intro there is only the hive. The tabs also make way for the keyboard
@@ -209,7 +225,7 @@ struct AppShell: View {
     /// Arrows over the tabs never opened: once the intro is over, and not while someone is talking.
     private var showsTabArrows: Bool {
         game.state.introDone && intro.mode == .off && !firstWeek.isReading && tips.showing == nil
-            && !isWinterInFront && game.report == nil
+            && !isWinterInFront && !game.hasNews
             && !(shell.tab == .hive && (guide.tabArrowsWait || guide.isRaidPlaying || game.state.firstWeekLesson != nil))
     }
 

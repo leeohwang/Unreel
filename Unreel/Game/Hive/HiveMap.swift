@@ -79,11 +79,13 @@ final class HiveMap {
         }
         let heart = blocks.first { $0.kind == .queensChamber }?.at ?? .zero
         let free = HiveMap.allCells.filter { !taken.contains($0) && !doorCells.contains($0) && $0.distance(to: Balance.gate) > 1 }
-        sleepCells = Array(free.sorted {
+        let nearest = Array(free.sorted {
             let a = $0.distance(to: heart), b = $1.distance(to: heart)
             // Within a ring, the front comes first, where nothing hides a sleeping bee.
             return a != b ? a < b : ($0.r != $1.r ? $0.r > $1.r : $0.q < $1.q)
-        }.prefix(48))
+        }.prefix(96))
+        // Every other one first, so the sleepers have room around them.
+        sleepCells = nearest.indices.filter { $0 % 2 == 0 }.map { nearest[$0] } + nearest.indices.filter { $0 % 2 == 1 }.map { nearest[$0] }
     }
 
     static func isComb(_ hex: Hex) -> Bool { hex.distance(to: .zero) <= Balance.combRadius }

@@ -168,7 +168,7 @@ struct DanceFloor: View {
         let pose = path.pose(at: time)
         return ZStack {
             trail(at: time)
-            DancerIcon(size: side * 0.15)
+            DancerIcon(size: side * 0.22)
                 .rotationEffect(.degrees(pose.heading))
                 .position(x: pose.point.x * side, y: pose.point.y * side)
         }
@@ -264,50 +264,11 @@ private struct CombBackdrop: View {
     }
 }
 
-/// A bee seen from above, facing up, so she looks right whichever way she turns.
+/// The scout seen from above, facing up, so she looks right whichever way she turns.
 private struct DancerIcon: View {
     let size: CGFloat
-    private static let imageName = "bee-dancer"
 
     var body: some View {
-        picture.frame(width: size, height: size)
-    }
-
-    @ViewBuilder
-    private var picture: some View {
-        if Art.hasImage(DancerIcon.imageName) {
-            Image(DancerIcon.imageName).resizable().scaledToFit()
-        } else {
-            drawing
-        }
-    }
-
-    private var drawing: some View {
-        Canvas { context, area in
-            // Drawn on a 24 x 24 grid.
-            context.scaleBy(x: area.width / 24, y: area.height / 24)
-            let ink = GraphicsContext.Shading.color(Art.ink)
-            let abdomen = Path(ellipseIn: CGRect(x: 7.5, y: 10, width: 9, height: 13.5))
-            context.fill(abdomen, with: .color(Color(red: 1, green: 0.76, blue: 0.2)))
-            var stripes = context
-            stripes.clip(to: abdomen)
-            for y in [CGFloat(13.5), 17.5, 21.5] {
-                stripes.fill(Path(CGRect(x: 6, y: y, width: 12, height: 2)), with: ink)
-            }
-            context.stroke(abdomen, with: ink, lineWidth: 1)
-            let chest = Path(ellipseIn: CGRect(x: 8, y: 5.5, width: 8, height: 7))
-            context.fill(chest, with: .color(Color(red: 0.96, green: 0.80, blue: 0.45)))
-            context.stroke(chest, with: ink, lineWidth: 1)
-            context.fill(Path(ellipseIn: CGRect(x: 8.8, y: 1.5, width: 6.4, height: 5)), with: ink)
-            // Wings, folded back and out to the sides.
-            for lean in [Double(40), -40] {
-                var wing = context
-                wing.translateBy(x: 12, y: 9)
-                wing.rotate(by: .degrees(lean))
-                let shape = Path(ellipseIn: CGRect(x: -2.6, y: 0.5, width: 5.2, height: 11.5))
-                wing.fill(shape, with: .color(Color(red: 0.86, green: 0.94, blue: 1).opacity(0.75)))
-                wing.stroke(shape, with: ink, lineWidth: 0.7)
-            }
-        }
+        Image("bee-dancer").resizable().scaledToFit().frame(width: size, height: size)
     }
 }

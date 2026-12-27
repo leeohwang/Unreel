@@ -163,7 +163,7 @@ final class HiveScene: SKScene {
         let dt = min(max(currentTime - lastTime, 0), 0.1)
         lastTime = currentTime
         moveCamera(dt)
-        updateBees()
+        updateBees(dt)
         if let onFirstFrame {
             self.onFirstFrame = nil
             // Once this frame has been drawn.
@@ -251,6 +251,7 @@ final class HiveScene: SKScene {
             // Everyone starts over at the new speed.
             restartBees()
         }
+        if let old, Set(old.trades.keys) != Set(new.trades.keys) { tradesChanged() }
         showQueen()
         showBubbles(new, animated: old != nil)
         needsRoster = true

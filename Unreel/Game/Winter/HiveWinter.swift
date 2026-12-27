@@ -77,8 +77,11 @@ extension HiveScene {
     /// The cluster hugs the front of the Queen's Chamber in rings, each smaller and higher
     /// than the one below. Together they hold every bee the scene ever shows.
     private static let clusterRings: [(count: Int, width: CGFloat, depth: CGFloat)] = [
-        (14, 108, 64), (10, 90, 54), (8, 68, 44), (6, 44, 34),
+        (12, 156, 88), (10, 126, 68), (9, 94, 48), (7, 58, 30),
     ]
+
+    /// They pull in close, so each takes less room than usual.
+    static let clusterScale: CGFloat = 0.92
 
     /// The place of bee `index` in the cluster. Always the same one, from the middle outwards.
     func clusterSpot(_ index: Int) -> (point: CGPoint, altitude: CGFloat, faces: CGFloat) {

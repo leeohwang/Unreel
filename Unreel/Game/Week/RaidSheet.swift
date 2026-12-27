@@ -42,7 +42,7 @@ struct RaidSheet: View {
     private func result(_ outcome: RaidOutcome) -> some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 12) {
-                big("ant.fill", GameUI.Palette.red, outcome.wasps, Text("Wasps"))
+                waspCount(outcome.wasps, size: 30)
                 big("shield.lefthalf.filled", defenceTint(outcome.defence, against: outcome.wasps), outcome.defence, Text("Defence"))
                 strength(outcome.defence, against: outcome.wasps)
             }
@@ -73,7 +73,7 @@ struct RaidSheet: View {
         let lost = state.raidLoss(wasps: wasps)
         return HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 12) {
-                big("ant.fill", GameUI.Palette.red, wasps, Text("Wasps"), size: 48)
+                waspCount(wasps, size: 48)
                 drivenOffTally
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -87,7 +87,7 @@ struct RaidSheet: View {
                 strength(defence.total, against: wasps)
                 HStack(spacing: 8) {
                     part("shield.fill", Art.color(.guardPost), defence.posts, Text("Guard Posts"))
-                    part("figure.fencing", Art.Resource.bees.color, defence.guards, Text("Guards"))
+                    part(defence.guards, Text("Guards")) { BeePortrait(look: .guardBee, size: 34) }
                     part("rectangle.split.3x1.fill", Art.color(.wall), defence.walls, Text("Walls"))
                 }
                 if defence.idlePosts > 0 { idlePosts(defence.idlePosts) }
@@ -160,9 +160,26 @@ struct RaidSheet: View {
         .accessibilityValue(Text(verbatim: "\(value)"))
     }
 
+    private func waspCount(_ count: Int, size: CGFloat) -> some View {
+        HStack(spacing: 6) {
+            Image("wasp").resizable().scaledToFit().frame(width: size * 2, height: size * 2)
+            Text(verbatim: "\(count)").monospacedDigit()
+        }
+        .font(GameUI.font(size))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Wasps"))
+        .accessibilityValue(Text(verbatim: "\(count)"))
+    }
+
     private func part(_ symbol: String, _ tint: Color, _ value: Int, _ label: Text) -> some View {
-        HStack(spacing: 8) {
+        part(value, label) {
             Image(systemName: symbol).font(.system(size: 20, weight: .black)).foregroundStyle(tint)
+        }
+    }
+
+    private func part<Icon: View>(_ value: Int, _ label: Text, @ViewBuilder icon: () -> Icon) -> some View {
+        HStack(spacing: 8) {
+            icon()
                 // Symbols differ in height; the three panels should not.
                 .frame(height: 24)
                 .accessibilityHidden(true)

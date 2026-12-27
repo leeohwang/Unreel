@@ -73,7 +73,8 @@ struct BuildList: View {
         let cost = Balance.cost(kind, toLevel: 1)
         let limit = Balance.maxCount(kind, chamberLevel: game.state.level(.queensChamber))
         return HStack(spacing: 10) {
-            StructureIcon(kind: kind, variant: kind == .decoration ? variant : 0)
+            // A wall piece joined on both sides says "wall" better than a lone post.
+            StructureIcon(kind: kind, variant: kind == .decoration ? variant : kind == .wall ? 1 | 8 : 0)
                 .frame(width: 72, height: 72)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
