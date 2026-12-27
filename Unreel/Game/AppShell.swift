@@ -226,7 +226,7 @@ struct AppShell: View {
     private var showsTabArrows: Bool {
         game.state.introDone && intro.mode == .off && !firstWeek.isReading && tips.showing == nil
             && !isWinterInFront && !game.hasNews
-            && !(shell.tab == .hive && (guide.tabArrowsWait || game.state.firstWeekLesson != nil))
+            && !(shell.tab == .hive && (guide.tabArrowsWait || guide.isRaidPlaying || game.state.firstWeekLesson != nil))
     }
 
     /// Keeps the last row of a list above the tabs.

@@ -8,7 +8,8 @@ import SwiftUI
 ///     bee-<look>            the whole bee, looking to the right, for lists and sheets
 ///     bee-<look>-body       the same without wings, for the hive, which beats them itself
 ///     bee-<look>-asleep     the body with its eyes shut (not the queen)
-///     bee-wing-near, -far   the wings all of them share, in place behind the body
+///     bee-wing-near, -far   the wings most of them share, in place behind the body
+///     bee-<look>-wing-near  and -far: wings of her own, for those with a body of their own
 ///     bee-face              a plain bee's face, the icon for "bees"
 ///     bee-dancer            the scout from above, head up
 ///     wasp, wasp-body, wasp-wings
@@ -33,6 +34,9 @@ enum BeeLook: String, CaseIterable {
 
     var imageName: String { "bee-" + rawValue }
     var bodyImageName: String { imageName + "-body" }
+    /// Built from the ground up instead of dressed: the body, the pose and the wings are hers alone.
+    /// Her portrait shows the full action, and her body picture how she flies.
+    var hasOwnBody: Bool { self == .builder || self == .guardBee || self == .drone }
     var asleepImageName: String { self == .queen ? bodyImageName : imageName + "-asleep" }
 }
 

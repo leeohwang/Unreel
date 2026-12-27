@@ -128,7 +128,7 @@ struct HiveScreen: View {
             .padding(.bottom, 6)
             if guide.placement != nil { PlacingControls() }
             IntroChamberArrow()
-            NextActionArrow(canShow: canShowEvents && !isPlacing && !isGearOpen && guide.allowed == nil && game.state.introDone
+            NextActionArrow(canShow: canShowEvents && !guide.isRaidPlaying && !isPlacing && !isGearOpen && guide.allowed == nil && game.state.introDone
                                 // A new day of the first week is about to be told.
                                 && !firstWeek.isReading && game.state.firstWeekLesson == nil && IntroDirector.shared.mode == .off
                                 // A message above the tabs is read first: the arrow would stand on it.
