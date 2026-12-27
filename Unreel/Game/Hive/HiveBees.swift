@@ -326,6 +326,11 @@ extension HiveScene {
                 // In bee sizes, as seen on screen.
                 room = min(room, hypot((there.x - spot.x) / 58, (there.y - spot.y) / 46))
             }
+            if let queen {
+                // Nobody in the middle of her wings, which are wide.
+                let there = queen.target ?? queen.position
+                room = min(room, hypot((there.x - spot.x) / 100, (there.y - spot.y) / 72))
+            }
             if room > bestRoom { (best, bestRoom) = ((spot, cell), room) }
             if room >= 2.2 { break }
         }
@@ -434,7 +439,7 @@ extension HiveScene {
             }
             guard let cell = map.door(of: item.id), cell.distance(to: HiveLayout.hex(at: bee.position)) <= 9 else { return nil }
             let door = HiveLayout.point(cell)
-            let isTaken = bees.contains { other in
+            let isTaken = (bees + [queen].compactMap { $0 }).contains { other in
                 guard other !== bee else { return false }
                 let there = other.target ?? other.position
                 return hypot(there.x - door.x, there.y - door.y) < 40

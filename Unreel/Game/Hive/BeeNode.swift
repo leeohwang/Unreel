@@ -191,7 +191,7 @@ final class BeeNode: SKNode {
         picture.zRotation = 0
         picture.yScale = 1
         picture.xScale = facing
-        for (i, wing) in wings.enumerated() {
+        for wing in wings {
             wing.removeAllActions()
             wing.yScale = 1
             let inAir = motion == .flying || motion == .fanning

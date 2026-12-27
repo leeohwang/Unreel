@@ -420,7 +420,7 @@ def builder(root, asleep=False, air=False, bare=False, struck=False):
     # The arms. Everything else is there to carry them.
     def arm(shoulder, elbow, wrist, seed):
         s, e, w = Vector(shoulder), Vector(elbow), Vector(wrist)
-        clay(lean, [[(s, 0.29), (e, 0.21)]], fur_)
+        pelt(lean, [[(s, 0.27), (e, 0.20)]], fur_, long=0.30, thick=0.085, gap=0.15, lift=0.10, flow=(e - s).normalized(), seed=seed + 10)
         way = (w - e).normalized()
         pelt(lean, [[(e, 0.23), (e.lerp(w, 0.38), 0.405), (e.lerp(w, 0.62), 0.375), (w, 0.21)]], fur_, long=0.32, thick=0.090, gap=0.155, lift=0.10, flow=way, seed=seed)
         g = group(lean, w + way * 0.03)
