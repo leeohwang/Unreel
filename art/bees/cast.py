@@ -139,34 +139,6 @@ def feeler(parent, points, material, thick=0.034, tip=0.075):
     ball(parent, points[-1], tip, material)
 
 
-def striped(parent, spots, light, dark, fluff=0.06, seed=3):
-    """An abdomen of fat rings along `spots`, [(point, radius)], light and dark in turn."""
-    for i, (p, r) in enumerate(spots):
-        o = ball(parent, p, r, fur([(0, light if i % 2 == 0 else dark)]))
-        fuzz(o, fluff, 2600, kids=8, droop=0.3, seed=seed + i)
-
-
-def blade(parent, at, angle, long, wide, tint='#8CCBF5', vein='#5E7486', bend=0.0, torn=False, sharp=0.0):
-    """One wing, `angle` degrees from straight up (to the right above 0). `bend` lets it hang."""
-    film, rib = wing_material(tint), mat(vein, 0.5)
-    g = group(parent, at, (-6, angle, 0))
-
-    def curved(x, z):
-        return (x + bend * (z / long) ** 2 * long, z)
-    edge = []
-    for i in range(48):
-        t = 2 * math.pi * i / 48
-        up = (1 - math.cos(t)) / 2
-        x = math.sin(t) * (0.35 + 0.65 * up ** (0.9 + sharp)) * wide
-        notch = {14: 0.09, 15: 0.16, 16: 0.05, 31: 0.07, 32: 0.13}.get(i, 0) if torn else 0
-        edge.append(curved(x * (1 - notch * 2.2), up * long * (1 - notch)))
-    slab(g, edge, 0.012, film, bevel=0)
-    tube(g, [(x, 0, z) for x, z in edge[::3]], 0.019, rib, closed=True)
-    for e in (0.5, 0.0, -0.5):
-        pts = [curved(0, 0.05), curved(e * wide * 0.5, long * 0.45), curved(e * wide * 1.05, long * (0.86 - abs(e) * 0.25))]
-        tube(g, [(x, -0.01, z) for x, z in pts], 0.013, rib, taper=[1.4, 1, 0.5])
-
-
 # MARK: Sculpted fur and wings
 
 def putty(color, deep=None, light=None, rough=0.62):
@@ -188,9 +160,10 @@ def putty(color, deep=None, light=None, rough=0.62):
 
 
 def pelt(parent, lumps, material, long=0.24, thick=0.085, gap=0.13, flow=(0, 0, -1), where=None, lift=0.35, voxel=0.018, seed=1, at=(0, 0, 0), turn=(0, 0, 0)):
-    """A body of clay with fat locks of fur pressed into it, all one piece. The locks lie along `flow`
+    """A body of clay (or a solid that is there already) with fat locks of fur pressed into it, all one piece. The locks lie along `flow`
     (a direction, or a function of the place); `where(p, n)` says if one grows there."""
-    base = clay(parent, lumps, material)
+    base = clay(parent, lumps, material) if isinstance(lumps, list) else lumps
+    material = material or base.data.materials[0]
     dice = random.Random(seed)
     mesh = base.data
     faces = [(f.center.copy(), f.normal.copy()) for f in mesh.polygons]
@@ -283,11 +256,11 @@ def film_material(tint, deep, solid=0.20):
     return m
 
 
-def sail(parent, at, turn, spot, film, rim, veins=4, thick=0.05, sides=True):
+def sail(parent, at, turn, spot, film, rim, veins=4, thick=0.05, vein=None, holes=()):
     """One wing as a solid thing. `spot(u, t)` is where it is: u from -1 to 1 across, t from the root (0)
-    to the edge (1). Between the veins the film bulges like a sail in the wind."""
+    to the edge (1). Between the veins the film bulges like a sail in the wind. `holes`: [(u, t, radius)]."""
     g = group(parent, at, turn)
-    across, along = veins * 14, 26
+    across, along = (veins * 14, 26) if not holes else (veins * 30, 60)
     points, dense, quads = [], [], []
     for j in range(along + 1):
         t = 0.06 + 0.94 * j / along
@@ -298,7 +271,9 @@ def sail(parent, at, turn, spot, film, rim, veins=4, thick=0.05, sides=True):
     for j in range(along):
         for i in range(across):
             a = j * (across + 1) + i
-            quads.append((a, a + 1, a + across + 2, a + across + 1))
+            middle = (points[a] + points[a + across + 2]) / 2
+            if not any((middle - spot(u, t)).length < r for u, t, r in holes):
+                quads.append((a, a + 1, a + across + 2, a + across + 1))
     mesh = bpy.data.meshes.new('sail')
     mesh.from_pydata(points, [], quads)
     mesh.attributes.new('dense', 'FLOAT', 'POINT').data.foreach_set('value', dense)
@@ -314,45 +289,140 @@ def sail(parent, at, turn, spot, film, rim, veins=4, thick=0.05, sides=True):
     tube(g, outline, thick, rim)
     for k in range(1, veins):
         u = -1 + 2 * k / veins
-        tube(g, [spot(u, 0.04 + 0.95 * j / 6) for j in range(7)], thick * 0.80, rim, taper=[1.5, 1.2, 1.0, 0.9, 0.8, 0.7, 0.6])
+        tube(g, [spot(u, 0.04 + 0.95 * j / 6) for j in range(7)], thick * 0.80, vein or rim, taper=[1.5, 1.2, 1.0, 0.9, 0.8, 0.7, 0.6])
+    # A hole is worn through, with an edge as thick as the rest.
+    for u, t, r in holes:
+        c, e = spot(u, t), (spot(u + 0.02, t) - spot(u - 0.02, t)).normalized()
+        f = (spot(u, t + 0.02) - spot(u, t - 0.02)).normalized()
+        tube(g, [c + (e * math.cos(b) + f * math.sin(b)) * r * (1.08 + 0.12 * math.sin(3 * b)) for b in [k * math.pi / 5 for k in range(10)]], thick * 0.6, rim, closed=True)
     return g
+
+
+def bands(stops, low, high):
+    """Putty in stripes along an object's height. `stops`: [(share from low to high, color)]."""
+    m = putty('#808080')
+    t, n = m.node_tree, m.node_tree.nodes['Principled BSDF']
+    co, sep = t.nodes.new('ShaderNodeTexCoord'), t.nodes.new('ShaderNodeSeparateXYZ')
+    share, ramp = t.nodes.new('ShaderNodeMapRange'), t.nodes.new('ShaderNodeValToRGB')
+    t.links.new(co.outputs['Object'], sep.inputs[0])
+    t.links.new(sep.outputs['Z'], share.inputs[0])
+    share.inputs[1].default_value, share.inputs[2].default_value = low, high
+    ramp.color_ramp.interpolation = 'CONSTANT'
+    t.links.new(share.outputs[0], ramp.inputs[0])
+    e = ramp.color_ramp.elements
+    while len(e) < len(stops):
+        e.new(0.5)
+    for k, (at, color) in enumerate(stops):
+        e[k].position, e[k].color = at, lin(color)
+    if len(stops) < len(e):
+        e.remove(e[-1])
+    # The same light on the ridges and dark in the folds as everywhere else.
+    edge, tone, mix = t.nodes.new('ShaderNodeNewGeometry'), t.nodes.new('ShaderNodeMapRange'), t.nodes.new('ShaderNodeHueSaturation')
+    tone.inputs[1].default_value, tone.inputs[2].default_value = 0.42, 0.58
+    tone.inputs[3].default_value, tone.inputs[4].default_value = 0.62, 1.28
+    t.links.new(edge.outputs['Pointiness'], tone.inputs[0])
+    t.links.new(tone.outputs[0], mix.inputs['Value'])
+    t.links.new(ramp.outputs[0], mix.inputs['Color'])
+    t.links.new(mix.outputs[0], n.inputs['Base Color'])
+    return m
+
+
+def stripes(parent, spots, light, dark, long=0.32, seed=3):
+    """An abdomen of fat rings along `spots`, [(point, radius)], light and dark in turn, the locks lying towards its end."""
+    ends = [Vector(p) for p, _ in spots]
+    for i, (p, r) in enumerate(spots):
+        way = (ends[min(i + 1, len(ends) - 1)] - ends[max(i - 1, 0)]).normalized()
+        size = min(1.25, max(0.82, r / 0.32))
+        pelt(parent, [(p, r)], light if i % 2 == 0 else dark, long=long * size, thick=0.080 * size, gap=0.145 * size, flow=way, lift=0.10,
+             where=lambda q, n: n.dot(way) > -0.35, seed=seed + i)
+
+
+def mane(parent, lumps, material, size=1.0, seed=7, reach=-0.42):
+    """The fur of a head. In front it grows out over the edge of the face, so the face sits in it and not on it."""
+    pelt(parent, lumps, material, long=0.34 * size, thick=0.090 * size, gap=0.15 * size, lift=0.10, seed=seed,
+         flow=lambda p: (-p.x * 0.4, -1, 0.2) if p.y < 0 else (p.x * 0.4, 1, -0.5), where=lambda p, n: n.y > reach)
+
+
+def leaf(long, wide, sharp=0.0, cup=0.16, bend=0.0, puff=0.035, ribs=6, notches=(), wave=0.0):
+    """The form of a wing for `sail`: an oval on a stalk, pointed if `sharp`. `bend` lets the end hang to one side,
+    `notches` are bites out of the edge, [(where, how deep, how wide)]."""
+    def spot(u, t):
+        a = math.pi * 0.93 * u
+        high = (1 + math.cos(a)) / 2
+        x = math.sin(a) * (0.35 + 0.65 * high ** (0.9 + sharp)) * wide
+        bite = 1 - sum(deep * max(0, 1 - abs(u - at) / size) for at, deep, size in notches)
+        bite *= 1 - wave * abs(math.sin(u * ribs * math.pi / 2)) ** 0.5
+        x, z = x * t * bite, high * long * t * bite
+        between = abs(math.sin((u + 1) / 2 * ribs * math.pi))
+        y = -cup * long * (z / long) ** 2 - cup * 0.9 * (x / wide) ** 2 * wide + puff * between * math.sin(math.pi * min(1, t))
+        return Vector((x + bend * long * (z / long) ** 2, y, z))
+    return spot
+
+
+def winged(top, joints, turns, draw, joint, tuft=None, size=1.0, fold=25, front=False):
+    """Two wings on joints sunk into the back, with the fur (`tuft`) pushed apart around them. `draw(r, at, turn, i)`
+    makes one and returns it. `front`: the near one grows out on our side of her. Returns what a character returns."""
+    for i, p in enumerate(joints):
+        aim = Matrix.Rotation(math.radians(turns[i][1]), 3, 'Y') @ Vector((0, 0, 1))
+        side = aim.orthogonal().normalized()
+        other = aim.cross(side)
+        if tuft:
+            locks = []
+            for k in range(8):
+                out = side * math.cos(k * math.pi / 4) + other * math.sin(k * math.pi / 4)
+                q = Vector(p) + (-aim * 0.10 + out * 0.19) * size
+                locks.append([(q - aim * 0.10 * size, 0.085 * size), (q + (aim * 0.03 + out * 0.05) * size, 0.075 * size), (q + (aim * 0.10 + out * 0.13) * size, 0.022 * size)])
+            clay(top, locks, tuft, voxel=0.018, soft=2)
+
+    def wings(r, i, fold=0):
+        tilt, angle, yaw = turns[i]
+        g = draw(r, joints[i], (tilt, angle - fold, yaw), i)
+        o = clay(g, [[((0, 0, -0.08 * size), 0.17 * size), ((0, 0, 0.06 * size), 0.15 * size), ((0, 0, 0.17 * size), 0.11 * size)]], joint, voxel=0.018)
+        o['stays'] = True  # On her back in every picture, so there is no hole under a beating wing.
+        return g
+    return dict(wings=[(*p, 0, 0, 0) for p in joints], sail=wings, fold=fold, front=front)
+
+
+def placed(parent, p):
+    """A point given inside `parent` (a group that is only moved and scaled), seen from outside it."""
+    return Vector(parent.location) + Vector(p) * parent.scale.x
 
 
 # MARK: Builder
 
-def builder(root, asleep=False, air=False, bare=False):
-    """All forearm. The mallet is on its way down, the tongue is out, and the hat is two sizes too small."""
-    skin, coat, dark = mat('#F0A62E', 0.45, soft=0.2, coat=0.12), '#F2A01C', '#2A1A12'
+def builder(root, asleep=False, air=False, bare=False, struck=False):
+    """All forearm. The mallet is on its way down, the tongue is out, and the hat is two sizes too small.
+    `struck`: in the air, with the mallet down on what is in front of her."""
+    skin, coat, dark = putty('#F0A62E', rough=0.52), '#F2951C', '#3A2418'
+    fur_, stripe = putty(coat), putty(dark, light='#6B4630')
     black, boot = mat(dark, 0.38, coat=0.3), mat('#8A4F26', 0.55, bumps=(18, 0.4), coat=0.2)
-    glove = mat('#D9863A', 0.55, bumps=(22, 0.25), coat=0.1)
+    glove = putty('#3F6E93', deep='#28495F', light='#6FA3C8')  # Work gloves, so a fist stands out from comb and fur.
     leather = mat('#6E3C1E', 0.6, bumps=(20, 0.5))
     root = group(root, (0.02, 0, 0), scale=0.90)
     # Her whole weight goes into the swing. Off duty she stands straight.
     lean = group(root, (0, 0, 0.0 if not air else 0.12), (0, 0 if asleep else 6, 0))
 
     # A small round tail end, for balance.
-    striped(lean, [((-0.36, 0.30, 0.98), 0.40), ((-0.55, 0.36, 0.80), 0.385), ((-0.72, 0.42, 0.63), 0.33), ((-0.86, 0.46, 0.50), 0.25)], coat, dark)
+    stripes(lean, [((-0.36, 0.30, 0.98), 0.40), ((-0.55, 0.36, 0.80), 0.385), ((-0.72, 0.42, 0.63), 0.33), ((-0.86, 0.46, 0.50), 0.25)], fur_, stripe)
     lathe(lean, [(0.075, 0), (0.05, 0.10), (0, 0.26)], black, at=(-0.97, 0.48, 0.40), turn=(0, -132, 0))
     # A wedge: shoulders like a wardrobe, no hips at all.
-    trunk = clay(lean, [((0.04, 0, 1.62), (0.80, 0.54, 0.50), (0, 10, 0)), ((-0.42, -0.02, 1.80), 0.42), ((0.52, 0.04, 1.66), 0.40), ((-0.08, 0.02, 1.02), (0.42, 0.38, 0.40))],
-                 fur([(0, dark), (0.13, coat), (0.24, dark), (0.36, '#F6B848')], low=0.62, high=2.25, wobble=0.02))
-    fuzz(trunk, 0.10, 9000, kids=8, droop=0.4, seed=5)
+    pelt(lean, [((0.04, 0, 1.62), (0.80, 0.54, 0.50), (0, 10, 0)), ((-0.42, -0.02, 1.80), 0.42), ((0.52, 0.04, 1.66), 0.40), ((-0.08, 0.02, 1.02), (0.42, 0.38, 0.40))],
+         bands([(0, dark), (0.13, coat), (0.24, dark), (0.36, '#F9B94A')], 0.62, 2.25), long=0.36, thick=0.095, gap=0.165, lift=0.12, flow=(-0.35, 0, -1), seed=5)
     ring(lean, (-0.10, 0.02, 0.86), 0.43, 0.075, leather, turn=(0, 6, 0), squash=0.92)
     slab(lean, hexagon(0.13, 90), 0.06, mat('#E0A840', 0.25, metal=1), at=(0.06, -0.42, 0.87), turn=(0, 0, 10), bevel=0.02)
 
     # Legs hardly worth the name.
     feet = ((-0.52, 0.02, 0.10), (0.26, -0.10, 0.10)) if not air else ((-0.42, 0.02, 0.20), (0.12, -0.10, 0.12))
     for (x, y, z), hip in zip(feet, (-0.26, 0.10)):
-        tube(lean if air else root, [(hip, 0, 0.78), ((hip + x) / 2 + 0.03, y - 0.08, 0.46), (x, y + 0.03, z + 0.05)], 0.095, black, taper=[1.2, 1, 0.9])
-        ball(lean if air else root, (x + 0.06, y - 0.06, z), (0.21, 0.17, 0.115), boot, turn=(0, 0 if not air else 28, 0))
+        tube(lean if air else root, [(hip, 0, 0.78), ((hip + x) / 2 + 0.03, y - 0.08, 0.46), (x, y + 0.03, z + 0.05)], 0.125, black, taper=[1.2, 1, 0.9])
+        ball(lean if air else root, (x + 0.06, y - 0.06, z), (0.27, 0.21, 0.145), boot, turn=(0, 0 if not air else 28, 0))
 
     # The arms. Everything else is there to carry them.
     def arm(shoulder, elbow, wrist, seed):
         s, e, w = Vector(shoulder), Vector(elbow), Vector(wrist)
-        clay(lean, [[(s, 0.27), (e, 0.19)]], fur([(0, coat)]))
+        clay(lean, [[(s, 0.29), (e, 0.21)]], fur_)
         way = (w - e).normalized()
-        fore = clay(lean, [[(e, 0.23), (e.lerp(w, 0.38), 0.405), (e.lerp(w, 0.62), 0.375), (w, 0.21)]], fur([(0, coat)]))
-        fuzz(fore, 0.085, 5200, kids=8, droop=0.2, seed=seed)
+        pelt(lean, [[(e, 0.23), (e.lerp(w, 0.38), 0.405), (e.lerp(w, 0.62), 0.375), (w, 0.21)]], fur_, long=0.32, thick=0.090, gap=0.155, lift=0.10, flow=way, seed=seed)
         g = group(lean, w + way * 0.03)
         g.rotation_mode = 'QUATERNION'
         g.rotation_quaternion = way.to_track_quat('Z', 'Y')
@@ -363,23 +433,27 @@ def builder(root, asleep=False, air=False, bare=False):
         grip, haft = Vector((-0.98, -0.46, 0.98)), Vector((0.05, 0, -1))
         arm((-0.62, -0.12, 1.88), (-1.24, -0.16, 1.62), (-1.06, -0.40, 1.16), 11)
         arm((0.66, 0.0, 1.72), (1.22, -0.10, 1.36), (1.06, -0.30, 0.72), 12)
-        fist(lean, (1.03, -0.34, 0.58), (0.2, -1, 0.1), (0.2, -0.2, -1), 0.305, glove)
+        fist(lean, (1.03, -0.34, 0.58), (0.2, -1, 0.1), (0.2, -0.2, -1), 0.39, glove)
+    elif struck:
+        grip, haft = Vector((0.80, -0.98, 1.36)), Vector((0.96, -0.10, -0.20)).normalized()
+        arm((-0.62, -0.12, 1.92), (-0.42, -0.74, 1.52), (0.50, -0.94, 1.38), 11)
+        arm((0.66, 0.0, 1.72), (1.14, 0.10, 1.40), (1.02, -0.24, 0.92), 12)
+        fist(lean, (1.00, -0.32, 0.80), (0.2, -1, 0.1), (0.3, -0.3, -1), 0.39, glove)
     else:
         grip, haft = Vector((-1.00, -0.36, 3.10)), Vector((-0.80, -0.06, 0.34)).normalized()
         arm((-0.62, -0.12, 1.92), (-1.40, -0.16, 1.94), (-1.12, -0.32, 2.82), 11)
         if air:
             arm((0.66, 0.0, 1.72), (1.10, -0.10, 1.20), (0.62, -0.62, 1.02), 12)
-            fist(lean, (0.44, -0.72, 1.00), (0.25, 0, 1), (0.5, -1, 0), 0.315, glove)
+            fist(lean, (0.44, -0.72, 1.00), (0.25, 0, 1), (0.5, -1, 0), 0.403, glove)
         else:
             arm((0.66, 0.0, 1.76), (1.42, -0.06, 1.72), (1.08, -0.46, 1.12), 12)
-            fist(lean, (1.00, -0.54, 0.90), (0.12, 0, 1), (0.4, -1, 0), 0.305, glove)
-    fist(lean, grip, haft, (0.45, -1, 0.1), 0.315, glove)
+            fist(lean, (1.00, -0.54, 0.90), (0.12, 0, 1), (0.4, -1, 0), 0.39, glove)
+    fist(lean, grip, haft, (0.45, -1, 0.1), 0.403, glove)
 
     # The head: jaw first, pushed out in front of the shoulders.
     h = group(lean, (0.50, -0.46, 2.22), (0, 9, 24))
     clay(h, [((0, 0, 0.10), (0.44, 0.40, 0.38)), ((0, -0.13, -0.20), (0.45, 0.36, 0.25)), ((0, -0.36, -0.29), (0.26, 0.15, 0.14)), ((0, -0.42, -0.02), (0.13, 0.11, 0.10))], skin)
-    beard = clay(h, [((0, 0.06, 0.05), (0.455, 0.36, 0.38)), ((-0.36, -0.02, -0.16), (0.13, 0.22, 0.24)), ((0.36, -0.02, -0.16), (0.13, 0.22, 0.24))], fur([(0, coat)]))
-    fuzz(beard, 0.10, 3600, where=lambda v: 1 if v.y > -0.20 else 0, kids=8, seed=7)
+    mane(h, [((0, 0.06, 0.05), (0.455, 0.36, 0.38)), ((-0.36, -0.02, -0.16), (0.13, 0.22, 0.24)), ((0.36, -0.02, -0.16), (0.13, 0.22, 0.24))], fur_, seed=7)
     # One eye takes aim, the other is squeezed shut.
     if asleep:
         for s in (-1, 1):
@@ -407,9 +481,9 @@ def builder(root, asleep=False, air=False, bare=False):
         for x in (-0.22, 0, 0.22):
             tube(c, [(x, -0.60 + abs(x) * 0.3, 0.12), (x * 0.9, -0.34, 0.50 - abs(x) * 0.2), (x * 0.9, 0.25, 0.54 - abs(x) * 0.2), (x, 0.58, 0.12)], 0.065, hat)
         wood_, wax = mat('#9A6231', 0.55, bumps=(12, 0.4)), mat('#F2AC22', 0.34, soft=0.3, coat=0.6)
-        rod(lean, grip - haft * 0.55, grip + haft * 0.84, 0.065, wood_)
+        rod(lean, grip - haft * 0.55, grip + haft * 0.84, 0.085, wood_)
         m = grip + haft * 0.80
-        across = Vector((1, 0, 0.05) if asleep else (0.34, 0.0, 0.80)).normalized()
+        across = Vector((1, 0, 0.05) if asleep else (0.20, 0.0, 0.96) if struck else (0.34, 0.0, 0.80)).normalized()
         rod(lean, m - across * 0.38, m + across * 0.38, 0.30, wax, sides=6, bevel=0.035)
         for k in (-0.30, 0.30):
             rod(lean, m + across * (k - 0.05), m + across * (k + 0.05), 0.33, leather, sides=6, bevel=0.02)
@@ -423,7 +497,18 @@ def builder(root, asleep=False, air=False, bare=False):
                 slab(k, hexagon(r * 0.62, 90), 0.43, mat('#B8650C', 0.5), at=(0, -0.004, 0), bevel=0)
             rod(root, (1.04, -0.54, 0.45), (1.10, -0.54, 1.10), 0.075, wood_, bevel=0.015)
     # Wings far too small for all that.
-    return dict(wings=[(-0.10, 0.52, 1.84, -25, 1.04, 0.31), (0.02, 0.60, 1.90, 1, 0.84, 0.27)])
+    amber, rim = film_material('#FFE0A6', '#F08A2A'), mat('#E8741A', 0.30, coat=0.8)
+    up = 0.12 if air else 0
+
+    def stub(r, at, turn, i):
+        spot = leaf(0.98, 0.38, cup=0.14, ribs=4)
+        g = sail(r, at, turn, spot, amber, rim, veins=4, thick=0.056)
+        if i == 0:
+            # Mended with tape, like everything she owns.
+            for a in (38, -38):
+                box(g, spot(0.12, 0.70) + Vector((0, -0.045, 0)), (0.19, 0.016, 0.050), mat('#F6EBD2', 0.7), turn=(0, a, 0), bevel=0.012)
+        return g
+    return winged(root.parent, [Vector((-0.20, 0.16, 1.92 + up)), Vector((0.10, 0.34, 1.90 + up))], [(-6, -26, 14), (-4, 8, 8)], stub, rim, fur_, size=0.9, fold=20)
 
 
 # MARK: Guard
@@ -431,22 +516,20 @@ def builder(root, asleep=False, air=False, bare=False):
 def guard(root, asleep=False, air=False, bare=False):
     """A gatepost with a temper: as wide as she is tall, dug in behind the shield, stinger over her shoulder."""
     cream, dark = '#F4ECD8', '#1B181E'
-    skin, black = mat('#E9DBBB', 0.5, soft=0.2, coat=0.1), mat(dark, 0.36, coat=0.35)
+    wool = putty(cream, deep='#B79F78', light='#FFFFFF')
+    skin, black = putty('#E9DBBB', rough=0.52), mat(dark, 0.36, coat=0.35)
     steel, brass, iron = mat('#8C95A3', 0.28, metal=1, bumps=(7, 0.25)), mat('#D9A038', 0.25, metal=1), mat('#2B2C33', 0.35, metal=0.8)
 
     # The abdomen, raised like a scorpion's: what a guard bee does when she means it.
-    spots = [((-0.66, 0.42, 0.98), 0.50), ((-1.08, 0.50, 1.10), 0.485), ((-1.40, 0.54, 1.42), 0.46), ((-1.54, 0.54, 1.84), 0.415), ((-1.50, 0.50, 2.24), 0.355),
+    spots = [((-0.66, 0.42, 0.98), 0.50), ((-1.08, 0.50, 1.10), 0.485), ((-1.34, 0.54, 1.42), 0.46), ((-1.44, 0.54, 1.84), 0.415), ((-1.42, 0.50, 2.24), 0.355),
              ((-1.32, 0.44, 2.58), 0.29), ((-1.08, 0.38, 2.80), 0.215)]
-    for i, (p, size) in enumerate(spots):
-        o = ball(root, p, size, black if i % 2 else fur([(0, cream)]))
-        if i % 2 == 0:
-            fuzz(o, 0.045, 2600, kids=8, droop=0.3, seed=3 + i)
+    stripes(root, spots, wool, putty('#2C2832', light='#5A5464'))
     lathe(root, [(0.17, -0.02), (0.20, 0.06), (0.13, 0.16), (0, 0.17)], brass, at=(-0.95, 0.35, 2.86), turn=(0, 70, 0))
     tube(root, [(-0.86, 0.33, 2.90), (-0.56, 0.28, 2.98), (-0.16, 0.22, 2.84)], 0.125, black, taper=[1.15, 0.8, 0.05])
 
     # A block for a body, broadest at the top.
-    trunk = block(root, (0.0, 0.02, 1.36), (0.80, 0.52, 0.70), fur([(0, dark), (0.20, cream)], low=-0.70, high=0.70), corner=3.6, top=1.24, turn=(0, 7, 8))
-    fuzz(trunk, 0.13, 9500, kids=8, droop=0.5, seed=5)
+    pelt(root, block(root, (0.0, 0.02, 1.36), (0.80, 0.52, 0.70), bands([(0, dark), (0.20, cream)], -0.70, 0.70), corner=3.6, top=1.24), None,
+         long=0.38, thick=0.105, gap=0.18, lift=0.12, seed=5, at=(0.0, 0.02, 1.36), turn=(0, 7, 8))
 
     # Legs like posts: one dug in behind, one bent in front.
     if air:
@@ -461,7 +544,7 @@ def guard(root, asleep=False, air=False, bare=False):
     # The arms: shoulders level with the ears, both fists behind the shield.
     for s, shoulder, elbow, wrist in ((-1, (-0.86, -0.10, 1.76), (-0.90, -0.56, 1.14), (-0.30, -0.92, 1.02)), (1, (0.92, -0.02, 1.62), (1.22, -0.36, 1.10), (0.86, -0.78, 1.10))):
         clay(root, [[(shoulder, 0.30), (elbow, 0.225), (wrist, 0.20)]], black)
-        fist(root, Vector(wrist) + Vector((-s * 0.18, -0.10, 0.0)), (0.1, 0, 1), (-s * 0.6, -1, 0), 0.265, iron)
+        fist(root, Vector(wrist) + Vector((-s * 0.18, -0.10, 0.0)), (0.1, 0, 1), (-s * 0.6, -1, 0), 0.32, iron)
         cut_ball(root, Vector(shoulder) + Vector((s * 0.05, -0.02, 0.06)), (0.43, 0.42, 0.38), steel, (s * 0.45, -0.1, 1), offset=-0.05, thick=0.055)
         g = group(root, Vector(shoulder) + Vector((s * 0.26, -0.10, 0.38)))
         lathe(g, [(0.10, 0), (0.075, 0.06), (0, 0.24)], brass, turn=(0, s * 24, 0))
@@ -470,8 +553,7 @@ def guard(root, asleep=False, air=False, bare=False):
     h = group(root, (0.20, -0.42, 2.16), (6, 5, 20))
     block(h, (0, 0, 0), (0.58, 0.46, 0.42), skin, corner=3.4, top=0.86)
     clay(h, [((0, -0.20, -0.32), (0.50, 0.32, 0.17)), ((-0.40, -0.10, -0.24), (0.17, 0.26, 0.20)), ((0.40, -0.10, -0.24), (0.17, 0.26, 0.20))], skin)
-    ruff = clay(h, [((0, 0.16, -0.34), (0.66, 0.40, 0.16)), ((-0.52, 0.06, -0.16), (0.14, 0.26, 0.26)), ((0.52, 0.06, -0.16), (0.14, 0.26, 0.26))], fur([(0, cream)]))
-    fuzz(ruff, 0.15, 4200, kids=8, droop=0.2, seed=9)
+    pelt(h, [((0, 0.16, -0.34), (0.66, 0.40, 0.16)), ((-0.52, 0.06, -0.16), (0.14, 0.26, 0.26)), ((0.52, 0.06, -0.16), (0.14, 0.26, 0.26))], wool, long=0.32, thick=0.095, gap=0.15, lift=0.16, seed=9)
     # Small eyes, close together, under one long brow.
     for s in (-1, 1):
         eye(h, (s * 0.175, -0.39, 0.02), 0.150, '#D8380F', skin, black, look=(7, -3), lid=-82 if asleep else 24, slant=-s * 0.62, lower=58, iris=0.60, pupil=0.30, tall=0.95)
@@ -508,24 +590,39 @@ def guard(root, asleep=False, air=False, bare=False):
         for pts in ([(-0.50, 0.40), (-0.34, 0.26), (-0.36, 0.14)], [(0.36, -0.16), (0.52, -0.30)]):
             tube(g, [(x, -0.116, z) for x, z in pts], 0.014, mat('#8A5A0C', 0.6), taper=[0.4] + [1] * (len(pts) - 2) + [0.4] if len(pts) > 2 else [1, 0.4])
     # Short, stiff wings, laid back out of the way.
-    return dict(wings=[(0.30, 0.62, 1.90, 34, 1.22, 0.34), (0.40, 0.68, 1.80, 66, 1.15, 0.32)], sharp=0.5)
+    ember = film_material('#FFC27A', '#D8380F', solid=0.45)
+
+    plate = mat('#6F7C90', 0.32, metal=0.6, coat=0.4)
+
+    def plated(r, at, turn, i):
+        # Under the plates a strip of wing still shows.
+        g = sail(r, at, turn, leaf(0.92, 0.30, cup=0.0, ribs=4), ember, iron, veins=4, thick=0.060)
+        # Three plates like roof tiles, each with an edge of brass: more a pair of shields than wings.
+        for k, (z, long, wide) in enumerate(((0.46, 0.66, 0.38), (0.23, 0.60, 0.42), (0.02, 0.52, 0.36))):
+            def tile(more):
+                w, h = wide + more, long + more
+                return [(-w * 0.55, 0), (w * 0.55, 0), (w, h * 0.50), (w * 0.80, h * 0.74), (0, h), (-w * 0.80, h * 0.74), (-w, h * 0.50)]
+            y = -0.09 - 0.075 * k
+            slab(g, tile(0.045), 0.060, brass, at=(0, y, z), turn=(-6, 0, 0), bevel=0.022)
+            slab(g, tile(-0.02), 0.075, plate, at=(0, y - 0.030, z), turn=(-6, 0, 0), bevel=0.028)
+            ball(g, (0, y - 0.10, z + long * 0.66), 0.050, brass)
+        return g
+    return winged(root, [Vector((0.92, 0.16, 1.86)), Vector((0.76, 0.36, 2.06))], [(0, 80, -10), (0, 42, -6)], plated, iron, wool, size=0.95, fold=-16)
 
 
 # MARK: Drone
 
 def drone(root, asleep=False, air=False, bare=False):
     """A pear that sat down. Enormous eyes, hardly open; nothing he owns is being held up by him."""
-    coat, dark = '#CE8E3C', '#3A2430'
-    skin, black = mat('#E3A857', 0.45, soft=0.25, coat=0.12), mat(dark, 0.4, coat=0.25)
+    coat, dark = '#CE8E3C', '#4A2E3E'
+    fur_ = putty(coat)
+    skin, black = putty('#E3A857', rough=0.52), mat(dark, 0.4, coat=0.25)
     violet = mat('#7C55D6', 0.28, coat=1)
     root = group(root, (0.02, 0, 0.34 if air else 0), scale=0.95)
     body = group(root, (-0.24, 0.05, 0.0), (0, -7, 0))
     # The pear.
-    profile = [(0, 0.0), (0.50, 0.02), (0.84, 0.18), (0.99, 0.46), (1.00, 0.76), (0.88, 1.06), (0.68, 1.34), (0.53, 1.58), (0.46, 1.80), (0.36, 1.98), (0, 2.06)]
-    pear = lathe(body, profile, fur([(0, coat), (0.14, dark), (0.27, coat), (0.41, dark), (0.53, '#EBC68C')], low=0, high=2.06, wobble=0.02), squash=0.86)
-    d = pear.modifiers.new('d', 'SUBSURF')
-    d.levels = d.render_levels = 1
-    fuzz(pear, 0.10, 12000, kids=8, droop=0.6, seed=5)
+    pear = [((0, 0, z), (r, r * 0.86, h)) for z, r, h in ((0.56, 1.00, 0.56), (0.98, 0.84, 0.56), (1.40, 0.62, 0.50), (1.72, 0.47, 0.36))]
+    pelt(body, pear, bands([(0, coat), (0.14, dark), (0.27, coat), (0.41, dark), (0.53, '#EBC68C')], 0, 2.06), long=0.38, thick=0.105, gap=0.185, lift=0.10, seed=5)
 
     limp = air
     # Legs that lie where they fell, or hang where they hang.
@@ -534,29 +631,28 @@ def drone(root, asleep=False, air=False, bare=False):
     else:
         legs = [[(-0.70, -0.62, 0.30), (-0.98, -1.06, 0.40), (-1.18, -1.36, 0.17)], [(0.30, -0.70, 0.30), (0.86, -0.94, 0.42), (1.30, -1.02, 0.17)]]
     for k, pts in enumerate(legs):
-        tube(root, pts, 0.082, black, taper=[1.2, 1.0, 0.9])
+        tube(root, pts, 0.115, black, taper=[1.2, 1.0, 0.9])
         x, y, z = pts[-1]
         if limp:
-            ball(root, (x + 0.02, y - 0.06, z - 0.04), (0.14, 0.20, 0.11), violet, turn=(38, 0, 10))
+            ball(root, (x + 0.02, y - 0.06, z - 0.04), (0.19, 0.27, 0.15), violet, turn=(38, 0, 10))
         else:
             # Toes up.
-            ball(root, (x + (0.07 if k else -0.06), y - 0.03, z + 0.09), (0.13, 0.15, 0.23), violet, turn=(0, 24 if k else -22, 0))
+            ball(root, (x + (0.07 if k else -0.06), y - 0.03, z + 0.09), (0.18, 0.20, 0.31), violet, turn=(0, 24 if k else -22, 0))
 
     # One arm lies on the ground, the other has nearly let go.
     if limp:
-        tube(root, [(-0.80, -0.14, 1.62), (-1.10, -0.26, 1.16), (-1.10, -0.36, 0.66)], 0.078, black, taper=[1.25, 1, 0.85])
-        hand(root, (-1.10, -0.37, 0.60), (0.04, -0.1, -1), (-0.6, -0.6, 0), 0.20, black, curl=0.5, spread=0.25)
+        tube(root, [(-0.80, -0.14, 1.62), (-1.10, -0.26, 1.16), (-1.10, -0.36, 0.66)], 0.108, black, taper=[1.25, 1, 0.85])
+        hand(root, (-1.10, -0.37, 0.60), (0.04, -0.1, -1), (-0.6, -0.6, 0), 0.256, black, curl=0.5, spread=0.25)
     else:
-        tube(root, [(-0.80, -0.14, 1.62), (-1.22, -0.30, 1.02), (-1.42, -0.52, 0.24)], 0.078, black, taper=[1.25, 1, 0.85])
-        hand(root, (-1.46, -0.58, 0.15), (-0.75, -0.55, -0.12), (0, -0.2, -1), 0.21, black, curl=0.8, spread=0.45)
-    tube(root, [(0.12, -0.22, 1.60), (0.70, -0.46, 1.22), (1.16, -0.56, 1.40), (1.34, -0.58, 1.36)], 0.078, black, taper=[1.25, 1, 0.85, 0.8])
-    hand(root, (1.36, -0.58, 1.33), (0.62, -0.10, -0.80), (0.75, -0.15, 0.6), 0.20, black, curl=0.9, spread=0.2)
+        tube(root, [(-0.80, -0.14, 1.62), (-1.22, -0.30, 1.02), (-1.42, -0.52, 0.24)], 0.108, black, taper=[1.25, 1, 0.85])
+        hand(root, (-1.46, -0.58, 0.15), (-0.75, -0.55, -0.12), (0, -0.2, -1), 0.269, black, curl=0.8, spread=0.45)
+    tube(root, [(0.12, -0.22, 1.60), (0.70, -0.46, 1.22), (1.16, -0.56, 1.40), (1.34, -0.58, 1.36)], 0.108, black, taper=[1.25, 1, 0.85, 0.8])
+    hand(root, (1.36, -0.58, 1.33), (0.62, -0.10, -0.80), (0.75, -0.15, 0.6), 0.256, black, curl=0.9, spread=0.2)
 
     # The head has slid off to one side, chin on chest.
     h = group(root, (-0.02, -0.40, 2.16), (12, 15, 16))
     clay(h, [((0, 0, 0.02), (0.62, 0.48, 0.44)), ((0, -0.16, -0.27), (0.50, 0.34, 0.22)), ((0, -0.14, -0.42), (0.42, 0.30, 0.15))], skin)
-    mop = clay(h, [((0, 0.10, 0.10), (0.64, 0.44, 0.44)), ((0, -0.08, 0.40), (0.30, 0.24, 0.13))], fur([(0, coat)]))
-    fuzz(mop, 0.13, 4600, where=lambda v: 1 if v.y > -0.04 or v.z > 0.40 else 0, kids=8, droop=0.2, seed=7)
+    mane(h, [((0, 0.10, 0.10), (0.64, 0.44, 0.44)), ((0, -0.08, 0.40), (0.30, 0.24, 0.13))], fur_, size=1.15, seed=7)
     # A drone's eyes meet in the middle. The lids are not trying.
     eye(h, (-0.265, -0.30, 0.13), 0.330, '#8A3FB0', skin, black, look=(8, 10), lid=-82 if asleep else -2, slant=0.10, lower=66, iris=0.50, pupil=0.28)
     eye(h, (0.275, -0.29, 0.13), 0.305, '#8A3FB0', skin, black, look=(8, 10), lid=-82 if asleep else -12, slant=-0.12, lower=60, iris=0.50, pupil=0.28)
@@ -588,7 +684,12 @@ def drone(root, asleep=False, air=False, bare=False):
             clay(root, [((1.68, -0.72, 0.03), (0.30, 0.26, 0.045)), ((1.45, -0.80, 0.02), (0.18, 0.15, 0.035))], honey, voxel=0.018, soft=3)
     # In the air they have to work. On the ground they lie down too.
     k = 0.34 if air else 0
-    return dict(wings=[(-0.52, 0.52, 1.55 + k, -84 if air else -136, 1.25, 0.42), (-0.42, 0.62, 1.66 + k, -52 if air else -104, 1.20, 0.40)], bend=-0.18)
+    lilac, rim = film_material('#DCCBFA', '#8A63DA'), mat('#7C55D6', 0.30, coat=0.8)
+
+    def limp_(r, at, turn, i):
+        # Out of breath: the end has folded over.
+        return sail(r, at, turn, leaf(1.02, 0.33, cup=0.22, bend=-0.72, ribs=4, notches=[(0.55, 0.10, 0.12)]), lilac, rim, veins=4, thick=0.050)
+    return winged(root.parent, [Vector((-0.86, 0.06, 1.72 + k)), Vector((-0.66, 0.36, 1.90 + k))], [(-8, -84, 16), (-6, -52, 10)], limp_, rim, fur_, size=0.85, fold=34)
 
 
 # MARK: Helpers for the slighter ones
@@ -626,27 +727,24 @@ def mouth(parent, at, size, turn=(0, 0, 0), tongue=True, teeth=False, dark='#4A1
 
 def nurse(root, asleep=False, air=False, bare=False):
     """The youngest: nearly all head, with a baby in her arms that is as big as she is."""
-    coat, dark = '#FFDC92', '#8A5834'
-    skin, black = mat('#FFD388', 0.45, soft=0.3, coat=0.12), mat('#6B4026', 0.38, coat=0.3)
+    coat, dark = '#FFD98A', '#8A5834'
+    fur_, stripe = putty(coat), putty(dark, light='#B07A50')
+    skin, black = putty('#FFD388', rough=0.52), mat('#6B4026', 0.38, coat=0.3)
     white, pink = mat('#F3EEF2', 0.7, bumps=(45, 0.12)), mat('#F27C98', 0.55)
     up = 0.25 if air else 0
     body = group(root, (-0.12, 0, up), (0, -9, 0))
-    for i, (p, r) in enumerate([((-0.12, 0.22, 0.72), 0.44), ((-0.30, 0.34, 0.56), 0.36), ((-0.45, 0.42, 0.44), 0.24)]):
-        o = ball(body, p, r, fur([(0, coat if i % 2 == 0 else dark)]))
-        fuzz(o, 0.11, 2600, kids=8, droop=0.4, seed=3 + i)
-    trunk = clay(body, [((0, 0.02, 0.90), (0.40, 0.36, 0.42))], fur([(0, '#FFF1CC')]))
-    fuzz(trunk, 0.14, 4600, kids=8, droop=0.4, seed=6)
+    stripes(body, [((-0.12, 0.22, 0.72), 0.44), ((-0.30, 0.34, 0.56), 0.36), ((-0.45, 0.42, 0.44), 0.24)], fur_, stripe)
+    pelt(body, [((0, 0.02, 0.90), (0.40, 0.36, 0.42))], putty('#FFF0CC', light='#FFFFFF'), long=0.30, thick=0.085, gap=0.145, lift=0.14, seed=6)
     # Rocking back on her heels to carry the weight.
     feet = ((-0.26, 0.06), (0.16, -0.10))
     for x, y in feet:
-        limb(body if air else root, [(x * 0.8 - (0 if air else 0.10), y, 0.56 + (0 if air else 0)), (x + 0.06, y - 0.08, 0.32), (x + 0.02, y, 0.12)], black, 0.075)
-        shoe(body if air else root, (x + 0.08, y - 0.05, 0.10), 0.85, white, turn=(0, -16 if not air else 24, 0))
+        limb(body if air else root, [(x * 0.8 - (0 if air else 0.10), y, 0.56 + (0 if air else 0)), (x + 0.06, y - 0.08, 0.32), (x + 0.02, y, 0.12)], black, 0.103)
+        shoe(body if air else root, (x + 0.08, y - 0.05, 0.10), 1.105, white, turn=(0, -16 if not air else 24, 0))
 
     # The head, twice the size it should be.
     h = group(body, (0.10, -0.12, 2.02), (10, 13, 26))
     clay(h, [((0, 0, 0.06), (0.86, 0.74, 0.74)), ((0, -0.22, -0.28), (0.70, 0.52, 0.42)), ((-0.42, -0.34, -0.28), 0.26), ((0.42, -0.34, -0.28), 0.26)], skin)
-    mop = clay(h, [((0, 0.10, 0.08), (0.89, 0.72, 0.77)), ((-0.62, 0.0, -0.30), (0.26, 0.36, 0.36)), ((0.62, 0.0, -0.30), (0.26, 0.36, 0.36))], fur([(0, coat)]))
-    fuzz(mop, 0.19, 7600, where=lambda v: 1 if v.y > -0.10 else 0, kids=8, droop=0.3, seed=7)
+    mane(h, [((0, 0.10, 0.08), (0.89, 0.72, 0.77)), ((-0.62, 0.0, -0.30), (0.26, 0.36, 0.36)), ((0.62, 0.0, -0.30), (0.26, 0.36, 0.36))], fur_, size=1.35, seed=7)
     for s in (-1, 1):
         if asleep:
             eye(h, (s * 0.33, -0.56, 0.02), 0.22, '#5B3FA0', skin, black, lid=-82)
@@ -673,9 +771,9 @@ def nurse(root, asleep=False, air=False, bare=False):
         tube(h, pts, 0.032, black, taper=[1.2] + [1] * (len(pts) - 1))
 
     # Arms round the baby: under the back and at the bottle.
-    limb(body, [(-0.36, -0.14, 1.12), (-0.46, -0.56, 0.84), (0.10, -0.74, 0.72)], black, 0.08)
-    hand(body, (0.10, -0.75, 0.72), (1, -0.05, 0.1), (0, -1, -0.4), 0.17, black, curl=0.3, spread=0.3)
-    limb(body, [(0.36, -0.10, 1.12), (0.86, -0.40, 1.02), (0.98, -0.68, 1.22)], black, 0.08)
+    limb(body, [(-0.36, -0.14, 1.12), (-0.46, -0.56, 0.84), (0.10, -0.74, 0.72)], black, 0.11)
+    hand(body, (0.10, -0.75, 0.72), (1, -0.05, 0.1), (0, -1, -0.4), 0.218, black, curl=0.3, spread=0.3)
+    limb(body, [(0.36, -0.10, 1.12), (0.86, -0.40, 1.02), (0.98, -0.68, 1.22)], black, 0.11)
     if not bare:
         g = group(body, (0.42, -0.60, 0.98), (0, 38, 0))
         wrap, grub = mat('#F9A9BC', 0.85, bumps=(30, 0.3)), mat('#FFF6E4', 0.3, soft=0.4, coat=0.4)
@@ -699,9 +797,13 @@ def nurse(root, asleep=False, air=False, bare=False):
         lathe(c, [(0.40, 0.0), (0.45, 0.10), (0.44, 0.22), (0.34, 0.32), (0, 0.36)], white, thick=0.03, detail=1)
         ring(c, (0, 0, 0.02), 0.41, 0.07, white)
         slab(c, heart(0.13), 0.06, mat('#EF5B7E', 0.35, coat=0.7), at=(0.04, -0.46, 0.16), turn=(-6, 0, 0), bevel=0.02)
-    fist(body, (1.00, -0.76, 1.26), (0.85, 0, 0.5), (0.1, -1, 0.3), 0.175, black)
+    fist(body, (1.00, -0.76, 1.26), (0.85, 0, 0.5), (0.1, -1, 0.3), 0.224, black)
     # Stubs of wings, not used yet.
-    return dict(wings=[(-0.46, 0.48, 1.02 + up, -104, 0.98, 0.34), (-0.40, 0.54, 1.12 + up, -74, 0.92, 0.30)])
+    lilac, petal = film_material('#FFD3DE', '#F28BA6'), mat('#EE7F9C', 0.32, coat=0.7)
+
+    def bud(r, at, turn, i):
+        return sail(r, at, turn, leaf(0.92, 0.44, cup=0.22, wave=0.05, ribs=4), lilac, petal, veins=4, thick=0.048)
+    return winged(root, [Vector((-0.54, -0.06, 1.00 + up)), Vector((-0.42, 0.34, 1.12 + up))], [(-8, -98, 20), (-6, -70, 12)], bud, petal, fur_, size=0.72, fold=12, front=True)
 
 
 # MARK: Receiver
@@ -709,26 +811,25 @@ def nurse(root, asleep=False, air=False, bare=False):
 def receiver(root, asleep=False, air=False, bare=False):
     """A ball on two short legs, losing a wrestling match with a pot of nectar."""
     coat, dark = '#F58E1E', '#4A2413'
-    skin, black = mat('#F7AB42', 0.45, soft=0.25, coat=0.12), mat(dark, 0.38, coat=0.3)
-    cloth, clay_ = mat('#D8402F', 0.8, bumps=(45, 0.2)), mat('#B5562C', 0.42, coat=0.5, bumps=(9, 0.2))
+    fur_ = putty(coat)
+    skin, black = putty('#F7AB42', rough=0.52), mat(dark, 0.38, coat=0.3)
+    cloth, clay_ = mat('#D8402F', 0.8, bumps=(45, 0.2)), mat('#23788C', 0.30, coat=0.8, bumps=(9, 0.15))
     honey = mat('#FFB01F', 0.06, coat=1, soft=0.5, glow=0.10)
     root = group(root, (-0.10, 0, 0.22 if air else 0))
     lean = group(root, (0, 0, 0.30), (0, -17, 0))
     # One ball: belly, chest and seat in one.
-    round_ = clay(lean, [((0, 0.02, 0.82), (0.98, 0.84, 0.86)), ((-0.05, 0.02, 1.42), (0.62, 0.56, 0.40))],
-                  fur([(0, coat), (0.12, dark), (0.25, coat), (0.38, dark), (0.52, '#FFC774')], low=-0.04, high=1.80, wobble=0.02))
-    fuzz(round_, 0.09, 10000, kids=8, droop=0.5, seed=5)
+    pelt(lean, [((0, 0.02, 0.82), (0.98, 0.84, 0.86)), ((-0.05, 0.02, 1.42), (0.62, 0.56, 0.40))],
+         bands([(0, coat), (0.12, dark), (0.25, coat), (0.38, dark), (0.52, '#FFC774')], -0.04, 1.80), long=0.34, thick=0.10, gap=0.175, lift=0.10, seed=5)
     lathe(lean, [(0.08, 0), (0.05, 0.08), (0, 0.22)], black, at=(-0.86, 0.36, 0.42), turn=(0, -110, 0))
     # Legs too short to see her own feet, planted wide.
     for (x, y), hip in zip(((-0.42, -0.10), (0.52, -0.22)), (-0.34, 0.36)):
         clay(root, [[((hip, y, 0.42), 0.17), ((x, y - 0.04, 0.14), 0.13)]], black)
-        shoe(root, (x + 0.05, y - 0.08, 0.10), 1.15, black, turn=(0, 0 if not air else 20, 0))
+        shoe(root, (x + 0.05, y - 0.08, 0.10), 1.495, black, turn=(0, 0 if not air else 20, 0))
 
     # No neck: the face sits on the ball, thrown back to look at what is coming.
     h = group(lean, (0.14, -0.28, 1.92), (-12, -6, 24))
     clay(h, [((0, 0, 0.0), (0.62, 0.50, 0.46)), ((-0.42, -0.26, -0.16), 0.27), ((0.42, -0.26, -0.16), 0.27), ((0, -0.30, -0.26), (0.34, 0.24, 0.17))], skin)
-    mop = clay(h, [((0, 0.10, 0.02), (0.65, 0.48, 0.49))], fur([(0, coat)]))
-    fuzz(mop, 0.10, 4600, where=lambda v: 1 if v.y > -0.06 else 0, kids=8, droop=0.3, seed=7)
+    mane(h, [((0, 0.10, 0.02), (0.65, 0.48, 0.49))], fur_, seed=7)
     # Cheeks full of air, eyes popping.
     for s in (-1, 1):
         if asleep:
@@ -746,19 +847,19 @@ def receiver(root, asleep=False, air=False, bare=False):
         for x, z in ((-0.64, 0.42), (-0.78, 0.22)):
             lathe(h, [(0, -0.10), (0.055, -0.085), (0.080, -0.04), (0.070, 0.02), (0.035, 0.09), (0, 0.17)], mat('#7CC4F4', 0.08, coat=1), at=(x, -0.20, z), turn=(0, -40, 0), sides=24)
     # Feelers pressed flat.
-    feeler(h, [(-0.24, -0.02, 0.44), (-0.44, 0.0, 0.60), (-0.74, 0.02, 0.58)], black, 0.038)
-    feeler(h, [(0.12, 0.10, 0.46), (-0.06, 0.14, 0.68), (-0.36, 0.14, 0.78)], black, 0.038)
+    feeler(h, [(-0.24, -0.02, 0.44), (-0.44, 0.0, 0.60), (-0.74, 0.02, 0.58)], black, 0.052)
+    feeler(h, [(0.12, 0.10, 0.46), (-0.06, 0.14, 0.68), (-0.36, 0.14, 0.78)], black, 0.052)
 
     # Both arms round the pot, or round where it was.
     top = 0
-    limb(lean, [(-0.52, -0.40, 1.34), (-0.10, -0.98, 1.16), (0.52, -1.12, 1.20)], black, 0.105)
-    hand(lean, (0.52, -1.12, 1.20), (1, 0.05, 0.25), (0, -1, 0), 0.215, black, curl=0.4, spread=0.35)
-    limb(lean, [(0.60, -0.05, 1.42), (1.16, 0.0, 1.24), (1.46, -0.40, 1.50)], black, 0.105)
-    hand(lean, (1.46, -0.42, 1.52), (-0.1, -0.5, 1), (1, 0, 0), 0.215, black, curl=0.4, spread=0.35)
+    limb(lean, [(-0.52, -0.40, 1.34), (-0.10, -0.98, 1.16), (0.52, -1.12, 1.20)], black, 0.145)
+    hand(lean, (0.52, -1.12, 1.20), (1, 0.05, 0.25), (0, -1, 0), 0.275, black, curl=0.4, spread=0.35)
+    limb(lean, [(0.60, -0.05, 1.42), (1.16, 0.0, 1.24), (1.46, -0.40, 1.50)], black, 0.145)
+    hand(lean, (1.46, -0.42, 1.52), (-0.1, -0.5, 1), (1, 0, 0), 0.275, black, curl=0.4, spread=0.35)
     if not bare:
         g = group(lean, (0.92, -0.62, 1.12), (0, 17 + 9, 0), scale=1.42)
         lathe(g, [(0, 0), (0.24, 0.0), (0.40, 0.14), (0.47, 0.34), (0.41, 0.54), (0.30, 0.64), (0.35, 0.73), (0.30, 0.75), (0.25, 0.66), (0, 0.66)], clay_, detail=1)
-        slab(g, hexagon(0.15, 90), 0.04, mat('#FFE2A0', 0.5), at=(0, -0.46, 0.34), turn=(6, 0, 0), bevel=0.012)
+        slab(g, hexagon(0.15, 90), 0.04, mat('#FFF0CC', 0.5), at=(0, -0.46, 0.34), turn=(6, 0, 0), bevel=0.012)
         ball(g, (0, 0, 0.72), (0.31, 0.31, 0.17), honey)
         for a, l in ((-70, 0.30), (-125, 0.50), (-20, 0.42), (175, 0.62), (-155, 0.24)):
             x, y = math.cos(math.radians(a)), math.sin(math.radians(a))
@@ -770,40 +871,56 @@ def receiver(root, asleep=False, air=False, bare=False):
         cut_ball(h, (0, 0.04, 0.02), (0.68, 0.53, 0.52), cloth, (-0.1, 0.42, 1), offset=0.44, thick=0.045)
         for s in (-1, 1):
             ribbon(h, [(-0.50, 0.26, 0.22), (-0.72, 0.32, 0.26 + 0.12 * s), (-0.92, 0.34, 0.24 + 0.22 * s)], 0.08, cloth)
-    return dict(wings=[(-0.72, 0.60, 1.60 + (0.22 if air else 0), -78, 0.98, 0.36), (-0.62, 0.66, 1.72 + (0.22 if air else 0), -46, 0.90, 0.32)])
+    peach, rim = film_material('#FFD9C2', '#EE6A48'), mat('#D8452F', 0.30, coat=0.8)
+    up = 0.22 if air else 0
+
+    def flap(r, at, turn, i):
+        spot = leaf(1.00, 0.45, cup=0.18, ribs=4)
+        g = sail(r, at, turn, spot, peach, rim, veins=4, thick=0.054)
+        if i == 0 and not bare:
+            # Honey gets everywhere.
+            p = spot(-0.42, 0.98)
+            clay(g, [((p.x, p.y - 0.03, p.z), (0.10, 0.07, 0.10)), [((p.x, p.y - 0.03, p.z), 0.05), ((p.x - 0.13, p.y - 0.03, p.z - 0.04), 0.035), ((p.x - 0.20, p.y - 0.03, p.z - 0.05), 0.05)]], honey, voxel=0.016, soft=2)
+        return g
+    return winged(root.parent, [Vector((-1.02, -0.06, 1.50 + up)), Vector((-0.86, 0.36, 1.72 + up))], [(-8, -80, 20), (-6, -50, 12)], flap, rim, fur_, size=0.85, fold=18, front=True)
 
 
 # MARK: Undertaker
 
-def undertaker(root, asleep=False, air=False, bare=False):
-    """A question mark in a tailcoat. He has seen it all, and it was all sad."""
-    coat, dark = '#A9A6B4', '#26232C'
-    skin, black = mat('#CBC4CF', 0.5, soft=0.2, coat=0.08), mat(dark, 0.4, coat=0.25)
-    cloth, silk = mat('#1C1A22', 0.6, bumps=(50, 0.15)), mat('#17151C', 0.22, coat=0.6)
+# The Undertaker's bare hands at a rock that won't move: elbow and wrist of the near arm, then the far one.
+AT_ROCK = {'windup': (((-1.02, -0.52, 2.72), (-0.62, -0.62, 3.36)), ((-0.30, 0.10, 3.05), (0.02, -0.10, 3.62))),
+           'swing': (((0.22, -0.78, 1.92), (1.02, -0.84, 1.42)), ((0.52, -0.20, 1.98), (1.24, -0.44, 1.66)))}
+
+
+def undertaker(root, asleep=False, air=False, bare=False, at_rock=None):
+    """A question mark in a tailcoat. He has seen it all, and it was all sad.
+    `at_rock`: 'windup' or 'swing', without the spade."""
+    coat, dark = '#A9A6B4', '#2E2A36'
+    fur_, stripe = putty(coat), putty(dark, light='#5C5668')
+    skin, black = putty('#CBC4CF', rough=0.52), mat(dark, 0.4, coat=0.25)
+    cloth, silk = putty('#232029', deep='#121016', light='#4A4456'), mat('#17151C', 0.22, coat=0.6)
+    # Sleeves and trousers a shade lighter than the coat, or his limbs drown in it.
+    sleeve, trousers = putty('#6A5E86', deep='#3F3654', light='#9486B4'), putty('#7C7890', deep='#4C495C', light='#A9A5BC')
     violet, silver, glove = mat('#7A5BB0', 0.6), mat('#B9BEC9', 0.25, metal=1), mat('#EFEAF2', 0.6)
     up = 0.10 if air else 0
     root = group(root, (-0.02, 0, up), scale=0.87)
     # A long back, bent by the job.
     clay(root, [[((-0.34, 0.06, 1.18), 0.27), ((-0.62, 0.08, 1.70), 0.31), ((-0.66, 0.06, 2.22), 0.35), ((-0.38, 0.0, 2.62), 0.30), ((-0.10, -0.06, 2.72), 0.20)]], cloth, voxel=0.03, soft=6)
-    ruff = clay(root, [((-0.04, -0.10, 2.74), (0.24, 0.25, 0.20))], fur([(0, '#D6D2DC')]))
-    fuzz(ruff, 0.13, 2600, kids=8, droop=0.3, seed=5)
+    pelt(root, [((-0.04, -0.10, 2.74), (0.24, 0.25, 0.20))], putty('#D6D2DC', light='#FFFFFF'), long=0.30, thick=0.085, gap=0.13, lift=0.20, seed=5)
     # Thin and drooping behind, between the tails of the coat.
-    for i, (p, r) in enumerate([((-0.40, 0.22, 1.06), 0.30), ((-0.58, 0.30, 0.86), 0.29), ((-0.74, 0.34, 0.66), 0.25), ((-0.86, 0.36, 0.48), 0.19), ((-0.94, 0.36, 0.33), 0.12)]):
-        o = ball(root, p, r, fur([(0, coat if i % 2 == 0 else dark)]))
-        fuzz(o, 0.05, 1800, kids=8, droop=0.4, seed=8 + i)
+    stripes(root, [((-0.40, 0.22, 1.06), 0.30), ((-0.58, 0.30, 0.86), 0.29), ((-0.74, 0.34, 0.66), 0.25), ((-0.86, 0.36, 0.48), 0.19), ((-0.94, 0.36, 0.33), 0.12)], fur_, stripe)
     for y, x in ((-0.20, 0.0), (0.50, 0.08)):
         slab(root, [(x - 0.62, 1.50), (x - 0.20, 1.42), (x - 0.34, 1.02), (x - 0.98, 0.30), (x - 0.98, 0.62), (x - 0.74, 1.06)], 0.05, cloth, at=(0, y, 0), bevel=0.02)
     # Legs like broomsticks.
     legs = [((-0.36, 0.0, 1.06), (-0.52, -0.06, 0.56), (-0.40, 0.0, 0.12)), ((-0.14, -0.04, 1.06), (0.10, -0.16, 0.60), (0.02, -0.10, 0.12))]
     for pts in legs:
-        limb(root, pts, black, 0.062)
-        shoe(root, (pts[2][0] + 0.10, pts[2][1] - 0.04, 0.09), 1.05, silk, turn=(0, 0 if not air else 34, 0))
+        limb(root, pts, trousers, 0.098)
+        shoe(root, (pts[2][0] + 0.10, pts[2][1] - 0.04, 0.09), 1.365, silk, turn=(0, 0 if not air else 34, 0))
 
     # The head hangs in front like a lamp.
     h = group(root, (0.36, -0.22, 2.66), (12, 20, 30))
     clay(h, [((0, 0, 0.14), (0.38, 0.38, 0.40)), ((0, -0.10, -0.24), (0.29, 0.29, 0.34)), ((0, -0.36, -0.10), (0.10, 0.16, 0.20)), ((0, -0.42, -0.24), (0.105, 0.12, 0.10)), ((0, -0.24, -0.50), (0.18, 0.16, 0.12))], skin)
-    side = clay(h, [((-0.36, 0.02, -0.12), (0.10, 0.18, 0.34)), ((0.36, 0.02, -0.12), (0.10, 0.18, 0.34)), ((0, 0.18, 0.0), (0.37, 0.26, 0.44))], fur([(0, coat)]))
-    fuzz(side, 0.09, 3400, kids=8, droop=0.6, seed=7)
+    pelt(h, [((-0.36, 0.02, -0.12), (0.10, 0.18, 0.34)), ((0.36, 0.02, -0.12), (0.10, 0.18, 0.34)), ((0, 0.18, 0.0), (0.37, 0.26, 0.44))], fur_, long=0.30, thick=0.080, gap=0.13, lift=0.12, seed=7)
     for s in (-1, 1):
         eye(h, (s * 0.165, -0.31, 0.10), 0.135, '#6A4FA3', skin, black, look=(4, 18), lid=-82 if asleep else -4, slant=s * 0.36, lower=34, iris=0.62, pupil=0.32)
         brow_line(h, [((s * 0.06, -0.42, 0.33), 0.035), ((s * 0.18, -0.40, 0.27), 0.042), ((s * 0.33, -0.28, 0.12), 0.026)], mat('#4A4553', 0.6))
@@ -811,20 +928,32 @@ def undertaker(root, asleep=False, air=False, bare=False):
             tube(h, [(s * (0.165 + x), -0.405 + abs(x) * 0.5, -0.085 - 0.045 * k - 0.02 * (x == 0)) for x in (-0.08, 0, 0.08)], 0.012, mat('#8F84A0', 0.7), taper=[0.4, 1, 0.4])
     # A mouth that turns down all the way.
     tube(h, [(-0.17, -0.31, -0.44), (-0.09, -0.40, -0.375), (0, -0.425, -0.36), (0.09, -0.40, -0.375), (0.17, -0.31, -0.44)], 0.020, mat('#3A3040', 0.5), taper=[0.6, 1, 1.1, 1, 0.6])
-    feeler(h, [(-0.18, -0.02, 0.44), (-0.34, -0.10, 0.60), (-0.60, -0.16, 0.30), (-0.62, -0.16, 0.0)], black, 0.028, 0.06)
-    feeler(h, [(0.18, -0.02, 0.44), (0.40, -0.10, 0.56), (0.62, -0.16, 0.22), (0.62, -0.16, -0.12)], black, 0.028, 0.06)
+    feeler(h, [(-0.18, -0.02, 0.44), (-0.34, -0.10, 0.60), (-0.60, -0.16, 0.30), (-0.62, -0.16, 0.0)], black, 0.039, 0.083)
+    feeler(h, [(0.18, -0.02, 0.44), (0.40, -0.10, 0.56), (0.62, -0.16, 0.22), (0.62, -0.16, -0.12)], black, 0.039, 0.083)
 
     # Long arms, and both hands on the spade to stay upright.
-    limb(root, [(-0.52, -0.26, 2.36), (-0.30, -0.50, 1.62), (0.56, -0.66, 1.66)], cloth, 0.092)
-    limb(root, [(-0.20, 0.06, 2.46), (0.34, -0.10, 1.72), (0.74, -0.52, 1.84)], cloth, 0.092)
-    grip = Vector((0.74, -0.70, 1.72))
-    fist(root, grip, (0, 0, 1), (0.6, -1, 0), 0.20, glove)
-    fist(root, grip + Vector((0.02, 0.06, 0.26)), (0, 0, 1), (1, -0.4, 0), 0.20, glove)
+    near, far = (-0.52, -0.26, 2.36), (-0.20, 0.06, 2.46)
+    if at_rock:
+        arms = [[shoulder, *rest] for shoulder, rest in zip((near, far), AT_ROCK[at_rock])]
+    else:
+        arms = [[near, (-0.30, -0.50, 1.62), (0.52, -0.66, 1.64)], [far, (0.34, -0.10, 1.72), (0.70, -0.52, 1.92)]]
+    for pts in arms:
+        limb(root, pts, sleeve, 0.127)
+        a, b = Vector(pts[1]), Vector(pts[2])
+        way = (b - a).normalized()
+        rod(root, b - way * 0.10, b + way * 0.02, 0.150, mat('#F7F4FA', 0.5), bevel=0.03)
+        if at_rock:
+            fist(root, b + way * 0.14, (0, 1, 0), way, 0.28, glove)
+    if not at_rock:
+        grip = Vector((0.76, -0.72, 1.70))
+        fist(root, grip, (0, 0, 1), (0.6, -1, 0), 0.256, glove)
+        fist(root, grip + Vector((0.02, 0.06, 0.34)), (0, 0, 1), (1, -0.4, 0), 0.256, glove)
+    if not bare and not at_rock:
+        g = group(root, (0.78, -0.70, 0 if not air else 0.1))
+        rod(g, (0, 0, 0.50), (0, 0, 2.12), 0.062, mat('#8A5F3E', 0.6, bumps=(12, 0.4)))
+        rod(g, (-0.18, 0, 2.14), (0.18, 0, 2.14), 0.075, silver, bevel=0.02)
+        slab(g, [(-0.33, 0.78), (0.33, 0.78), (0.35, 0.34), (0.20, 0.08), (0, 0.0), (-0.20, 0.08), (-0.35, 0.34)], 0.07, silver, turn=(0, 0, 18), bevel=0.02)
     if not bare:
-        g = group(root, (0.76, -0.68, 0 if not air else 0.1))
-        rod(g, (0, 0, 0.50), (0, 0, 2.12), 0.045, mat('#6B4A33', 0.6, bumps=(12, 0.4)))
-        rod(g, (-0.18, 0, 2.14), (0.18, 0, 2.14), 0.055, silver, bevel=0.02)
-        slab(g, [(-0.25, 0.66), (0.25, 0.66), (0.27, 0.30), (0.15, 0.08), (0, 0.0), (-0.15, 0.08), (-0.27, 0.30)], 0.05, silver, turn=(0, 0, 18), bevel=0.02)
         # A hat as tall as his face is long, with the flower in its band.
         t = group(h, (-0.02, 0.04, 0.42), (-8, -8, 0), scale=0.80)
         lathe(t, [(0, 0.0), (0.66, 0.03), (0.76, 0.10), (0.74, 0.13), (0.45, 0.05), (0.41, 0.16), (0.42, 0.62), (0.52, 0.98), (0.50, 1.02), (0, 1.03)], silk, bevel=0.012)
@@ -839,42 +968,44 @@ def undertaker(root, asleep=False, air=False, bare=False):
             slab(root, [(0, 0), (0.16, 0.08), (0.16, -0.08)] if s > 0 else [(0, 0), (-0.16, -0.08), (-0.16, 0.08)], 0.05, violet, at=(0.02, -0.36, 2.54), turn=(0, 20, 10), bevel=0.02)
         ball(root, (0.02, -0.38, 2.54), 0.05, violet)
     # Long, tattered wings that hang like a cloak.
-    return dict(wings=[(-0.76, 0.42, 2.02 + up, -148 if not air else -118, 1.32, 0.32), (-0.72, 0.50, 2.08 + up, -126 if not air else -88, 1.22, 0.28)], bend=-0.10, torn=True)
+    smoke, rim = film_material('#B8B2C6', '#4B4558', solid=0.34), mat('#4A4456', 0.38, coat=0.5)
+
+    def ragged(r, at, turn, i):
+        spot = leaf(1.26, 0.42, sharp=0.15, cup=0.14, bend=-0.08, ribs=6, notches=[(-0.30, 0.30, 0.07), (0.16, 0.22, 0.06), (-0.62, 0.20, 0.06), (0.52, 0.26, 0.07)])
+        return sail(r, at, turn, spot, smoke, rim, veins=6, thick=0.044, holes=[(-0.10, 0.62, 0.085), (0.32, 0.55, 0.055)] if i == 0 else [(0.02, 0.68, 0.075)])
+    return winged(root.parent, [Vector((-0.82, -0.10, 1.90 + up)), Vector((-0.74, 0.26, 2.08 + up))], [(-8, -112, 18), (-6, -80, 12)], ragged, rim, None, size=0.85, fold=22, front=True)
 
 
 # MARK: Forager
 
 def forager(root, asleep=False, air=False, bare=False):
     """Never on the ground: a flying leap behind a pollen vacuum, her legs stuffed with the day's haul."""
-    coat, dark = '#F6AE1E', '#2A1A12'
-    skin, black = mat('#F6B53C', 0.45, soft=0.25, coat=0.12), mat(dark, 0.38, coat=0.3)
+    coat, dark = '#F59A1A', '#33201A'
+    fur_, stripe = putty(coat), putty(dark, light='#644638')
+    skin, black = putty('#F6B53C', rough=0.52), mat(dark, 0.38, coat=0.3)
     suit, brass = mat('#23262E', 0.42, coat=0.25), mat('#D9A038', 0.25, metal=1)
     pollen = mat('#FFC21A', 0.85, bumps=(26, 1.0))
     root = group(root, (0, 0, 0.0 if asleep else 0.12))
     # A dart: tail end low on the left, chest first.
-    for i, (p, r) in enumerate([((-0.42, 0.14, 1.32), 0.34), ((-0.68, 0.18, 1.14), 0.33), ((-0.92, 0.20, 0.95), 0.285), ((-1.12, 0.20, 0.77), 0.215), ((-1.25, 0.20, 0.64), 0.13)]):
-        o = ball(root, p, r, fur([(0, coat if i % 2 == 0 else dark)]))
-        fuzz(o, 0.06, 2200, kids=8, droop=0.3, seed=3 + i)
+    stripes(root, [((-0.42, 0.14, 1.32), 0.34), ((-0.68, 0.18, 1.14), 0.33), ((-0.92, 0.20, 0.95), 0.285), ((-1.12, 0.20, 0.77), 0.215), ((-1.25, 0.20, 0.64), 0.13)], fur_, stripe)
     lathe(root, [(0.06, 0), (0.04, 0.08), (0, 0.20)], black, at=(-1.33, 0.20, 0.56), turn=(0, -130, 0))
-    trunk = clay(root, [((0.02, 0.02, 1.66), (0.50, 0.42, 0.42), (0, -38, 0)), ((-0.24, 0.08, 1.42), 0.30)], fur([(0, '#F9D27C')]))
-    fuzz(trunk, 0.14, 6000, kids=8, droop=0.4, seed=5)
+    pelt(root, [((0.02, 0.02, 1.66), (0.50, 0.42, 0.42), (0, -38, 0)), ((-0.24, 0.08, 1.42), 0.30)], putty('#FFD98A', light='#FFF0C0'), long=0.36, thick=0.095, gap=0.16, lift=0.14, flow=(-0.9, 0, -0.6), seed=5)
     # Legs in a leap, each with a ball of pollen on it.
     if asleep:
         legs = [((-0.36, -0.20, 1.10), (-0.10, -0.46, 0.66), (-0.16, -0.30, 0.14)), ((-0.10, -0.10, 1.12), (0.42, -0.36, 0.70), (0.36, -0.24, 0.14))]
     else:
         legs = [((-0.36, -0.24, 1.12), (-0.62, -0.42, 0.66), (-1.10, -0.40, 0.30)), ((-0.06, -0.06, 1.18), (0.52, -0.30, 0.84), (0.50, -0.30, 0.22))]
     for k, pts in enumerate(legs):
-        limb(root, pts, black, 0.080)
+        limb(root, pts, black, 0.11)
         x, y, z = pts[2]
-        shoe(root, (x + (0.06 if k or asleep else -0.05), y - 0.03, z - 0.02), 1.0, mat('#C98A28', 0.45), turn=(0, 0 if asleep else (76 if k == 0 else -12), 0))
+        shoe(root, (x + (0.06 if k or asleep else -0.05), y - 0.03, z - 0.02), 1.3, mat('#C98A28', 0.45), turn=(0, 0 if asleep else (76 if k == 0 else -12), 0))
         a, b = Vector(pts[1]), Vector(pts[2])
         m = a.lerp(b, 0.42)
         clay(root, [(m, (0.29, 0.26, 0.31)), (m + Vector((-0.12, -0.04, 0.14)), 0.20), (m + Vector((0.12, -0.02, -0.10)), 0.21)], pollen, voxel=0.03, soft=3)
 
     h = group(root, (0.40, -0.18, 2.26), (4, 14, 34))
     clay(h, [((0, 0, 0.06), (0.52, 0.48, 0.46)), ((0, -0.18, -0.20), (0.44, 0.36, 0.28)), ((0, -0.44, -0.06), (0.10, 0.09, 0.08))], skin)
-    mop = clay(h, [((0, 0.10, 0.06), (0.55, 0.46, 0.49))], fur([(0, coat)]))
-    fuzz(mop, 0.12, 4600, where=lambda v: 1 if v.y > -0.10 else 0, kids=8, droop=0.0, seed=7)
+    mane(h, [((0, 0.10, 0.06), (0.55, 0.46, 0.49))], fur_, seed=7)
     # A grin from ear to ear and a daredevil's eyes.
     for s in (-1, 1):
         if asleep:
@@ -897,15 +1028,15 @@ def forager(root, asleep=False, air=False, bare=False):
         feeler(h, pts, black)
 
     if asleep:
-        limb(root, [(-0.28, -0.26, 1.74), (-0.62, -0.44, 1.34), (-0.52, -0.56, 0.94)], black, 0.085)
-        limb(root, [(0.34, -0.10, 1.74), (0.62, -0.34, 1.32), (0.52, -0.52, 0.94)], black, 0.085)
-        hand(root, (-0.52, -0.57, 0.90), (0.05, 0, -1), (-1, 0, 0), 0.17, black)
-        hand(root, (0.52, -0.53, 0.90), (0.05, 0, -1), (1, 0, 0), 0.17, black)
+        limb(root, [(-0.28, -0.26, 1.74), (-0.62, -0.44, 1.34), (-0.52, -0.56, 0.94)], black, 0.117)
+        limb(root, [(0.34, -0.10, 1.74), (0.62, -0.34, 1.32), (0.52, -0.52, 0.94)], black, 0.117)
+        hand(root, (-0.52, -0.57, 0.90), (0.05, 0, -1), (-1, 0, 0), 0.218, black)
+        hand(root, (0.52, -0.53, 0.90), (0.05, 0, -1), (1, 0, 0), 0.218, black)
     else:
-        limb(root, [(-0.22, -0.28, 1.80), (-0.10, -0.66, 1.42), (0.42, -0.78, 1.44)], black, 0.088)
-        fist(root, (0.50, -0.80, 1.44), (0.1, 0, 1), (0.5, -1, 0), 0.19, black)
-        limb(root, [(0.38, 0.0, 1.80), (0.84, -0.30, 1.56), (1.14, -0.66, 1.62)], black, 0.088)
-        fist(root, (1.18, -0.70, 1.62), (1, 0, 0.18), (0, -1, 0.3), 0.19, black)
+        limb(root, [(-0.22, -0.28, 1.80), (-0.10, -0.66, 1.42), (0.42, -0.78, 1.44)], black, 0.121)
+        fist(root, (0.50, -0.80, 1.44), (0.1, 0, 1), (0.5, -1, 0), 0.243, black)
+        limb(root, [(0.38, 0.0, 1.80), (0.84, -0.30, 1.56), (1.14, -0.66, 1.62)], black, 0.121)
+        fist(root, (1.18, -0.70, 1.62), (1, 0, 0.18), (0, -1, 0.3), 0.243, black)
     if not bare:
         # Crash helmet, a size too big and tipped back.
         shell = mat('#3F9A3A', 0.22, coat=1.0)
@@ -915,39 +1046,45 @@ def forager(root, asleep=False, air=False, bare=False):
             tube(t, [(s * 0.10, -0.44, 0.40), (s * 0.11, -0.10, 0.565), (s * 0.11, 0.25, 0.51), (s * 0.10, 0.50, 0.26)], 0.035, mat('#F5E9C8', 0.35, coat=0.8))
         # The vacuum: a drum on her back, a hose, and a mouth like a trumpet.
         if not asleep:
-            w = group(root, (0.40, -0.80, 1.58), (0, -8, 0))
-            rod(w, (-0.24, 0, 0), (0.86, 0, 0), 0.125, suit, bevel=0.03)
+            w = group(root, (0.40, -0.80, 1.58), (0, -8, 0), scale=1.0)
+            rod(w, (-0.24, 0, 0), (0.86, 0, 0), 0.155, suit, bevel=0.03)
             for x in (0.0, 0.62):
-                rod(w, (x, 0, 0), (x + 0.12, 0, 0), 0.15, brass, bevel=0.02)
-            lathe(w, [(0.10, 0.80), (0.14, 0.90), (0.20, 1.04), (0.34, 1.18), (0.36, 1.18), (0.36, 1.21), (0.31, 1.21), (0.15, 1.02), (0, 0.98)], mat('#F5E9C8', 0.3, coat=0.8), turn=(0, 90, 0))
+                rod(w, (x, 0, 0), (x + 0.12, 0, 0), 0.185, brass, bevel=0.02)
+            lathe(w, [(0.10, 0.80), (0.14, 0.90), (0.24, 1.02), (0.45, 1.16), (0.48, 1.17), (0.48, 1.21), (0.42, 1.21), (0.15, 1.02), (0, 0.98)], mat('#F5E9C8', 0.3, coat=0.8), turn=(0, 90, 0))
             for x, z, r in ((1.36, 0.10, 0.075), (1.50, -0.10, 0.055), (1.44, 0.28, 0.045), (1.24, -0.02, 0.10)):
                 ball(w, (x, -0.02, z), r, pollen)
-            tube(root, [(0.18, -0.80, 1.54), (-0.20, -0.86, 1.36), (-0.52, -0.40, 1.60), (-0.40, 0.30, 1.96)], 0.062, mat('#4A4E59', 0.45, bumps=(60, 0.4)))
+            tube(root, [(0.18, -0.80, 1.54), (-0.20, -0.86, 1.36), (-0.52, -0.40, 1.60), (-0.40, 0.30, 1.96)], 0.085, mat('#4A4E59', 0.45, bumps=(60, 0.4)))
         p = group(root, (-0.42, 0.42, 1.94), (0, -34, 0))
         lathe(p, [(0, -0.30), (0.25, -0.28), (0.27, 0.10), (0, 0.12)], pollen)
         lathe(p, [(0, -0.36), (0.27, -0.34), (0.31, -0.26), (0.31, 0.26), (0.24, 0.38), (0, 0.40)], mat('#A9CFE0', 0.10, alpha=0.10))
         for z in (-0.27, 0.27):
             ring(p, (0, 0, z), 0.31, 0.045, brass)
-    return dict(wings=[(-0.30, 0.55, 1.98, -58, 1.45, 0.40), (-0.22, 0.62, 2.02, -30, 1.35, 0.38)], sharp=0.35)
+    leafy, rim = film_material('#D3F2A6', '#5DB23C'), mat('#3F9A3A', 0.30, coat=0.8)
+    up = 0.0 if asleep else 0.12
+
+    def racer(r, at, turn, i):
+        # Two on each side, long and pointed: the fastest pair in the hive.
+        g = sail(r, at, turn, leaf(1.62 - 0.06 * i, 0.34, sharp=0.9, cup=0.10, bend=-0.14, ribs=4), leafy, rim, veins=4, thick=0.046)
+        sail(g, (0, 0.05, 0), (0, -38, 0), leaf(0.98, 0.25, sharp=0.9, cup=0.10, bend=-0.10, ribs=4), leafy, rim, veins=4, thick=0.042)
+        return g
+    return winged(root.parent, [Vector((-0.34, -0.12, 1.92 + up)), Vector((-0.06, 0.32, 2.10 + up))], [(-8, -56, 18), (-6, -18, 10)], racer, rim, fur_, size=0.88, fold=30, front=True)
 
 
 # MARK: Scout
 
 def scout(root, asleep=False, air=False, bare=False):
     """All eyes and neck, up on one toe to see what is behind the horizon."""
-    coat, dark = '#E8892B', '#3B1D12'
-    skin, black = mat('#F2AC50', 0.45, soft=0.25, coat=0.12), mat(dark, 0.38, coat=0.3)
-    leather, fleece = mat('#8A5128', 0.55, bumps=(14, 0.5), coat=0.15), fur([(0, '#F7E7C6')])
+    coat, dark = '#E8772B', '#4A2416'
+    fur_, stripe = putty(coat), putty(dark, light='#7E4A34')
+    skin, black = putty('#F2AC50', rough=0.52), mat(dark, 0.38, coat=0.3)
+    leather, fleece = putty('#9A5A2C', deep='#5E3216', light='#C98650'), putty('#F7E7C6', light='#FFFFFF')
     brass = mat('#E0A840', 0.22, metal=1)
     root = group(root, (-0.42, 0, 0.06 if air else 0), scale=0.92)
     # One stretched line from the toe to the brow.
-    for i, (p, r) in enumerate([((-0.10, 0.12, 1.30), 0.25), ((-0.28, 0.18, 1.12), 0.25), ((-0.46, 0.22, 0.94), 0.225), ((-0.62, 0.24, 0.77), 0.18), ((-0.75, 0.24, 0.63), 0.12)]):
-        o = ball(root, p, r, fur([(0, coat if i % 2 == 0 else dark)]))
-        fuzz(o, 0.05, 1800, kids=8, droop=0.3, seed=3 + i)
+    stripes(root, [((-0.10, 0.12, 1.30), 0.25), ((-0.28, 0.18, 1.12), 0.25), ((-0.46, 0.22, 0.94), 0.225), ((-0.62, 0.24, 0.77), 0.18), ((-0.75, 0.24, 0.63), 0.12)], fur_, stripe)
     lathe(root, [(0.05, 0), (0.03, 0.07), (0, 0.18)], black, at=(-0.82, 0.24, 0.55), turn=(0, -130, 0))
     clay(root, [[((-0.02, 0.02, 1.32), 0.21), ((0.16, 0.0, 1.62), 0.25), ((0.30, -0.02, 1.88), 0.22), ((0.42, -0.06, 2.12), 0.14), ((0.60, -0.10, 2.44), 0.13)]], leather, voxel=0.028, soft=5)
-    collar = clay(root, [((0.42, -0.06, 2.08), (0.25, 0.25, 0.13), (0, 30, 0))], fleece)
-    fuzz(collar, 0.08, 2000, kids=8, droop=0.2, seed=6)
+    pelt(root, [((0.42, -0.06, 2.08), (0.25, 0.25, 0.13), (0, 30, 0))], fleece, long=0.24, thick=0.080, gap=0.12, lift=0.20, seed=6)
     if asleep:
         legs = [((-0.10, -0.08, 1.20), (-0.20, -0.18, 0.62), (-0.14, -0.10, 0.12)), ((0.08, -0.06, 1.22), (0.30, -0.18, 0.64), (0.24, -0.12, 0.12))]
         turns = (0, 0)
@@ -955,14 +1092,13 @@ def scout(root, asleep=False, air=False, bare=False):
         legs = [((-0.08, -0.08, 1.22), (-0.42, -0.24, 0.92), (-1.06, -0.20, 1.02)), ((0.06, -0.06, 1.22), (0.20, -0.10, 0.72), (0.08, -0.08, 0.28))]
         turns = (118, 62)
     for pts, turn in zip(legs, turns):
-        limb(root, pts, black, 0.055)
+        limb(root, pts, black, 0.076)
         x, y, z = pts[2]
-        shoe(root, (x + (0.05 if turn < 100 else -0.03), y - 0.03, z - 0.05), 0.92, leather, turn=(0, turn, 0))
+        shoe(root, (x + (0.05 if turn < 100 else -0.03), y - 0.03, z - 0.05), 1.196, leather, turn=(0, turn, 0))
 
     h = group(root, (0.82, -0.18, 2.66) if not asleep else (0.62, -0.20, 2.56), (6, 16, 34))
     clay(h, [((0, 0, 0.0), (0.44, 0.38, 0.34)), ((0, -0.24, -0.20), (0.24, 0.24, 0.17)), ((0, -0.40, -0.10), (0.075, 0.12, 0.07))], skin)
-    mop = clay(h, [((0, 0.10, 0.0), (0.46, 0.36, 0.37))], fur([(0, coat)]))
-    fuzz(mop, 0.09, 3400, where=lambda v: 1 if v.y > -0.06 else 0, kids=8, droop=0.1, seed=7)
+    mane(h, [((0, 0.10, 0.0), (0.46, 0.36, 0.37))], fur_, size=0.85, seed=7)
     # Eyes that take up the whole face and then some.
     for s in (-1, 1):
         if asleep:
@@ -980,22 +1116,22 @@ def scout(root, asleep=False, air=False, bare=False):
     else:
         ends = [[(-0.10, 0.04, 0.42), (0.02, -0.06, 0.78), (0.44, -0.30, 0.84)], [(0.20, 0.04, 0.40), (0.46, -0.06, 0.66), (0.82, -0.30, 0.52)]]
     for pts in ends:
-        feeler(h, pts, black, 0.028, 0.062)
+        feeler(h, pts, black, 0.039, 0.086)
 
     # One hand over her eyes, the other thrown out behind for balance.
     if asleep:
-        limb(root, [(0.02, -0.18, 1.80), (-0.22, -0.30, 1.40), (-0.18, -0.36, 1.02)], leather, 0.072)
-        hand(root, (-0.18, -0.37, 0.98), (0.05, 0, -1), (-1, 0, 0), 0.145, black)
-        limb(root, [(0.40, -0.02, 1.84), (0.66, -0.20, 1.44), (0.58, -0.34, 1.06)], leather, 0.072)
-        hand(root, (0.58, -0.35, 1.02), (0.05, 0, -1), (1, 0, 0), 0.145, black)
+        limb(root, [(0.02, -0.18, 1.80), (-0.22, -0.30, 1.40), (-0.18, -0.36, 1.02)], leather, 0.099)
+        hand(root, (-0.18, -0.37, 0.98), (0.05, 0, -1), (-1, 0, 0), 0.186, black)
+        limb(root, [(0.40, -0.02, 1.84), (0.66, -0.20, 1.44), (0.58, -0.34, 1.06)], leather, 0.099)
+        hand(root, (0.58, -0.35, 1.02), (0.05, 0, -1), (1, 0, 0), 0.186, black)
     else:
-        limb(root, [(0.08, -0.16, 1.82), (-0.44, -0.30, 1.92), (-0.86, -0.34, 2.24)], leather, 0.072)
-        limb(root, [(0.44, -0.06, 1.86), (1.24, -0.40, 1.92), (1.56, -0.66, 2.56), (1.42, -0.72, 3.00)], leather, 0.072)
-        hand(root, (1.38, -0.72, 3.04), (-0.95, -0.05, 0.22), (0.2, -0.5, 0.8), 0.175, black, curl=0.5, spread=0.12)
+        limb(root, [(0.08, -0.16, 1.82), (-0.44, -0.30, 1.92), (-0.86, -0.34, 2.24)], leather, 0.099)
+        limb(root, [(0.44, -0.06, 1.86), (1.24, -0.40, 1.92), (1.56, -0.66, 2.56), (1.42, -0.72, 3.00)], leather, 0.099)
+        hand(root, (1.38, -0.72, 3.04), (-0.95, -0.05, 0.22), (0.2, -0.5, 0.8), 0.224, black, curl=0.5, spread=0.12)
         if bare:
-            hand(root, (-0.88, -0.34, 2.27), (-0.8, 0, 0.6), (0.4, -0.6, 0.6), 0.155, black, spread=0.5)
+            hand(root, (-0.88, -0.34, 2.27), (-0.8, 0, 0.6), (0.4, -0.6, 0.6), 0.198, black, spread=0.5)
         else:
-            fist(root, (-0.92, -0.35, 2.31), (-0.35, 0, 1), (-0.3, -1, 0), 0.170, black)
+            fist(root, (-0.92, -0.35, 2.31), (-0.35, 0, 1), (-0.3, -1, 0), 0.218, black)
     if not bare:
         # Flying cap, goggles pushed up out of the way, and one long spyglass.
         cut_ball(h, (0, 0.07, 0.04), (0.50, 0.42, 0.44), leather, (0, 0.55, 1), offset=0.16, thick=0.05)
@@ -1005,17 +1141,21 @@ def scout(root, asleep=False, air=False, bare=False):
         if not asleep:
             way = Vector((-0.35, 0.0, 1)).normalized()
             a = Vector((-0.90, -0.40, 2.30)) - way * 0.42
-            rod(root, a, a + way * 0.42, 0.075, brass, bevel=0.015)
-            rod(root, a + way * 0.36, a + way * 0.74, 0.10, mat('#5A2F18', 0.5, bumps=(14, 0.4)), bevel=0.015)
-            rod(root, a + way * 0.70, a + way * 1.06, 0.12, brass, tip=0.15, bevel=0.015)
-            ball(root, a + way * 1.04, 0.12, mat('#8FE8FF', 0.05, coat=1))
+            rod(root, a, a + way * 0.42, 0.10, brass, bevel=0.015)
+            rod(root, a + way * 0.36, a + way * 0.74, 0.135, mat('#5A2F18', 0.5, bumps=(14, 0.4)), bevel=0.015)
+            rod(root, a + way * 0.70, a + way * 1.06, 0.16, brass, tip=0.20, bevel=0.015)
+            ball(root, a + way * 1.04, 0.165, mat('#8FE8FF', 0.05, coat=1))
         # A teal scarf, off in the wind.
         teal = mat('#1FA596', 0.8, bumps=(38, 0.35))
         g = group(root, (0.47, -0.08, 2.20), (0, 28, 0))
-        tube(g, [(0.19 * math.cos(a), 0.19 * math.sin(a), 0.015 * math.sin(3 * a)) for a in [i * math.pi / 5 for i in range(10)]], 0.075, teal, closed=True)
+        tube(g, [(0.19 * math.cos(a), 0.19 * math.sin(a), 0.015 * math.sin(3 * a)) for a in [i * math.pi / 5 for i in range(10)]], 0.095, teal, closed=True)
         ribbon(root, [(0.32, 0.10, 2.20), (0.02, 0.18, 2.32), (-0.26, 0.20, 2.20), (-0.56, 0.22, 2.34)] if not asleep else [(0.34, -0.26, 2.16), (0.26, -0.34, 1.90), (0.30, -0.34, 1.62)], 0.085, teal)
-    dx, dz = -0.42, 0.06 if air else 0
-    return dict(wings=[(-0.06 + dx, 0.36, 1.78 + dz, -92, 1.25, 0.26), (0.0 + dx, 0.42, 1.86 + dz, -64, 1.15, 0.24)], sharp=0.8)
+    mint, rim = film_material('#B4F2E2', '#1FA596'), mat('#148577', 0.28, coat=0.9)
+    dz = 0.06 if air else 0
+
+    def swept(r, at, turn, i):
+        return sail(r, at, turn, leaf(1.62 - 0.10 * i, 0.23, sharp=0.75, cup=0.06, bend=-0.10, puff=0.02, ribs=4), mint, rim, veins=4, thick=0.040)
+    return winged(root.parent, [Vector((-0.42, -0.14, 1.56 + dz)), Vector((-0.34, 0.20, 1.70 + dz))], [(-6, -96, 14), (-4, -66, 8)], swept, rim, None, size=0.80, fold=14, front=True)
 
 
 # MARK: Fanner
@@ -1127,30 +1267,27 @@ def fanner(root, asleep=False, air=False, bare=False):
 
 def queen(root, asleep=False, air=False, bare=False):
     """Twice as long as anyone, most of it train. She looks down on you because you are down there."""
-    coat, dark = '#E8921A', '#3A160C'
-    skin, black = mat('#F8BA58', 0.42, soft=0.3, coat=0.15), mat(dark, 0.35, coat=0.35)
+    coat, dark = '#E8871A', '#4A1E12'
+    fur_, stripe = putty(coat), putty(dark, light='#80402A')
+    skin, black = putty('#F8BA58', rough=0.52), mat(dark, 0.35, coat=0.35)
     gold, violet = mat('#F2B63A', 0.18, metal=1), mat('#6B2FA0', 0.6, bumps=(50, 0.2))
     gem = mat('#B06BFF', 0.05, coat=1, glow=0.25)
     up = 0.10 if air else 0
     root = group(root, (0.42, 0, up), scale=0.96)
     # The abdomen sweeps from her waist along the floor like the train of a gown.
     path = [((0.02, 0.10, 1.36), 0.29), ((-0.06, 0.16, 1.10), 0.37), ((-0.20, 0.20, 0.82), 0.42), ((-0.42, 0.22, 0.58), 0.42), ((-0.72, 0.22, 0.44), 0.39), ((-1.04, 0.20, 0.38), 0.34), ((-1.34, 0.18, 0.38), 0.28), ((-1.60, 0.16, 0.44), 0.215), ((-1.80, 0.14, 0.54), 0.15)]
-    for i, (p, r) in enumerate(path):
-        o = ball(root, p, r, fur([(0, coat if i % 2 == 0 else dark)]))
-        fuzz(o, 0.035, 2000, kids=8, droop=0.3, seed=3 + i)
+    stripes(root, path, fur_, stripe)
     rod(root, (-1.86, 0.14, 0.58), (-2.06, 0.12, 0.74), 0.06, gold, tip=0.004)
     # A straight back and a long neck.
-    bodice = clay(root, [[((0.02, 0.06, 1.40), 0.22), ((0.05, 0.02, 1.72), 0.29), ((0.02, 0.02, 1.98), 0.25), ((0.04, 0.0, 2.24), 0.125), ((0.08, -0.02, 2.44), 0.12)]], fur([(0, '#FFE2A6')]), voxel=0.026, soft=5)
-    fuzz(bodice, 0.045, 5200, kids=8, droop=0.4, seed=15)
+    pelt(root, [[((0.02, 0.06, 1.40), 0.22), ((0.05, 0.02, 1.72), 0.29), ((0.02, 0.02, 1.98), 0.25), ((0.04, 0.0, 2.24), 0.125), ((0.08, -0.02, 2.44), 0.12)]], putty('#FFE2A6', light='#FFF4D0'), long=0.24, thick=0.070, gap=0.12, lift=0.08, seed=15)
     for pts, foot in ((((0.0, -0.20, 1.02), (0.06, -0.36, 0.56), (0.08, -0.30, 0.12)), 0), (((0.20, -0.10, 1.04), (0.38, -0.30, 0.60), (0.40, -0.26, 0.12)), 1)):
-        limb(root, pts, black, 0.058)
-        shoe(root, (pts[2][0] + 0.10, pts[2][1] - 0.03, 0.09), 0.95, violet, turn=(0, 0 if not air else 40, 0))
+        limb(root, pts, black, 0.08)
+        shoe(root, (pts[2][0] + 0.10, pts[2][1] - 0.03, 0.09), 1.235, violet, turn=(0, 0 if not air else 40, 0))
 
     # Chin up, so the eyes have to look down.
     h = group(root, (0.14, -0.10, 2.78), (-15, -12, 30) if not asleep else (6, 8, 30))
     clay(h, [((0, 0.02, 0.08), (0.37, 0.36, 0.38)), ((0, -0.12, -0.16), (0.27, 0.27, 0.24)), ((0, -0.24, -0.32), (0.12, 0.11, 0.09)), ((0, -0.36, -0.06), (0.05, 0.10, 0.06))], skin)
-    hair = clay(h, [((0, 0.14, 0.10), (0.39, 0.33, 0.40))], fur([(0, coat)]))
-    fuzz(hair, 0.06, 3000, where=lambda v: 1 if v.y > 0.0 else 0, kids=8, droop=0.3, seed=7)
+    mane(h, [((0, 0.14, 0.10), (0.39, 0.33, 0.40))], fur_, size=0.75, seed=7)
     for s in (-1, 1):
         eye(h, (s * 0.165, -0.255, 0.08), 0.142, '#7A3FC0', mat('#B884E0', 0.4, coat=0.3), black, look=(4, 26), lid=-82 if asleep else 2, slant=-s * 0.22, iris=0.66, pupil=0.34, tall=1.05)
         for k in range(3):
@@ -1164,24 +1301,24 @@ def queen(root, asleep=False, air=False, bare=False):
     ball(h, (0.15, -0.345, -0.13), 0.018, black)
     clay(h, [((-0.045, -0.365, -0.195), (0.05, 0.035, 0.026), (0, 12, 0)), ((0.045, -0.365, -0.195), (0.05, 0.035, 0.026), (0, -12, 0)), ((0, -0.36, -0.228), (0.055, 0.035, 0.026))], mat('#C02848', 0.25, coat=0.8), voxel=0.008, soft=1)
     # Feelers in one long, tall curve each.
-    feeler(h, [(-0.14, 0.06, 0.42), (-0.32, 0.08, 0.72), (-0.62, 0.08, 0.80)], black, 0.024, 0.05)
-    feeler(h, [(0.14, 0.06, 0.42), (0.30, 0.08, 0.74), (0.60, 0.08, 0.82)], black, 0.024, 0.05)
+    feeler(h, [(-0.14, 0.06, 0.42), (-0.32, 0.08, 0.72), (-0.62, 0.08, 0.80)], black, 0.033, 0.069)
+    feeler(h, [(0.14, 0.06, 0.42), (0.30, 0.08, 0.74), (0.60, 0.08, 0.82)], black, 0.033, 0.069)
 
     # One hand on her hip, the other holds the scepter out as if somebody ought to take it.
-    limb(root, [(-0.20, -0.06, 1.98), (-0.62, -0.18, 1.66), (-0.22, -0.32, 1.40)], black, 0.062)
-    hand(root, (-0.22, -0.33, 1.40), (1, -0.1, -0.25), (0, -1, 0.2), 0.125, black, curl=0.4)
-    limb(root, [(0.26, -0.02, 1.98), (0.66, -0.20, 1.66), (1.02, -0.40, 1.92)], black, 0.062)
-    fist(root, (1.06, -0.42, 1.96), (0.1, 0, 1), (0.6, -1, 0), 0.145, black)
+    limb(root, [(-0.20, -0.06, 1.98), (-0.62, -0.18, 1.66), (-0.22, -0.32, 1.40)], black, 0.086)
+    hand(root, (-0.22, -0.33, 1.40), (1, -0.1, -0.25), (0, -1, 0.2), 0.16, black, curl=0.4)
+    limb(root, [(0.26, -0.02, 1.98), (0.66, -0.20, 1.66), (1.02, -0.40, 1.92)], black, 0.086)
+    fist(root, (1.06, -0.42, 1.96), (0.1, 0, 1), (0.6, -1, 0), 0.186, black)
     if not bare:
-        white = [(0, '#FBF6EE')]
+        white = putty('#FBF6EE', deep='#C9BBA8')
         # A collar that stands up behind her head, and the mantle over the train.
         fan = [(-0.10, 0.0), (-0.42, 0.30), (-0.62, 0.74), (-0.40, 0.70), (-0.22, 0.92), (0.0, 0.76), (0.22, 0.92), (0.40, 0.70), (0.62, 0.74), (0.42, 0.30), (0.10, 0.0)]
         slab(root, fan, 0.05, violet, at=(0.06, 0.26, 2.02), turn=(-10, 0, 14), bevel=0.02)
         tube(group(root, (0.06, 0.24, 2.02), (-10, 0, 14)), [(x, 0, z) for x, z in fan], 0.024, gold)
         for i in range(9):
             a = math.radians(200 + 20 * i)
-            q = ball(root, (0.05 + 0.27 * math.cos(a), 0.02 + 0.25 * math.sin(a), 2.05), 0.10, fur(white))
-            fuzz(q, 0.05, 420, kids=6, seed=40 + i)
+            q = Vector((0.27 * math.cos(a), 0.25 * math.sin(a), 0))
+            pelt(root, [((0.05 + q.x, 0.02 + q.y, 2.05), 0.115)], white, long=0.16, thick=0.060, gap=0.09, flow=(q.x, q.y, -0.2), lift=0.2, seed=40 + i)
         slab(root, hexagon(0.10, 90), 0.06, gem, at=(0.09, -0.31, 1.90), turn=(-8, 0, 10), bevel=0.03)
         # The crown, as tall as her face.
         c = group(h, (0, 0.04, 0.36), (-6, 0, 0), scale=0.74)
@@ -1196,26 +1333,31 @@ def queen(root, asleep=False, air=False, bare=False):
         lathe(c, [(0.36, 0.0), (0.38, 0.24), (0.22, 0.38), (0, 0.42)], violet)
         # The scepter.
         g = group(root, (1.06, -0.44, 1.96), (0, 6, 0))
-        rod(g, (0, 0, -1.20), (0, 0, 0.62), 0.034, gold)
+        rod(g, (0, 0, -1.20), (0, 0, 0.62), 0.048, gold)
         for z in (-1.20, 0.22, 0.58):
-            ball(g, (0, 0, z), 0.062, gold)
-        lathe(g, [(0, 0.62), (0.14, 0.68), (0.17, 0.80), (0.12, 0.94), (0.04, 1.08), (0, 1.14)], mat('#FFB01F', 0.05, coat=1, soft=0.4, glow=0.2), detail=1)
+            ball(g, (0, 0, z), 0.085, gold)
+        lathe(g, [(0, 0.62), (0.18, 0.69), (0.22, 0.82), (0.16, 0.98), (0.05, 1.12), (0, 1.18)], mat('#FFB01F', 0.05, coat=1, soft=0.4, glow=0.2), detail=1)
         for i in range(4):
             a = i * math.pi / 2 + 0.4
-            tube(g, [(0.05 * math.cos(a), 0.05 * math.sin(a), 0.58), (0.19 * math.cos(a), 0.19 * math.sin(a), 0.74), (0.16 * math.cos(a), 0.16 * math.sin(a), 0.92)], 0.020, gold)
+            tube(g, [(0.05 * math.cos(a), 0.05 * math.sin(a), 0.58), (0.25 * math.cos(a), 0.25 * math.sin(a), 0.76), (0.21 * math.cos(a), 0.21 * math.sin(a), 0.96)], 0.028, gold)
     # Long, narrow wings, folded down over the train like lace.
-    return dict(wings=[(0.24, 0.42, 1.84 + up, -112, 1.70, 0.30), (0.30, 0.48, 1.90 + up, -88, 1.50, 0.27)], sharp=0.6)
+    veil = film_material('#D9B8F6', '#7B3FC0')
+
+    def cape(r, at, turn, i):
+        return sail(r, at, turn, leaf(2.08 - 0.14 * i, 0.54, sharp=0.25, cup=0.10, bend=-0.16, ribs=6, wave=0.05), veil, gold, veins=6, thick=0.042)
+    return winged(root.parent, [Vector((0.24, 0.02, 1.84 + up)), Vector((0.32, 0.30, 1.96 + up))], [(-6, -112, 12), (-4, -84, 8)], cape, gold, None, size=0.80, fold=14)
 
 
 # MARK: Hunee
 
 def hunee(root, asleep=False, air=False, bare=False, alarmed=False):
     """The old forager who has taught them all: small, stooped, half eyebrow, never without a story."""
-    coat, dark = '#F7BC3C', '#3A2415'
-    skin, black = mat('#FBC862', 0.45, soft=0.3, coat=0.12), mat(dark, 0.38, coat=0.3)
+    coat, dark = '#DDB05A', '#5A3E2C'
+    fur_, stripe = putty(coat), putty(dark, light='#86654E')
+    skin, black = putty('#FBC862', rough=0.52), mat(dark, 0.38, coat=0.3)
     leather, frame = mat('#8A4F28', 0.55, bumps=(16, 0.5)), mat('#7B4AA8', 0.22, coat=1)
     brass, wood_ = mat('#D9A038', 0.25, metal=1), mat('#B0763C', 0.5, bumps=(12, 0.4), coat=0.2)
-    grey = fur([(0, '#F4EFE8')])
+    grey = putty('#F4EFE8', deep='#B5AAA0', light='#FFFFFF')
     up = 0.34 if alarmed else 0
     root = group(root, (-0.10, 0, up))
     # A bean: round behind, bent forward over the stick. Startled, it snaps straight.
@@ -1225,23 +1367,19 @@ def hunee(root, asleep=False, air=False, bare=False, alarmed=False):
     else:
         spots = [((-0.46, 0.24, 0.90), 0.58), ((-0.74, 0.30, 0.74), 0.50), ((-0.96, 0.34, 0.60), 0.36)]
         shape = [((-0.24, 0.02, 1.24), (0.62, 0.50, 0.56), (0, 28, 0)), ((0.04, -0.02, 1.50), 0.42)]
-    for i, (p, r) in enumerate(spots):
-        o = ball(root, p, r, fur([(0, coat if i % 2 == 0 else dark)]))
-        fuzz(o, 0.08, 3600, kids=8, droop=0.4, seed=3 + i)
-    trunk = clay(root, shape, fur([(0, '#FFF1D2')]))
-    fuzz(trunk, 0.20, 7000, kids=8, droop=0.5, seed=5)
+    stripes(root, spots, fur_, stripe)
+    pelt(root, shape, putty('#FFF4DC', deep='#D2B896', light='#FFFFFF'), long=0.46, thick=0.105, gap=0.175, lift=0.14, seed=5)
     if alarmed:
         legs = [((-0.24, -0.16, 0.66), (-0.52, -0.26, 0.34), (-0.62, -0.10, -0.02)), ((0.16, -0.14, 0.66), (0.46, -0.30, 0.42), (0.52, -0.20, 0.02))]
     else:
         legs = [((-0.40, -0.12, 0.76), (-0.44, -0.24, 0.42), (-0.46, -0.10, 0.12)), ((-0.06, -0.14, 0.78), (0.14, -0.30, 0.44), (0.02, -0.18, 0.12))]
     for k, pts in enumerate(legs):
-        limb(root, pts, black, 0.080)
-        shoe(root, (pts[2][0] + 0.08, pts[2][1] - 0.05, pts[2][2] - 0.02), 1.1, leather, turn=(0, (34 if k == 0 else -18) if alarmed else 0, 0))
+        limb(root, pts, black, 0.11)
+        shoe(root, (pts[2][0] + 0.08, pts[2][1] - 0.05, pts[2][2] - 0.02), 1.43, leather, turn=(0, (34 if k == 0 else -18) if alarmed else 0, 0))
 
     h = group(root, (0.10, -0.24, 2.18) if alarmed else (0.36, -0.30, 2.04), (-4, -6, 14) if alarmed else (8, 11, 18))
     clay(h, [((0, 0, 0.04), (0.64, 0.54, 0.52)), ((-0.34, -0.26, -0.20), 0.26), ((0.34, -0.26, -0.20), 0.26), ((0, -0.24, -0.28), (0.34, 0.28, 0.20)), ((0, -0.53, -0.08), (0.12, 0.10, 0.10))], skin)
-    mop = clay(h, [((0, 0.12, 0.02), (0.67, 0.50, 0.54))], fur([(0, coat)]))
-    fuzz(mop, 0.12, 5200, where=lambda v: 1 if v.y > -0.10 else 0, kids=8, droop=0.3, seed=7)
+    mane(h, [((0, 0.12, 0.02), (0.67, 0.50, 0.54))], fur_, size=1.1, seed=7)
     # Eyes made bigger by the glasses, brows that need their own chair.
     for s in (-1, 1):
         if alarmed:
@@ -1253,8 +1391,7 @@ def hunee(root, asleep=False, air=False, bare=False, alarmed=False):
         tube(h, [c + Vector((s * 0.25, 0.05, 0.03)), (s * 0.66, -0.20, 0.14), (s * 0.70, 0.10, 0.08)], 0.028, frame)
         rise = 0.27 if alarmed else 0.08
         tilt = -0.08 if alarmed else -0.06
-        tuft = clay(h, [[((s * 0.09, -0.58, 0.40 + rise - tilt), 0.075), ((s * 0.28, -0.60, 0.47 + rise), 0.105), ((s * 0.50, -0.50, 0.42 + rise + tilt), 0.085), ((s * 0.64, -0.40, 0.33 + rise + tilt), 0.05)]], grey, voxel=0.02, soft=2)
-        fuzz(tuft, 0.15, 2600, kids=8, droop=0.4, seed=80 + s)
+        pelt(h, [[((s * 0.09, -0.58, 0.40 + rise - tilt), 0.075), ((s * 0.28, -0.60, 0.47 + rise), 0.105), ((s * 0.50, -0.50, 0.42 + rise + tilt), 0.085), ((s * 0.64, -0.40, 0.33 + rise + tilt), 0.05)]], grey, long=0.26, thick=0.065, gap=0.095, lift=0.16, flow=(s * 0.8, -0.2, -0.7), seed=80 + s)
         o = ball(h, (s * 0.44, -0.495, -0.19), (0.12, 0.03, 0.085), mat('#F0703E', 0.6, alpha=0.55))
         o.rotation_euler = (0, 0, s * math.radians(32))
     tube(h, [(-0.03, -0.70, 0.12), (0, -0.72, 0.14), (0.03, -0.70, 0.12)], 0.032, frame)
@@ -1263,22 +1400,22 @@ def hunee(root, asleep=False, air=False, bare=False, alarmed=False):
     else:
         mouth(h, (0.03, -0.515, -0.285), (0.17, 0.085), turn=(0, -8, 0), teeth=True)
     if alarmed:
-        feeler(h, [(-0.20, 0, 0.50), (-0.34, 0, 0.82), (-0.30, 0, 1.12)], black, 0.036)
-        feeler(h, [(0.20, 0, 0.50), (0.34, 0, 0.82), (0.44, 0, 1.10)], black, 0.036)
+        feeler(h, [(-0.20, 0, 0.50), (-0.34, 0, 0.82), (-0.30, 0, 1.12)], black, 0.05)
+        feeler(h, [(0.20, 0, 0.50), (0.34, 0, 0.82), (0.44, 0, 1.10)], black, 0.05)
     else:
-        feeler(h, [(-0.20, 0, 0.50), (-0.40, -0.02, 0.76), (-0.66, -0.06, 0.62)], black, 0.036)
-        feeler(h, [(0.20, 0, 0.50), (0.44, -0.02, 0.74), (0.70, -0.06, 0.58)], black, 0.036)
+        feeler(h, [(-0.20, 0, 0.50), (-0.40, -0.02, 0.76), (-0.66, -0.06, 0.62)], black, 0.05)
+        feeler(h, [(0.20, 0, 0.50), (0.44, -0.02, 0.74), (0.70, -0.06, 0.58)], black, 0.05)
 
     if alarmed:
-        limb(root, [(-0.40, -0.14, 1.50), (-0.92, -0.26, 1.60), (-1.06, -0.36, 2.14)], black, 0.085)
-        hand(root, (-1.07, -0.36, 2.18), (-0.15, 0, 1), (0, 1, 0), 0.20, black, curl=0.1, spread=0.6)
-        limb(root, [(0.42, -0.10, 1.50), (0.98, -0.26, 1.56), (1.16, -0.40, 2.08)], black, 0.085)
-        hand(root, (1.17, -0.40, 2.12), (0.2, 0, 1), (0, 1, 0), 0.20, black, curl=0.1, spread=0.6)
+        limb(root, [(-0.40, -0.14, 1.50), (-0.92, -0.26, 1.60), (-1.06, -0.36, 2.14)], black, 0.117)
+        hand(root, (-1.07, -0.36, 2.18), (-0.15, 0, 1), (0, 1, 0), 0.256, black, curl=0.1, spread=0.6)
+        limb(root, [(0.42, -0.10, 1.50), (0.98, -0.26, 1.56), (1.16, -0.40, 2.08)], black, 0.117)
+        hand(root, (1.17, -0.40, 2.12), (0.2, 0, 1), (0, 1, 0), 0.256, black, curl=0.1, spread=0.6)
     else:
         # One hand on the stick, one finger up: this is the important part.
-        limb(root, [(-0.40, -0.34, 1.46), (-0.52, -0.66, 1.06), (0.08, -0.86, 1.02)], black, 0.085)
-        fist(root, (0.18, -0.88, 1.04), (0, 0, 1), (0.6, -1, 0), 0.19, black)
-        limb(root, [(0.36, -0.06, 1.46), (1.08, -0.26, 1.22), (1.40, -0.48, 1.64)], black, 0.085)
+        limb(root, [(-0.40, -0.34, 1.46), (-0.52, -0.66, 1.06), (0.08, -0.86, 1.02)], black, 0.117)
+        fist(root, (0.18, -0.88, 1.04), (0, 0, 1), (0.6, -1, 0), 0.243, black)
+        limb(root, [(0.36, -0.06, 1.46), (1.08, -0.26, 1.22), (1.40, -0.48, 1.64)], black, 0.117)
         w = Vector((1.42, -0.50, 1.72))
         clay(root, [(w, 0.155), [(w + Vector((-0.02, -0.02, 0.08)), 0.070), (w + Vector((0.02, -0.02, 0.27)), 0.064), (w + Vector((0.03, -0.02, 0.42)), 0.058)],
                     (w + Vector((0.10, -0.10, 0.03)), 0.075), (w + Vector((0.13, -0.08, -0.07)), 0.072), [(w + Vector((-0.12, -0.08, 0.0)), 0.065), (w + Vector((0.02, -0.16, 0.05)), 0.058)]], black, voxel=0.016, soft=2)
@@ -1301,9 +1438,25 @@ def hunee(root, asleep=False, air=False, bare=False, alarmed=False):
         for x, y, z, r in ((-0.15, 0, 0.23, 0.10), (0.02, -0.02, 0.27, 0.12), (0.17, 0.01, 0.23, 0.10)):
             ball(b, (x, y, z), r, mat('#FFC21A', 0.85, bumps=(26, 1.0)))
     # Frayed at the edges from a lifetime of flying.
+    veil, rim = film_material('#EBDDF7', '#A07CC8'), mat('#8A62B8', 0.38, coat=0.5)
+    cloth = mat('#E8667A', 0.8, bumps=(45, 0.2))
+
+    def worn(r, at, turn, i):
+        spot = leaf(1.02, 0.46, cup=0.16, ribs=6, notches=[(-0.36, 0.20, 0.06), (0.30, 0.14, 0.05)])
+        g = sail(r, at, turn, spot, veil, rim, veins=6, thick=0.044)
+        # Darned more often than she can count.
+        p = spot(0.16 if i == 0 else -0.1, 0.70) + Vector((0, -0.05, 0))
+        box(g, p, (0.13, 0.014, 0.12), cloth if i == 0 else mat('#F2C14E', 0.8), turn=(0, 14, 0), bevel=0.012)
+        for k in range(4):
+            a = math.radians(14 + 90 * k)
+            e = Vector((math.cos(a), 0, -math.sin(a)))
+            f = Vector((e.z, 0, -e.x))
+            for m in (-0.06, 0.06):
+                rod(g, p + e * 0.095 + f * m + Vector((0, -0.022, 0)), p + e * 0.165 + f * m + Vector((0, -0.010, 0)), 0.013, mat('#FFFBEF', 0.6))
+        return g
     if alarmed:
-        return dict(wings=[(-0.36, 0.52, 1.60 + up, -66, 1.25, 0.42), (-0.28, 0.58, 1.66 + up, -34, 1.20, 0.40)], torn=True)
-    return dict(wings=[(-0.62, 0.52, 1.56, -84, 1.12, 0.38), (-0.54, 0.58, 1.64, -52, 1.12, 0.36)], torn=True)
+        return winged(root.parent, [Vector((-0.58, -0.04, 1.62 + up)), Vector((-0.44, 0.34, 1.76 + up))], [(-8, -76, 18), (-6, -44, 12)], worn, rim, fur_, size=0.85)
+    return winged(root.parent, [Vector((-0.72, -0.10, 1.62)), Vector((-0.58, 0.30, 1.76))], [(-8, -100, 18), (-6, -70, 12)], worn, rim, fur_, size=0.85)
 
 
 def hunee_alarmed(root, **how):

@@ -22,7 +22,8 @@ JOBS = ['nurse', 'builder', 'receiver', 'fanner', 'guard', 'undertaker', 'forage
 # name: degrees turned to the right, canvas (height over all, middle, width over height), wings
 INTRO = dict(aspect=600 / 652, tall=3.95, middle=1.80)
 CAST = JOBS + ['queen', 'hunee', 'hunee_alarmed']  # modelled in cast.py, one by one
-SOLID = ['fanner']  # wings modelled as thick as the rest of her; the others follow
+# At a big rock (BeeNode.strike): only the body, in the air. The wings are the usual ones.
+STRIKES = {'undertaker-windup': dict(at_rock='windup'), 'undertaker-swing': dict(at_rock='swing'), 'builder-swing': dict(struck=True)}
 SPECIAL = {
     'dancer': dict(turn=0, top=True, tall=4.25),
     'face': dict(turn=22, tall=1.85, middle=2.50),
@@ -96,7 +97,7 @@ def film(im):
     return im
 
 
-def in_one(name):
+def in_one(name, strike=None):
     """A bee whose wings are solid things, in the same light as her body and throwing their shadow on it."""
     make = getattr(cast, name)
     view = dict(turn=0, **(INTRO if name.startswith('hunee') else {}))
@@ -125,6 +126,9 @@ def in_one(name):
         im.save(path)
         return im
     holds = {}
+    if strike:
+        shot(f'{out}/{strike}.png', wings=(), air=True, **STRIKES[strike])
+        return
     shot(f'{out}/{name}.png')
     if not name.startswith('hunee'):
         shot(f'{out}/{name}-body.png', wings=(), air=True)
@@ -156,43 +160,12 @@ def where(wing):
     return 0.5 + x / 4.1, 0.5 - ((z - 1.69) * math.cos(lift) + y * math.sin(lift)) / 4.1
 
 
-def own_cast(name):
-    make = getattr(cast, name)
-    view = dict(turn=0, **(INTRO if name.startswith('hunee') else {}))
-
-    def wings(r, air, pick=(0, 1)):
-        for i in pick:
-            x, y, z, *rest = holds[air]['wings'][i]
-            cast.blade(r, (x, y, z), *rest, bend=holds[air].get('bend', 0), sharp=holds[air].get('sharp', 0), torn=holds[air].get('torn', False))
-    holds = {}
-
-    def body(r, air=False, asleep=False):
-        holds[air] = make(r, asleep=asleep, air=air)
-    whole = outlined(take(f'{out}/{name}.png', body, **view))
-    both = film(outlined(take(f'{out}/{name}-wings.png', lambda r: wings(r, False), **view, samples=max(16, samples // 2))))
-    os.remove(f'{out}/{name}-wings.png')
-    Image.alpha_composite(both, whole).save(f'{out}/{name}.png')
-    if not name.startswith('hunee'):  # who only ever stands and talks
-        outlined(take(f'{out}/{name}-body.png', lambda r: body(r, air=True), **view)).save(f'{out}/{name}-body.png')
-        if name in JOBS:
-            outlined(take(f'{out}/{name}-asleep.png', lambda r: body(r, asleep=True), **view)).save(f'{out}/{name}-asleep.png')
-        for i, label in enumerate(('near', 'far')):
-            path = f'{out}/{name}-wing-{label}.png'
-            film(outlined(take(path, lambda r: wings(r, True, (i,)), **view, samples=max(16, samples // 2)))).save(path)
-            roots(name, label, holds[True]['wings'][i])
-    # The test every one of them has to pass: who is it, as a black shape without hat or tools?
-    shape = take(f'{out}/{name}-shape.png', lambda r: make(r, bare=True), **view, samples=4)
-    black = Image.new('RGBA', shape.size, (0, 0, 0, 0))
-    black.putalpha(shape.getchannel('A').point(lambda v: 255 if v > 90 else 0))
-    black.save(f'{out}/{name}-shape.png')
-
-
 for name in names:
-    if name in SOLID:
+    if name in CAST:
         in_one(name)
         continue
-    if name in CAST:
-        own_cast(name)
+    if name in STRIKES:
+        in_one(name.split('-')[0], strike=name)
         continue
     view = dict(SPECIAL.get(name, {}))
     wings = view.pop('wings', {})
