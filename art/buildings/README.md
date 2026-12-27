@@ -8,6 +8,12 @@ model them in Blender, like the bees next door. All of it is original.
 - `extras.py`: walls, decorations, the seasons' flowers, building sites, scaffolding, the gate, plants.
 - `render.py`: makes the PNG files. `install.py`: puts them into `Unreel/Assets.xcassets/Buildings`.
 
+## How a level shows
+
+Levels 1 to 3 are straw, wood and wax. Level 4 is bound in gold on white stone, with a golden bee,
+wings or horns. Level 5 is black and gold, taller, with one big shape of its own: the wings, the
+vault, the pagoda, the turbines. No glow and no floating effects: the building itself is what impresses.
+
 ## Making them again
 
     uv venv --python 3.13 venv && uv pip install --python venv/bin/python bpy pillow imagequant

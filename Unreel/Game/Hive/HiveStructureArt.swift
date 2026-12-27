@@ -46,14 +46,14 @@ struct HiveStructureArt {
         guard level > 0 else { return 30 }
         let tall: [CGFloat]
         switch kind {
-        case .queensChamber: tall = [146, 149, 154, 197, 210]
-        case .broodNursery: tall = [89, 94, 113, 121, 127]
-        case .nectarCells: tall = [83, 100, 101, 102, 105]
-        case .ripeningGallery: tall = [72, 114, 119, 128, 138]
-        case .honeyStores: tall = [72, 72, 107, 122, 135]
-        case .waxWorks: tall = [100, 105, 109, 128, 139]
-        case .pollenPantry: tall = [114, 118, 129, 136, 147]
-        case .guardPost: tall = [106, 117, 130, 142, 154]
+        case .queensChamber: tall = [146, 149, 156, 204, 229]
+        case .broodNursery: tall = [89, 94, 116, 128, 168]
+        case .nectarCells: tall = [83, 100, 101, 128, 176]
+        case .ripeningGallery: tall = [72, 114, 119, 139, 170]
+        case .honeyStores: tall = [72, 72, 107, 130, 163]
+        case .waxWorks: tall = [100, 105, 110, 139, 162]
+        case .pollenPantry: tall = [114, 118, 130, 152, 183]
+        case .guardPost: tall = [106, 117, 130, 142, 166]
         case .wall, .decoration: return 34
         }
         return tall[min(level, 5) - 1]
