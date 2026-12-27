@@ -117,8 +117,10 @@ def in_one(name, strike=None):
                     if not body:
                         hide(g, 'visible_shadow')
             if not body:
+                # Without her shadow: a root deep in her fur would be black, and it shows when the wing beats.
                 for c in own:
-                    hide(c, 'visible_camera')
+                    for how_seen in ('camera', 'shadow', 'diffuse', 'glossy', 'transmission'):
+                        hide(c, f'visible_{how_seen}')
             holds.update(made)
         im = take(path, build, **view)
         # A wing grows out of her back, so no line around its root.
