@@ -144,6 +144,10 @@ struct AppShell: View {
             if old == .today { tips.left(.today) } else if old == .journal { tips.left(.journal) }
             if new == .today { tips.opened(.today) } else if new == .journal { tips.opened(.journal) }
         }
+        // The morning report takes the screen from one of Hunee's boxes.
+        .onChange(of: game.report?.day) { _, day in
+            if day != nil { tips.close() }
+        }
         // A notification or the shield's button asked for a page on Instagram.
         .onChange(of: deepLink.pendingPath) { _, path in
             if path != nil { shell.showInstagram = true }
@@ -206,6 +210,7 @@ struct AppShell: View {
     private var showsTabArrows: Bool {
         game.state.introDone && intro.mode == .off && !firstWeek.isReading && tips.showing == nil
             && !isWinterInFront && game.report == nil
+            && !(shell.tab == .hive && (guide.tabArrowsWait || game.state.firstWeekLesson != nil))
     }
 
     /// Keeps the last row of a list above the tabs.

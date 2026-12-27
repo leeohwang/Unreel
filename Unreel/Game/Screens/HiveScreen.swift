@@ -129,6 +129,7 @@ struct HiveScreen: View {
                             canBuildNow: canBuildNow)
             if isGearOpen { gearPanel }
         }
+        .onChange(of: isGearOpen || !toasts.isEmpty, initial: true) { _, wait in guide.tabArrowsWait = wait }
         .onChange(of: gearMustClose) { _, must in
             if must { isGearOpen = false }
         }
